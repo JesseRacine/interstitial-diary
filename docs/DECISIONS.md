@@ -1,0 +1,21 @@
+# Decisions
+
+<!-- One entry per decision: date, decision, reason. Append only. Older decisions live in the plan files and docs/HISTORY.md;
+     this file starts on 2026-11-30 with the ones that used to sit in CLAUDE.md. -->
+
+- 2026-11-12: Real Dropbox sign-ins happen in the user's own browser, never in Claude's pane. Why: the pane can't use passkeys.
+  Any change other devices must follow (like Start over) has to work for a device that updates *after* the change happened.
+- 2026-11-17: Before building a new cloud storage module, check from a real web page, with a real token, that a file can be read
+  back (and test a read of a file that exists: an empty folder makes reading look fine). Why: pCloud let a page sign in and save
+  but refused reads (download links refused by referrer or without CORS, content calls refusing the OAuth token), so the
+  module was stopped. Details: pcloud-plan.md.
+- 2026-11-18: The entry box offers only the LAST event's title after `!"`; do not widen it to every title. Why: the user's choice.
+- 2026-11-18: The test suite is kept lean (685 to 448 tests): keep the tests that guard entries and photos, prefer table rows
+  to many one-line tests.
+- 2026-11-19: American conventions everywhere (spelling, month-first dates, Sunday-first weeks, device 12/24-hour clock). The
+  saved Markdown files keep their format (`## 09:14`, day-first `#` title); the user said keep as is. Why: the user's request.
+- 2026-11-19: HEIC conversion dropped. Why: the user avoids LGPL libraries (heic-plan.md).
+- 2026-11-30: Catch-up entries are not marked as written later and the file format has no new syntax. Why: simplest; the
+  known side effect (they count as midday in the week review) is accepted. Details: catch-up-plan.md.
+- 2026-11-30: `CLAUDE.md` was cut to the standard short layout; the code map, push notes and pane notes moved to `docs/`,
+  file-specific rules to `.claude/rules/`. Why: the user's global rule (about 60 lines).

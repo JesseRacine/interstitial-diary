@@ -1,0 +1,6 @@
+#!/bin/sh
+# Spelling check: American English only. (.githooks/ is skipped: this file has to contain the words it looks for.)
+if git diff --cached -U0 -- . ':!.githooks' | grep '^+' | grep -v '^+++' | grep -i -E "colour|behaviour|centre|normalis|recognis|neighbour|cancelled|licence|misspelt|grey"; then
+  echo "British spelling in staged changes. Use American spelling." >&2
+  exit 1
+fi
