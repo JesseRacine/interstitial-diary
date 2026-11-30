@@ -4,7 +4,9 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 
 ## Known limitations
 - **Edit sometimes needs two presses** (the user, 2026-11-19, device not stated): the first press does nothing, the
-  second opens the edit box. Not investigated; see "Open, not being worked on" in PROGRESS.md for the first guesses.
+  second opens the edit box. **Canceled 2026-11-30 by the user: not to be investigated.** Never reproduced; first guesses were
+  that on a phone tapping Edit while the cursor is in the entry box ends typing mode so the list moves between touch and click,
+  or that the virtualised journal re-measures after the first tap.
 - While an entry is being edited the new-entry box is hidden (build 10); a draft in it is kept, but a new entry cannot be
   written until the edit is saved or canceled (Esc cancels).
 - Unsaved edits to an existing entry are lost if you scroll far enough that its row leaves the screen (the journal is virtualised).

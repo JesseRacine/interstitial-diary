@@ -11,16 +11,16 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 529 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
-- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `9e0eb90`): newest built are **build 19** (APK on the user's Pixel 9a,
-  `.exe` in `builds\`). **Not rebuilt with build 20.** The user's own uncommitted edits in the app repo change the app id to
-  `net.alpacatech.interstitialdiary` (a different Android app with its own data): do not commit or build them without asking.
-- **Next step: rebuild the apps with build 20** (steps in `docs/PUSHING.md`, "Native apps"): `gh workflow run 'Build apps' --ref main`,
-  download into an empty scratch folder, replace `builds\`, check the new `.exe` starts from a scratch copy (never the user's real
-  copy or its `journal-data`), install the APK with `adb install -r` (`D:\scoop\scoop\shims\adb.exe`), update the session
-  folder's `CLAUDE.md` builds line. Ask before starting; the user has not said to run it yet. Copying the `.exe` to their real copy is theirs.
-  Other candidates, ask which: the Edit-button-twice glitch, the update-banner test, a new backup zip, the separate Dropbox app for development.
+- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `9e0eb90`): **build 20**, rebuilt 2026-11-30 (run 46467377075 green; the
+  bundle checked for Build 20 and the catch-up text; APK 10,402,495 bytes and `.exe` 6,540,288 copied to `builds\`; the `.exe` started
+  from a scratch copy: window "Interstitial Diary", its own `journal-data`; the APK **installed on the user's Pixel 9a with `adb install -r`**,
+  Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
+  own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
+  data): do not commit or build them without asking.
+- **Next step:** none queued. Ask which: the update-banner test, a new backup zip (the last is from build 12), the separate Dropbox app
+  for development, or whatever the user brings. (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
-  - **42 Catch-up** (build 20): "seems to work great" on the PC web version (a general OK). Still open: phone (typing mode keeps the "Writing for" bar visible), Dropbox on the other device, the apps.
+  - **42 Catch-up** (build 20): "seems to work great" on the PC web version (a general OK). Still open: phone (the Pixel now has build 20: typing mode should keep the "Writing for" bar visible), Dropbox on the other device, the `.exe`.
   - **41 The Manual** (builds 18, 19): website "looks good"; open: the Android app and the Windows `.exe` (Settings > Manual > Show scrolls to the top).
   - **40 Make this a place** (build 17): on a restaurant's page, the question, Cancel, confirm, merge into an existing place, Dropbox on the other device.
   - **39 Restaurants** (build 16): "it seems to work" (general OK); open: the Android app and `.exe`.
@@ -31,10 +31,6 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     between entries:** general OKs only ("much better", "happy with it"); not confirmed point by point.
   - **30, 26, 23, 22, 21, 20 to 10, 1 to 9:** older checks (notes, Tracking, Manual, Delete permanently, Android quick capture, photo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
-- **Open, not being worked on** (the user, 2026-11-19: "we will not deal with it now"): the **Edit button of an older entry sometimes
-  needs two presses** (device not stated; not reproduced). Guesses: on a phone, tapping Edit while the cursor is in the entry box
-  ends typing mode so the list moves between touch and click; or the virtualised journal re-measuring after the first tap.
-  Listed in `docs/LIMITS-AND-IDEAS.md`.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
 - **Git:** web repo `main` is ahead of `origin/main` by local docs commits (this reorganization too once committed): check `git status -sb`.
@@ -66,3 +62,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-11-30: catch-up entries in three steps, pushed as build 20 (`c6846d0`); checked by the user on the PC web version.
 - 2026-11-30: reorganized to the standard layout: `CLAUDE.md` cut from 356 lines to about 55, rules in `.claude/rules/`, code map, push and
   pane notes in `docs/`, `docs/DECISIONS.md` and `docs/SPEC.md` added, this file trimmed from 443 lines (old text: `docs/PROGRESS-ARCHIVE.md`).
+- 2026-11-30: native apps rebuilt with build 20 and the APK installed on the Pixel 9a; the Edit-twice glitch canceled.

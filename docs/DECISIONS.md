@@ -17,5 +17,7 @@
 - 2026-11-19: HEIC conversion dropped. Why: the user avoids LGPL libraries (heic-plan.md).
 - 2026-11-30: Catch-up entries are not marked as written later and the file format has no new syntax. Why: simplest; the
   known side effect (they count as midday in the week review) is accepted. Details: catch-up-plan.md.
+- 2026-11-30: The "Edit sometimes needs two presses" glitch is canceled, not to be investigated. Why: the user's call; it was
+  never reproduced (docs/LIMITS-AND-IDEAS.md).
 - 2026-11-30: `CLAUDE.md` was cut to the standard short layout; the code map, push notes and pane notes moved to `docs/`,
   file-specific rules to `.claude/rules/`. Why: the user's global rule (about 60 lines).
