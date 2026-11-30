@@ -7,7 +7,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 ## Current state
 
 - **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 20** (2026-11-30; deploy run
-  46433000218 green; `origin/main` = `c6846d0`). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+  46433000218 green; the later commits are docs only). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 529 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
@@ -33,8 +33,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is ahead of `origin/main` by local docs commits (this reorganization too once committed): check `git status -sb`.
-  The files in `scratch/` are temporary (gitignored).
+- **Git:** web repo `main` is pushed (2026-11-30: build 20 `c6846d0`, then docs-only commits: the reorganization and the app rebuild
+  notes). Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+  (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-11-19b.zip` in the Claude session folder (build 12, both repos plus the
   app repo's uncommitted edits as a patch; restore tested; it sits on the same disk, the user was advised to copy it elsewhere,
   not confirmed). Offer a new dated one after big changes. The user was also advised to do one Settings > Export.

@@ -1,6 +1,7 @@
 # Catch-up: writing entries for days you missed (planned 2026-11-30)
 
-_Status: **all 3 steps done** (2026-11-30, build 20, local, not pushed). Step 3: `writeFor` request in `App.tsx` (counter `n`,
+_Status: **all 3 steps done** (2026-11-30, build 20, pushed as `c6846d0`, deploy run 46433000218 green; the user checked the PC web version: "seems to work
+great"; the native apps were rebuilt with it, run 46467377075). Step 3: `writeFor` request in `App.tsx` (counter `n`,
 cleared by `Capture` once taken); a "Write for this day" button on a past day's heading in the journal; a tap on an empty past
 day in Calendar > Month/Year starts the switch (days with entries still open the journal); Manual and DESIGN.md updated.
 Checked in the pane. The old step 3 brief below is kept for reference._
@@ -16,7 +17,7 @@ day's (notes are entries too but not shown in the journal) is the caller's choic
 `catchUp.test.ts`, 1 in `db.test.ts`, 1 in `sync.test.ts`: a past-day entry lands in that day's file between the
 existing ones and reaches the other device), `tsc` and lint clean. No UI yet, so nothing to see in the pane.
 
-**Step 2 done (2026-11-30, local, not pushed).** `Capture.tsx` takes the journal's `entries` as a prop (App passes `journal`).
+**Step 2 done (2026-11-30, pushed with step 3 as build 20).** `Capture.tsx` takes the journal's `entries` as a prop (App passes `journal`).
 The head of the box has a Yesterday button and a date field (`max` = yesterday); picking a day shows the "Writing for
 <day> · Back to today" bar with a time field (starts on the guess), and for a day with entries its times with a ⬚ in
 each gap (a tap fills the field). State is in `useState` only, so a reload starts on Today. Plain entries and Track

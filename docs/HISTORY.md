@@ -294,7 +294,7 @@ old `~places` are **never converted automatically**, only one at a time by a but
 - **Step 2, notes (`8e69894`):** restaurants added to `NOTE_KINDS`; the Note form and `resolveNoteTarget` take `$`; the
   "shared name" error names the kinds ("A place and a restaurant are both called Salt Bar: type ~ or $ in front").
   **Trap found:** `notes.ts` built its pattern from the symbols unescaped, and a bare `$` means "end of text", so
-  `=$name` would never have matched. Escaped; mutation-checked (2 tests fail without it). Lesson in CLAUDE.md's code map.
+  `=$name` would never have matched. Escaped; mutation-checked (2 tests fail without it). Lesson in `.claude/rules/tags-and-search.md` and `docs/CODE-MAP.md`.
 - **Step 3, "Make this a restaurant" (`b9c2cdd`):** a button on a place's page; the app's question box asks first; then the
   existing `renameTag('~x', '$x')`, which already writes the target kind's symbol, leaves event and tracking titles alone,
   skips deleted entries and longer names, bumps `updatedAt` and `dirty`, and moves the place's notes. No new data code, so
@@ -325,14 +325,16 @@ old `~places` are **never converted automatically**, only one at a time by a but
   "429 Too Many Requests" (not our code); `gh run rerun --failed` passed. APK 10,214,079 bytes and `.exe` 6,345,728 into `builds\`; the
   `.exe` started from a scratch copy; the APK installed with `adb install -r` on the Pixel 9a (`adb` exists on the user's PC, in scoop).
 
-## Catch-up (2026-11-30): writing entries for missed days, three steps, build 20 (local, not pushed)
+## Catch-up (2026-11-30): writing entries for missed days, three steps, build 20 (pushed as `c6846d0`, apps rebuilt)
 
 Plan and decisions: [../catch-up-plan.md](../catch-up-plan.md). Step 1 `addEntry(..., at)` + `lib/catchUp.ts`; step 2 the "Writing for"
 switch on the entry box; step 3 "Write for this day": a button on a past day's heading in the journal and a tap on an **empty** past
 day in Calendar > Month / Year (a day with entries still opens the journal as before). The request lives in `App.tsx` (`writeFor`,
 counter `n`, cleared by `Capture` once taken so a later visit to the journal does not switch again). Manual and DESIGN.md updated.
 Checked in the pane: empty day from the calendar (bar, 12:00 PM, box focused), a save, back to the calendar and journal (box on
-Today), the heading button (12:01 PM suggested). 529 tests, `tsc` and lint clean. Phone and apps unchecked.
+Today), the heading button (12:01 PM suggested). 529 tests, `tsc` and lint clean. Pushed 2026-11-30 (deploy run 46433000218
+green); the user: "seems to work great" on the PC web version. Apps rebuilt the same day (run 46467377075, APK 10,402,495 bytes,
+`.exe` 6,540,288; the APK installed on the Pixel 9a with `adb install -r`). Phone, Dropbox and the `.exe` unchecked.
 
 ## Test-suite trim (2026-11-18): 685 → 448 tests, no app change, not pushed
 
