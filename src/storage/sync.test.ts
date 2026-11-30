@@ -83,6 +83,26 @@ describe('syncOnce', () => {
     expect(b.live()).toEqual(a.live())
   })
 
+  it('catch-up: an entry written now for a past day goes into that day’s file, in time order, and to the other device', async () => {
+    const store = memoryStore()
+    const a = device()
+    const b = device()
+    a.add('morning', at(7, 9), 'm1')
+    a.add('evening', at(7, 20), 'm2')
+    await a.sync(store)
+    await b.sync(store)
+    // the way addEntry(text, images, at) makes it: created on the 7th, updated (written) days later
+    a.local.entries.set('c1', { ...makeEntry('forgot lunch', at(7, 14, 37), 'c1'), updatedAt: S(1) })
+    await a.sync(store)
+    expect([...store.files.keys()]).toEqual(['2026/2026-11-07.md'])
+    const content = store.files.get('2026/2026-11-07.md')!.content
+    expect(content.indexOf('morning')).toBeLessThan(content.indexOf('forgot lunch'))
+    expect(content.indexOf('forgot lunch')).toBeLessThan(content.indexOf('evening'))
+    await b.sync(store)
+    expect(b.live()).toEqual(['evening', 'forgot lunch', 'morning'])
+    expect(b.local.entries.get('c1')!.day).toBe('2026-11-07')
+  })
+
   it('edits and deletions propagate; an emptied day file is removed', async () => {
     const store = memoryStore()
     const a = device()

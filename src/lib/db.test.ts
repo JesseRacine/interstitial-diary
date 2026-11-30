@@ -209,6 +209,19 @@ describe('db with images', () => {
     expect(await m.addEntry('   ', [IMG_A])).toBeNull()
   })
 
+  it('catch-up: adds an entry at an earlier time, on that day, written now; refuses the future', async () => {
+    const past = new Date(2026, 10, 25, 12).getTime()
+    const before = Date.now()
+    const e = await m.addEntry('forgot lunch #food', [IMG_A], past)
+    const got = await m.db.entries.get(e!.id)
+    expect([got?.createdAt, got?.day, got?.dirty, got?.tags, got?.images]).toEqual([past, '2026-11-25', 1, ['food'], [IMG_A]])
+    expect(got!.updatedAt).toBeGreaterThanOrEqual(before)
+    const count = await m.db.entries.count()
+    expect(await m.addEntry('not yet', [], Date.now() + 60_000)).toBeNull()
+    expect(await m.addEntry('not a time', [], Number.NaN)).toBeNull()
+    expect(await m.db.entries.count()).toBe(count)
+  })
+
   it('updateEntryText keeps images', async () => {
     const e = await m.addEntry('before', [IMG_A, IMG_B])
     await m.updateEntryText(e!.id, 'after')

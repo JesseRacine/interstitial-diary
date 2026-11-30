@@ -69,11 +69,16 @@ export const db = new DiaryDB()
 
 const nextStamp = (prev: number) => Math.max(Date.now(), prev + 1)
 
-/** Text is required; images are optional. */
-export async function addEntry(text: string, images: ImageRef[] = []): Promise<Entry | null> {
+/**
+ * Text is required; images are optional. `at` (catch-up, see catchUp.ts) writes the entry at an earlier time instead of
+ * now; a time in the future (or not a time) saves nothing. Such an entry's `updatedAt` is still now: it was written now.
+ */
+export async function addEntry(text: string, images: ImageRef[] = [], at?: number): Promise<Entry | null> {
   const t = text.trim()
   if (!t) return null
-  const e = makeEntry(t, Date.now(), undefined, images)
+  const now = Date.now()
+  if (at !== undefined && !isAllowedTime(at, now)) return null
+  const e = at === undefined ? makeEntry(t, now, undefined, images) : { ...makeEntry(t, at, undefined, images), updatedAt: now }
   await db.entries.add(e)
   return e
 }

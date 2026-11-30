@@ -1,6 +1,17 @@
 # Catch-up: writing entries for days you missed (planned 2026-11-30)
 
-_Status: **planned, nothing built yet.** Three steps, one per turn._
+_Status: **step 1 of 3 done** (2026-11-30, local, not pushed). Three steps, one per turn._
+
+**Step 1 done:** `addEntry(text, images, at?)` in `db.ts` saves at an earlier time (refuses the future or a non-time,
+saving nothing; `updatedAt` is still now). `src/lib/catchUp.ts`: `noonOf`, `nextCatchUpTime(day, times, lastSaved?)`
+and `dayGaps(day, times)`. Decided on the way: the 11:59 pm case: the guess never leaves the day; when the next whole
+minute is past midnight it goes 1 ms after instead, so it still sorts after (entries tie-break on id, which is random
+within a millisecond, so equal times are avoided everywhere). Gaps: "before the first" is the whole minute before the
+first entry's minute (left out right after midnight); between two entries the middle, rounded down to the minute,
+left out when no whole minute fits strictly between; "after the last" equals the default. Which entries count as the
+day's (notes are entries too but not shown in the journal) is the caller's choice, step 2. 529 tests (13 new: 11 in
+`catchUp.test.ts`, 1 in `db.test.ts`, 1 in `sync.test.ts`: a past-day entry lands in that day's file between the
+existing ones and reaches the other device), `tsc` and lint clean. No UI yet, so nothing to see in the pane.
 
 ## What the user asked for
 
