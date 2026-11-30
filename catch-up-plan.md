@@ -1,6 +1,6 @@
 # Catch-up: writing entries for days you missed (planned 2026-11-30)
 
-_Status: **step 1 of 3 done** (2026-11-30, local, not pushed). Three steps, one per turn._
+_Status: **step 2 of 3 done** (2026-11-30, local, not pushed). Three steps, one per turn._
 
 **Step 1 done:** `addEntry(text, images, at?)` in `db.ts` saves at an earlier time (refuses the future or a non-time,
 saving nothing; `updatedAt` is still now). `src/lib/catchUp.ts`: `noonOf`, `nextCatchUpTime(day, times, lastSaved?)`
@@ -13,7 +13,19 @@ day's (notes are entries too but not shown in the journal) is the caller's choic
 `catchUp.test.ts`, 1 in `db.test.ts`, 1 in `sync.test.ts`: a past-day entry lands in that day's file between the
 existing ones and reaches the other device), `tsc` and lint clean. No UI yet, so nothing to see in the pane.
 
-**Next: step 2, queued (the user, 2026-11-30: "queue up the date switch", to be done in a new session).** Start here:
+**Step 2 done (2026-11-30, local, not pushed).** `Capture.tsx` takes the journal's `entries` as a prop (App passes `journal`).
+The head of the box has a Yesterday button and a date field (`max` = yesterday); picking a day shows the "Writing for
+<day> · Back to today" bar with a time field (starts on the guess), and for a day with entries its times with a ⬚ in
+each gap (a tap fills the field). State is in `useState` only, so a reload starts on Today. Plain entries and Track
+follow the switch; **Note ignores it** (a line says so while Note is on). A refused time keeps the text and says why.
+The guess after a save is `nextCatchUpTime(day, times, saved.createdAt)`; an exact (to the millisecond) guess is used
+while the field still shows it. Checked in the pane (desktop and 375 px, typing mode too): three saves at
+12:00/12:01/12:02; a typed 8:00 then 8:01 suggested; a gap button gave 10:00 between 8:00 and 12:00 (not saved); Note
+mode; Back to today; reload starts on Today. Test entries removed. No component test (the repo has no component tests);
+the time logic is covered in `catchUp.test.ts`. Left for step 3: "Write for this day" from the calendar, the Manual,
+DESIGN.md, build number. Seen and left alone: after a catch-up save the journal shows the picked day, not the bottom.
+
+**(Old brief for step 2, kept for reference.)** Start here:
 - **Where:** `src/components/Capture.tsx` (the entry box). Its head shows the live time (`clockLabel(now)`); the date
   chip goes there ("Today ▾" → Yesterday, or a date picker with `max` = yesterday). State lives in Capture
   (`useState`, not `localStorage`), so reopening the app starts on Today.

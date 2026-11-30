@@ -194,6 +194,17 @@ button.icon.on { color: var(--accent); border-color: var(--accent); }
 /* Height set by useAutoGrow; about 8 lines at most, and never more than a third of the screen (the phone keyboard). */
 .capture textarea { border: 0; padding: 0.25rem 0; background: transparent; resize: none; font-size: 1.05rem; max-height: min(13rem, 33dvh); overflow-y: auto; }
 .capture textarea:focus-visible { outline: none; }
+.catchup-pick { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: auto; }
+.catchup-pick input[type="date"] { width: auto; padding: 0.15rem 0.3rem; font-size: 0.85rem; }
+.catchup-bar { background: var(--accent-soft); border-radius: var(--radius); padding: 0.4rem 0.6rem; margin-bottom: 0.5rem; font-size: 0.9rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.catchup-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.catchup-time { display: inline-flex; align-items: center; gap: 0.4rem; }
+.catchup-time input { width: auto; padding: 0.15rem 0.3rem; }
+.catchup-gaps { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; font-size: 0.85rem; }
+.catchup-slot { display: inline-flex; align-items: center; gap: 0.3rem; }
+.catchup-gaps button.ghost { padding: 0 0.4rem; min-height: 1.6rem; }
+.catchup-gaps button.ghost.on { border-color: var(--accent); color: var(--accent); }
+.catchup-note { margin: 0 0 0.4rem; }
 .capture-actions { display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem; }
 .capture.dragging { border-color: var(--accent); background: var(--accent-soft); }
 button.attach { display: inline-flex; align-items: center; gap: 0.35rem; margin-left: -0.45rem; }

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { addEntry } from '../lib/db'
 import { enterAction, hasCoarsePointer } from '../lib/dom'
 import { clockLabel } from '../lib/clock'
-import { extractTags } from '../lib/entry'
+import { dayGaps, nextCatchUpTime } from '../lib/catchUp'
+import { addDays, dayKey, extractTags, shortDayLabel, timeLabel } from '../lib/entry'
 import { useAutoGrow, useCoarsePointer } from '../lib/hooks'
 import { noteTargetSuggestions, resolveNoteTarget } from '../lib/noteTarget'
 import { canHaveNotes, noteText } from '../lib/notes'
@@ -24,8 +25,18 @@ function useClock() {
 
 type Mode = 'entry' | 'track' | 'note'
 
-export function Capture({ tagStats, lastEvent, onSaved, onOpenNotes, inputRef, initialText = '', onPrefilled }: {
+/** "HH:MM" (what a time field holds) on a day (`2026-11-25`) as a timestamp, or null when it is not a time. */
+function timeOn(day: string, hhmm: string): number | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm)
+  if (!m) return null
+  const [y, mo, d] = day.split('-').map(Number)
+  return new Date(y, mo - 1, d, Number(m[1]), Number(m[2])).getTime()
+}
+
+export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, inputRef, initialText = '', onPrefilled }: {
   tagStats: TagStat[]
+  /** The entries the journal shows (notes left out): the picked past day's times come from these (catch-up-plan.md). */
+  entries: { createdAt: number }[]
   /** The last event's title (lib/events.ts lastEventTitle), offered while `!"` is typed. */
   lastEvent?: string
   onSaved: () => void
@@ -107,21 +118,52 @@ export function Capture({ tagStats, lastEvent, onSaved, onOpenNotes, inputRef, i
   // Text is required, even with photos; wait until every photo is stored. A tracked item needs a name; its note is optional.
   // A note needs who or where it is about, and the fact.
   const noteKey = target && 'key' in target ? target.key : null
-  const canSave = (track ? !('error' in parsedName) : noting ? !!noteKey && !!text.trim() : !!text.trim()) && !draft.busy
+  // Catch-up: a picked past day (null = today). Sticky until "Back to today"; kept in state, not saved, so reopening starts on Today.
+  // A note is a fact with no day, so the switch does not apply to it.
+  const [day, setDay] = useState<string | null>(null)
+  const [timeStr, setTimeStr] = useState('')
+  const [exact, setExact] = useState<number | null>(null) // the guess to the millisecond (near midnight); used while the field still shows it
+  const [timeError, setTimeError] = useState('')
+  const yesterday = addDays(dayKey(now), -1)
+  const catching = day !== null && !noting
+  const dayTimes = useMemo(() => (day ? entries.map((e) => e.createdAt).filter((t) => dayKey(t) === day).sort((a, b) => a - b) : []), [entries, day])
+  const gaps = useMemo(() => (day ? dayGaps(day, dayTimes) : []), [day, dayTimes])
+  const setGuess = (ts: number) => { setExact(ts); setTimeStr(timeLabel(ts)); setTimeError('') }
+  const pickDay = (d: string) => {
+    if (d > yesterday) return // only past days
+    setDay(d)
+    setGuess(nextCatchUpTime(d, entries.map((e) => e.createdAt)))
+  }
+  const backToToday = () => { setDay(null); setTimeError(''); focus() }
+  const at = catching && day ? (exact !== null && timeLabel(exact) === timeStr ? exact : timeOn(day, timeStr)) : null
+
+  const canSave = (track ? !('error' in parsedName) : noting ? !!noteKey && !!text.trim() : !!text.trim()) && !draft.busy && (!catching || at !== null)
+  const openGap = (g: { at: number }) => { setGuess(g.at); focus() }
 
   const save = async () => {
     if (!canSave) return
+    let saved: { createdAt: number } | null
     if (track && !('error' in parsedName)) {
-      await addEntry(trackingEntryText(parsedName.title, text), draft.refs.slice(0, 1))
+      saved = await addEntry(trackingEntryText(parsedName.title, text), draft.refs.slice(0, 1), at ?? undefined)
+    } else if (noting && noteKey) {
+      saved = await addEntry(noteText(noteKey, text)) // text only: the Note button is off while photos are attached
+    } else {
+      saved = await addEntry(text, draft.refs, at ?? undefined)
+    }
+    if (!saved) {
+      setTimeError("That time can't be used (it may be in the future). Pick another.") // nothing was saved: keep what was typed
+      return
+    }
+    if (track && !('error' in parsedName)) {
       setMode('entry')
       setName('')
     } else if (noting && noteKey) {
-      await addEntry(noteText(noteKey, text)) // text only: the Note button is off while photos are attached
       setMode('entry')
       setWho('')
       setSavedNote(noteKey) // the journal shows nothing new, so say where it went
-    } else {
-      await addEntry(text, draft.refs)
+    }
+    if (catching && day) { // keep the order written: the next one follows this one
+      setGuess(nextCatchUpTime(day, dayTimes, saved.createdAt))
     }
     setText('')
     setCaret(0)
@@ -155,7 +197,38 @@ export function Capture({ tagStats, lastEvent, onSaved, onOpenNotes, inputRef, i
           {coarse ? 'Enter for a new line · Save button saves' : 'Enter to save · Shift+Enter for a new line'}
           {' '}· # tags · @ people · ~ places · $ restaurants · !"event" · +"item"
         </span>
+        <span className="catchup-pick">
+          {!day && <button type="button" className="ghost" onClick={() => pickDay(yesterday)} title="Write an entry for yesterday">Yesterday</button>}
+          <input type="date" aria-label="Write for another day" title="Write for another day" max={yesterday} autoComplete="off"
+            value={day ?? ''} onChange={(e) => { if (e.target.value) pickDay(e.target.value) }} />
+        </span>
       </div>
+      {catching && day && (
+        <div className="catchup-bar" role="status">
+          <div className="catchup-line">
+            <span>Writing for <strong>{shortDayLabel(day)}</strong> · <button type="button" className="link" onClick={backToToday}>Back to today</button></span>
+            <label className="catchup-time">At <input type="time" value={timeStr} autoComplete="off" aria-invalid={at === null}
+              onChange={(e) => { setTimeStr(e.target.value); setTimeError('') }} /></label>
+          </div>
+          {dayTimes.length > 0 && (
+            <div className="catchup-gaps" aria-label="Times already used that day">
+              {dayTimes.map((t, i) => {
+                const gap = gaps.find((g) => g.before === t && g.after === dayTimes[i - 1])
+                const last = i === dayTimes.length - 1 ? gaps.find((g) => g.after === t && g.before === undefined) : undefined
+                return (
+                  <span key={i} className="catchup-slot">
+                    {gap && <button type="button" className={`ghost${at === gap.at ? ' on' : ''}`} onClick={() => openGap(gap)} title={`Write at ${clockLabel(gap.at)}`} aria-label={`Write at ${clockLabel(gap.at)}`}>⬚</button>}
+                    <span className="muted">{clockLabel(t)}</span>
+                    {last && <button type="button" className={`ghost${at === last.at ? ' on' : ''}`} onClick={() => openGap(last)} title={`Write at ${clockLabel(last.at)}`} aria-label={`Write at ${clockLabel(last.at)}`}>⬚</button>}
+                  </span>
+                )
+              })}
+            </div>
+          )}
+          {timeError && <span className="error">{timeError}</span>}
+        </div>
+      )}
+      {noting && day && <p className="muted small catchup-note">A note is not tied to a day, so it ignores “Writing for {shortDayLabel(day)}”.</p>}
       {track && (
         <div className="track-name">
           <label htmlFor="track-name-input">📌 Track</label>
