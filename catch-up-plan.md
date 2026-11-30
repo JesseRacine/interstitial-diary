@@ -13,6 +13,30 @@ day's (notes are entries too but not shown in the journal) is the caller's choic
 `catchUp.test.ts`, 1 in `db.test.ts`, 1 in `sync.test.ts`: a past-day entry lands in that day's file between the
 existing ones and reaches the other device), `tsc` and lint clean. No UI yet, so nothing to see in the pane.
 
+**Next: step 2, queued (the user, 2026-11-30: "queue up the date switch", to be done in a new session).** Start here:
+- **Where:** `src/components/Capture.tsx` (the entry box). Its head shows the live time (`clockLabel(now)`); the date
+  chip goes there ("Today ▾" → Yesterday, or a date picker with `max` = yesterday). State lives in Capture
+  (`useState`, not `localStorage`), so reopening the app starts on Today.
+- **The day's times:** Capture has no entries today. `App.tsx` has `journal` (`journalEntries(entries)`, line ~48:
+  the journal's entries, notes left out); pass it (or just the picked day's `createdAt`s) as a prop, so the default
+  time and the gaps match what the journal shows. Use `nextCatchUpTime(day, times, lastSaved)` and
+  `dayGaps(day, times)` from `lib/catchUp.ts`; keep `lastSaved` in state and clear it when the day changes.
+- **Saving:** the three `addEntry` calls in `save()`. Recommended: plain entries and Track follow the switch
+  (`addEntry(text, refs, at)`); **Note ignores it** (a note is "a fact with no day"), so either hide the switch in
+  Note mode or save notes at now. If `addEntry` returns null (a refused time) keep the text in the box and say why.
+- **The time field:** shown only for a past day; filled with the guess, editable (`<input type="time">`, read with
+  the day into a timestamp); after each save it moves to the next guess. The gap buttons under it: the day's times
+  with a ⬚ in each gap (`9:14 am · ⬚ · 8:05 pm`); tapping one sets the field to that gap's `at`. Times shown with
+  `clockLabel` (follows the device's 12/24-hour setting).
+- **The bar:** "Writing for Tue, Nov 25 · Back to today" above the box while a past day is picked; it must stay
+  visible in typing mode on the phone (the header hides then; see `typing` in `index.css`/`App.tsx`).
+- **Check in the pane** (`interstitial-dev`, an empty `127.0.0.1:5173` journal, never Dropbox there) at desktop and
+  phone width: Yesterday, three saves land 12:00/12:01/12:02, a day with entries, a gap button, Back to today, Note
+  mode. Clean the test entries up afterwards.
+- **Gotchas found in step 1:** node/npm only load in an interactive WSL shell (`wsl -d Ubuntu -- bash -ic "..."`);
+  `npx eslint <files>` hangs on an install question, use `npm run lint < /dev/null`. The web repo's `CLAUDE.md` had
+  uncommitted edits not made by Claude on 2026-11-30: leave them alone, ask the user.
+
 ## What the user asked for
 
 After a few days without writing, it should be easy to go back and write several entries for the missed days, without
