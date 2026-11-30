@@ -20,6 +20,11 @@ writing each one, pressing Edit and changing its When (the only way today).
   - after each Save: **one minute after the entry just saved** (12:00, 12:01, 12:02… keeps the order you wrote them);
   - the user can type any time; the next guess follows from it (7:00 pm → 7:01 pm).
   - Never in the future: only past days can be picked; today means the normal live clock (no time field).
+- **Adding to a day that already has entries (the user, 2026-11-30):** the default stays "after the latest entry" (no
+  guessed mid-day time), but the time field shows that day's existing times with a tap target in each gap, e.g.
+  `9:14 am · ⬚ · 8:05 pm`; tapping a gap fills in the time halfway through it (rounded to the minute); typing a time
+  still works. The next entry then follows the one just saved (+1 min), as above.
+- **A "Yesterday" shortcut** in the date chip, next to the date picker (the most common case, one tap).
 - **Not marked as written later.** No file-format change. Known side effect, accepted: such entries count as "midday"
   in the week review's time of day. Revisit only if it bothers the user.
 
@@ -42,9 +47,10 @@ writing each one, pressing Edit and changing its When (the only way today).
 1. **Data and the default time.** `addEntry` takes an optional time (refuses the future); `nextCatchUpTime` with tests
    for: empty day → noon, day with entries → latest + 1 min, after a save → +1 min, a typed time, a day whose latest
    entry is 11:59 pm (the guess must stay on that day: keep 11:59 pm and let the order follow the id, or stop at it;
-   decide and test). Sync test: an entry saved for a past day lands in that day's file. No UI yet.
-2. **The switch on the entry box.** The date chip (Today ▾ → a date picker limited to past days), the time field, the
-   "Writing for … · Back to today" bar, the sticky behavior, and the phone layout (typing mode hides the header; the bar
+   decide and test); the gap helper (the day's times → the gaps and their midpoints, including before the first
+   entry and after the last). Sync test: an entry saved for a past day lands in that day's file. No UI yet.
+2. **The switch on the entry box.** The date chip (Today ▾ → Yesterday, or a date picker limited to past days), the
+   time field with the day's existing times and gap buttons, the "Writing for … · Back to today" bar, the sticky behavior, and the phone layout (typing mode hides the header; the bar
    must stay visible). Check in the pane on a phone-sized window.
 3. **From the calendar, and the wrap-up.** "Write for this day" from Calendar > Month (and the opened day), the Manual
    (`ManualCard.tsx`), DESIGN.md (entry times), `BUILD_NUMBER` + 1, then ask before pushing.
@@ -53,7 +59,9 @@ writing each one, pressing Edit and changing its When (the only way today).
 
 - Switch to a past day, write three entries: they land on that day at 12:00, 12:01, 12:02, in order; the bar stays up.
 - Back to today: the next entry has the current time.
-- A day that already has entries: new ones go after the last one.
+- A day that already has entries: new ones go after the last one; tapping a gap between two entries puts the new one
+  in that gap, in the right order in the journal.
+- Yesterday in the date chip picks yesterday in one tap.
 - Type 7:00 pm for one entry: the next suggests 7:01 pm.
 - From the calendar, Write for this day opens the switch on that day.
 - With Dropbox, the entries show on the other device under the right day.
