@@ -325,6 +325,15 @@ old `~places` are **never converted automatically**, only one at a time by a but
   "429 Too Many Requests" (not our code); `gh run rerun --failed` passed. APK 10,214,079 bytes and `.exe` 6,345,728 into `builds\`; the
   `.exe` started from a scratch copy; the APK installed with `adb install -r` on the Pixel 9a (`adb` exists on the user's PC, in scoop).
 
+## Catch-up (2026-11-30): writing entries for missed days, three steps, build 20 (local, not pushed)
+
+Plan and decisions: [../catch-up-plan.md](../catch-up-plan.md). Step 1 `addEntry(..., at)` + `lib/catchUp.ts`; step 2 the "Writing for"
+switch on the entry box; step 3 "Write for this day": a button on a past day's heading in the journal and a tap on an **empty** past
+day in Calendar > Month / Year (a day with entries still opens the journal as before). The request lives in `App.tsx` (`writeFor`,
+counter `n`, cleared by `Capture` once taken so a later visit to the journal does not switch again). Manual and DESIGN.md updated.
+Checked in the pane: empty day from the calendar (bar, 12:00 PM, box focused), a save, back to the calendar and journal (box on
+Today), the heading button (12:01 PM suggested). 529 tests, `tsc` and lint clean. Phone and apps unchecked.
+
 ## Test-suite trim (2026-11-18): 685 → 448 tests, no app change, not pushed
 
 The user (2026-11-17): "I don't think we need like 700 unit tests in a small app like this". Reviewed first: 685

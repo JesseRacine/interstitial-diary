@@ -16,9 +16,11 @@ function level(count: number, max: number): number {
   return Math.min(4, Math.ceil((count / max) * 4))
 }
 
-function Month({ y, m, counts, max, compact, today, onOpenDay }: {
+function Month({ y, m, counts, max, compact, today, onOpenDay, onWriteFor }: {
   y: number; m: number; counts: Map<string, number>; max: number; compact?: boolean; today: string
   onOpenDay: (day: string) => void
+  /** A past day with no entries: nothing to open in the journal, so the entry box switches to it instead. */
+  onWriteFor: (day: string) => void
 }) {
   const first = new Date(y, m, 1)
   const lead = first.getDay() // Sunday-first (getDay(): 0 = Sunday)
@@ -37,7 +39,8 @@ function Month({ y, m, counts, max, compact, today, onOpenDay }: {
           const c = counts.get(k) ?? 0
           return (
             <button key={k} type="button" className={`cell heat-${level(c, max)}${k === today ? ' today' : ''}`}
-              onClick={() => onOpenDay(k)} title={`${k}: ${c} ${c === 1 ? 'entry' : 'entries'}`}>
+              onClick={() => (c === 0 && k < today ? onWriteFor(k) : onOpenDay(k))}
+              title={c === 0 && k < today ? `${k}: no entries. Write one for this day` : `${k}: ${c} ${c === 1 ? 'entry' : 'entries'}`}>
               {!compact && <><span className="num">{Number(k.slice(8))}</span>{c > 0 && <span className="cnt">{c}</span>}</>}
             </button>
           )
@@ -49,8 +52,9 @@ function Month({ y, m, counts, max, compact, today, onOpenDay }: {
 
 const MODES: [CalMode, string][] = [['month', 'Month'], ['year', 'Year'], ['week', 'Week'], ['events', 'Events']]
 
-export function CalendarView({ entries, events, mode, onMode, eventId, onSelectEvent, onOpenDay, onOpenEntryDay, onOpenImage, onTag, onSearchQuery, onOpenEvent }: {
+export function CalendarView({ entries, events, mode, onMode, eventId, onSelectEvent, onOpenDay, onOpenEntryDay, onOpenImage, onTag, onSearchQuery, onOpenEvent, onWriteFor }: {
   entries: Entry[]
+  onWriteFor: (day: string) => void
   events: EventStat[]
   /** Kept by App so an event chip anywhere in the app can open Calendar on the Events page. */
   mode: CalMode
@@ -125,11 +129,11 @@ export function CalendarView({ entries, events, mode, onMode, eventId, onSelectE
       {review ? (
         <WeekReview review={review} onOpenDay={onOpenDay} onTag={onTag} onOpenEvent={onOpenEvent} />
       ) : mode === 'month' ? (
-        <Month y={y} m={m} counts={counts} max={max} today={today} onOpenDay={onOpenDay} />
+        <Month y={y} m={m} counts={counts} max={max} today={today} onOpenDay={onOpenDay} onWriteFor={onWriteFor} />
       ) : (
         <div className="year">
           {MONTH_NAMES.map((_, i) => (
-            <Month key={i} y={y} m={i} counts={counts} max={max} compact today={today} onOpenDay={onOpenDay} />
+            <Month key={i} y={y} m={i} counts={counts} max={max} compact today={today} onOpenDay={onOpenDay} onWriteFor={onWriteFor} />
           ))}
         </div>
       )}

@@ -36,6 +36,12 @@ export function ManualCard() {
             <li><strong>Photos:</strong> paste, drop, or use the Photo button (up to 10 per entry). An entry needs some text.</li>
             <li><strong>Edit</strong> an entry to change its text, its photos or its <strong>When</strong> (date and time, never in the
               future; changing the day moves the entry there). <kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves the edit, <kbd>Esc</kbd> cancels.</li>
+            <li><strong>Catching up on missed days:</strong> above the entry box, tap <strong>Yesterday</strong> or pick an earlier date.
+              A bar says <em>Writing for …</em> and stays until you tap <strong>Back to today</strong>, so you can write several entries
+              in a row. They get a time field: noon for an empty day, a minute after the day&apos;s last entry otherwise, then a minute
+              later after each save (type any time you like). On a day that already has entries, tap a <strong>⬚</strong> between two
+              times to put the new entry in that gap. You can also tap an empty day in Calendar &gt; Month, or <strong>Write for this
+              day</strong> on a day&apos;s heading in the journal. Notes ignore all this (a note has no day).</li>
             <li><strong>Delete</strong> hides an entry. It waits in Settings &gt; Deleted entries, where you can restore it or delete it
               permanently.</li>
           </ul>

@@ -33,8 +33,12 @@ function timeOn(day: string, hhmm: string): number | null {
   return new Date(y, mo - 1, d, Number(m[1]), Number(m[2])).getTime()
 }
 
-export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, inputRef, initialText = '', onPrefilled }: {
+export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, inputRef, initialText = '', onPrefilled, writeFor, onWriteForHandled }: {
   tagStats: TagStat[]
+  /** A request to switch the box to a past day (refused for today or later). */
+  writeFor?: { day: string; n: number } | null
+  /** Called once the box has taken `writeFor`, so the owner can forget it. */
+  onWriteForHandled?: () => void
   /** The entries the journal shows (notes left out): the picked past day's times come from these (catch-up-plan.md). */
   entries: { createdAt: number }[]
   /** The last event's title (lib/events.ts lastEventTitle), offered while `!"` is typed. */
@@ -135,6 +139,16 @@ export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, in
     setGuess(nextCatchUpTime(d, entries.map((e) => e.createdAt)))
   }
   const backToToday = () => { setDay(null); setTimeError(''); focus() }
+  // "Write for this day" from the journal or the calendar: App counts each request, so asking for the same day again still fires.
+  // Leaving Note mode first, since a note ignores the switch.
+  useEffect(() => {
+    if (!writeFor) return
+    setMode('entry')
+    pickDay(writeFor.day)
+    setTimeout(focus)
+    onWriteForHandled?.() // forget it, so coming back to the journal later does not switch the box again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [writeFor?.n])
   const at = catching && day ? (exact !== null && timeLabel(exact) === timeStr ? exact : timeOn(day, timeStr)) : null
 
   const canSave = (track ? !('error' in parsedName) : noting ? !!noteKey && !!text.trim() : !!text.trim()) && !draft.busy && (!catching || at !== null)

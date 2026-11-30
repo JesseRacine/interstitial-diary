@@ -13,7 +13,9 @@ export interface Jump { day: string; id: string | null; n: number }
 /** Gaps shorter than this are not worth a divider. */
 const GAP_DIVIDER_MINUTES = 60
 
-export function JournalView({ entries, layout, setLayout, showGaps, jump, bottomTick, onTag, backQuery, onBack, onOpenImage }: {
+export function JournalView({ entries, layout, setLayout, showGaps, jump, bottomTick, onTag, backQuery, onBack, onOpenImage, onWriteFor }: {
+  /** "Write for this day" on a past day's header: switches the entry box to that day (catch-up-plan.md). */
+  onWriteFor: (day: string) => void
   entries: Entry[]
   layout: JournalLayout
   setLayout: (l: JournalLayout) => void
@@ -129,6 +131,10 @@ export function JournalView({ entries, layout, setLayout, showGaps, jump, bottom
           <div className="day-head">
             <span className="day-title">{longDayLabel(row.day)}</span>
             <span className="muted count">{row.count} {row.count === 1 ? 'entry' : 'entries'}</span>
+            {row.day < today && (
+              <button type="button" className="link write-for" onClick={() => onWriteFor(row.day)}
+                title="Write a new entry for this day">Write for this day</button>
+            )}
           </div>
         </div>
       )
@@ -143,7 +149,7 @@ export function JournalView({ entries, layout, setLayout, showGaps, jump, bottom
         </div>
       </div>
     )
-  }, [flashId, showGaps, onTag, onOpenImage])
+  }, [flashId, showGaps, today, onTag, onOpenImage, onWriteFor])
 
   return (
     <section className={`journal-view ${layout}`}>

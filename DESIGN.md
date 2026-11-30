@@ -186,6 +186,13 @@ between never reached a file) and `syncOnce` rewrites that day's file too (remov
 follows to the new day. The usual last-write-wins applies: a time edit on one device and a text edit of the same entry on
 another before they sync keep only the newer of the two.
 
+**Catch-up entries** (`addEntry(text, images, at?)` in `db.ts`, `src/lib/catchUp.ts`, the "Writing for" switch in
+`Capture.tsx`; plan: catch-up-plan.md): an entry written for a past day is an ordinary entry whose `createdAt` is the
+picked day and time (to the minute; never in the future, a refused time saves nothing). The default time is noon for an
+empty day, otherwise a minute after the day's latest entry, then a minute after each one just saved. **Nothing marks an
+entry as written later and the file format has no new syntax**; it lands in that day's file like any other. Known side
+effect: such entries count as midday in the week review's time of day. Notes ignore the switch.
+
 Other local data lives in the Dexie `meta` table: `savedSearches`, `recentSearches`, `storage` (active backend id +
 config, e.g. a folder handle), `sync:<backendId>` (file revisions from the last sync), `images:<backendId>` (image
 paths confirmed in that storage), `originalsLimit` (the cache limit in bytes, 0 = none). `blobs` rows also carry `usedAt` (last opened, for the original cache). The theme and the journal layout (`journalLayout`: `cards` or `stream`) are in `localStorage`.

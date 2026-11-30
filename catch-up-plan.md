@@ -1,6 +1,9 @@
 # Catch-up: writing entries for days you missed (planned 2026-11-30)
 
-_Status: **step 2 of 3 done** (2026-11-30, local, not pushed). Three steps, one per turn._
+_Status: **all 3 steps done** (2026-11-30, build 20, local, not pushed). Step 3: `writeFor` request in `App.tsx` (counter `n`,
+cleared by `Capture` once taken); a "Write for this day" button on a past day's heading in the journal; a tap on an empty past
+day in Calendar > Month/Year starts the switch (days with entries still open the journal); Manual and DESIGN.md updated.
+Checked in the pane. The old step 3 brief below is kept for reference._
 
 **Step 1 done:** `addEntry(text, images, at?)` in `db.ts` saves at an earlier time (refuses the future or a non-time,
 saving nothing; `updatedAt` is still now). `src/lib/catchUp.ts`: `noonOf`, `nextCatchUpTime(day, times, lastSaved?)`

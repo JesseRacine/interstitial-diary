@@ -144,6 +144,13 @@ export default function App() {
     setJump((j) => ({ day: d, id, n: (j?.n ?? 0) + 1 }))
     setView('journal')
   }
+  // "Write for this day": the entry box switches to that past day (Capture reads it; `n` makes a repeat fire again).
+  const [writeFor, setWriteFor] = useState<{ day: string; n: number } | null>(null)
+  const requestWriteFor = (d: string) => {
+    setWriteFor((w) => ({ day: d, n: (w?.n ?? 0) + 1 }))
+    setQuery('')
+    setView('journal')
+  }
   const openFromResults = (e: Entry) => {
     commitSearch(query)
     setBackQuery(query)
@@ -239,14 +246,14 @@ export default function App() {
         ) : view === 'journal' ? (
           <>
             <JournalView entries={journal} layout={layout} setLayout={setLayout} jump={jump} bottomTick={bottomTick}
-              showGaps={showGaps} onTag={searchTag} backQuery={backQuery} onBack={backToResults} onOpenImage={openPhoto} />
-            <Capture tagStats={tagStats} entries={journal} lastEvent={lastEvent} inputRef={captureRef}
+              showGaps={showGaps} onTag={searchTag} backQuery={backQuery} onBack={backToResults} onOpenImage={openPhoto} onWriteFor={requestWriteFor} />
+            <Capture tagStats={tagStats} entries={journal} lastEvent={lastEvent} inputRef={captureRef} writeFor={writeFor} onWriteForHandled={() => setWriteFor(null)}
               onOpenNotes={(key) => { setTagPage(key); setView('tags'); setQuery(''); setBackQuery(null) }} initialText={prefill} onPrefilled={() => setPrefill('')}
               onSaved={() => setBottomTick((t) => t + 1)} />
           </>
         ) : view === 'calendar' ? (
           <CalendarView entries={journal} events={events} mode={calMode} onMode={setCalMode}
-            eventId={eventId} onSelectEvent={setEventId} onOpenDay={(d) => openDay(d)} onOpenEntryDay={(e) => openDay(e.day, e.id)}
+            eventId={eventId} onSelectEvent={setEventId} onOpenDay={(d) => openDay(d)} onOpenEntryDay={(e) => openDay(e.day, e.id)} onWriteFor={requestWriteFor}
             onOpenImage={openPhoto} onTag={searchTag} onSearchQuery={searchFor}
             onOpenEvent={(id) => { setEventId(id); setCalMode('events'); setQuery(''); setBackQuery(null) }} />
         ) : view === 'photos' ? (
