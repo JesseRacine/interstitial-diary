@@ -25,6 +25,30 @@ mode; Back to today; reload starts on Today. Test entries removed. No component 
 the time logic is covered in `catchUp.test.ts`. Left for step 3: "Write for this day" from the calendar, the Manual,
 DESIGN.md, build number. Seen and left alone: after a catch-up save the journal shows the picked day, not the bottom.
 
+**Next: step 3, queued for a new session (the user, 2026-11-30). Start here:**
+- **The switch's state must move up.** The picked day lives inside `Capture` (`day` state, `pickDay`, `backToToday`).
+  "Write for this day" comes from the calendar, outside it, so lift the request to `App.tsx`: e.g. `writeFor: { day, n } | null`
+  state (like `jump`, `openDay` at line ~143: the counter `n` makes a repeat request fire again), passed to `Capture` as a
+  prop; a `useEffect` in `Capture` calls `pickDay(day)` when it changes. `pickDay` already refuses today and the future.
+- **The button:** `CalendarView.tsx`, Month mode: day cells call `onOpenDay(k)` (line ~40, opens the journal on that day).
+  Add a "Write for this day" action for a past day (not today or later): simplest is a button on the opened day's header
+  in the journal (`JournalView`, the "Sunday, November 29, 2026 · N entries" card), plus optionally a small control on
+  the calendar. Either way it sets `writeFor`, switches to the journal view, and focuses the entry box (`captureRef`).
+  Check what suits the layout in the pane before choosing; days with no entries have no card in the journal, so the
+  calendar needs its own way in for an empty day (e.g. tapping an empty day opens the journal there: check what
+  `openDay` does for a day with no entries first).
+- **Manual** (`ManualCard.tsx`, line ~37 has the Edit/When item): add a short "Catching up on missed days" item: Yesterday
+  or the date field, the bar, noon then a minute later, gap buttons, Note ignores it, Back to today.
+- **DESIGN.md:** "Editing an entry's time" (line ~177) is the neighbor: add a short "Catch-up entries" paragraph:
+  `addEntry(text, images, at)`, `lib/catchUp.ts`, nothing marks an entry as written later, no file-format change.
+- **`BUILD_NUMBER` + 1** (`src/build.ts`; currently 19), `npm test`, `npx tsc -b`, `npm run lint < /dev/null`, update
+  PROGRESS.md ("What next" and a check 42 for the user, from "Checks for the user" below), HISTORY.md one line, then
+  **ask before pushing**. The web repo's `CLAUDE.md` has uncommitted edits that are not Claude's: leave them out of commits.
+- **Gotchas:** git in WSL only (`wsl -d Ubuntu -- bash -ic "..."`; no `<` redirects in PowerShell, use `</dev/null`
+  inside the bash string); the pane's `127.0.0.1:5173` journal is its own and empty; clean test entries up afterwards
+  (delete the `interstitial-diary` IndexedDB and reload). Typing too fast after Enter loses text in the pane (the save is
+  async): wait a moment between saves when testing.
+
 **(Old brief for step 2, kept for reference.)** Start here:
 - **Where:** `src/components/Capture.tsx` (the entry box). Its head shows the live time (`clockLabel(now)`); the date
   chip goes there ("Today ▾" → Yesterday, or a date picker with `max` = yesterday). State lives in Capture
