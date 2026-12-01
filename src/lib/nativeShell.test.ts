@@ -179,8 +179,11 @@ describe('the app uses it', () => {
 
   it('the stylesheet switches off overscroll only where the attribute is set (the website keeps pull-to-refresh)', () => {
     const css = read('../index.css')
-    expect(css).toContain(`html[${NATIVE_ATTRIBUTE}], html[${NATIVE_ATTRIBUTE}] * { overscroll-behavior: none; }`)
+    const a = `html[${NATIVE_ATTRIBUTE}]`
+    expect(css).toContain(`${a}, ${a} body, ${a} .chat, ${a} .photos-scroll, ${a} textarea { overscroll-behavior: none; }`)
     expect(css.match(/overscroll-behavior:\s*none/g)).toHaveLength(1) // no other rule turns it off for every browser
+    // Never on every element (`html[data-native] *`): a scroll that starts on a photo then sticks in the Android app (2026-12-01).
+    expect(css).not.toContain(`${a} * { overscroll-behavior`)
   })
 
   it('page pinch is off by touch only in the native apps, at the lowest specificity so the photo viewer keeps its own', () => {
