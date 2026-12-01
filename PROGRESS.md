@@ -20,6 +20,12 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next step:** none queued. Ask which: the update-banner test, a new backup zip (the last is from build 12), the separate Dropbox app
   for development, or whatever the user brings. (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **43 Photo scroll (Android app only):** FIXED and confirmed by the user on the Pixel, build 24 (`5481f16`, app run 46756056457), 2026-12-01.
+    Cause: `html[data-native] * { overscroll-behavior: none }` on every element made a scroll that started on a photo stick (found by
+    test builds 22 and 23: both rules off scrolled; overscroll alone stuck). Now the rule is only on `html`, `body`, `.chat`,
+    `.photos-scroll` and `textarea`; `touch-action: pan-x pan-y` is back (it was not the cause). Build 21's `pointer-events: none` on
+    the photo image stays (harmless). `builds\` has the build 24 APK and `.exe`. Open: the `.exe` on Windows (a new scrollable pane
+    needs `overscroll-behavior: none` added to that selector list in `index.css`).
   - **42 Catch-up** (build 20): "seems to work great" on the PC web version (a general OK). Still open: phone (the Pixel now has build 20: typing mode should keep the "Writing for" bar visible), Dropbox on the other device, the `.exe`.
   - **41 The Manual** (builds 18, 19): website "looks good"; open: the Android app and the Windows `.exe` (Settings > Manual > Show scrolls to the top).
   - **40 Make this a place** (build 17): on a restaurant's page, the question, Cancel, confirm, merge into an existing place, Dropbox on the other device.
@@ -64,3 +70,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-11-30: reorganized to the standard layout: `CLAUDE.md` cut from 356 lines to about 55, rules in `.claude/rules/`, code map, push and
   pane notes in `docs/`, `docs/DECISIONS.md` and `docs/SPEC.md` added, this file trimmed from 443 lines (old text: `docs/PROGRESS-ARCHIVE.md`).
 - 2026-11-30: native apps rebuilt with build 20 and the APK installed on the Pixel 9a; the Edit-twice glitch canceled.
+- 2026-12-01: builds 21 to 24 chased the Android photo-scroll bug (test builds 22, 23); fixed in build 24 (see check 43). Ideas added: collapse
+  the notes on a person's page; photos on notes (docs/LIMITS-AND-IDEAS.md).
