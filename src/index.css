@@ -220,7 +220,10 @@ button.attach { display: inline-flex; align-items: center; gap: 0.35rem; margin-
 .entry-images.grid { display: grid; gap: 4px; max-width: 100%; }
 .entry-image { position: relative; display: block; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--surface-2); max-width: 100%; cursor: zoom-in; }
 .entry-images.single .entry-image { height: auto; }
-.entry-image img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 0.15s; }
+.entry-image { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; user-select: none; }
+/* pointer-events: none on the picture: a finger lands on the button, not the image, so Android's image long-press and drag
+   handling can't swallow a scroll that starts on a photo. */
+.entry-image img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0; transition: opacity 0.15s; pointer-events: none; -webkit-user-drag: none; }
 .entry-image img.loaded { opacity: 1; }
 .entry-image:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .entry-image .more { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.5); color: #fff; font-size: 1.4rem; font-weight: 600; }
