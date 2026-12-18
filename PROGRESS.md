@@ -35,9 +35,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     day (March 31, `last:1m` now starts March 1, not March 4). DESIGN.md search table says so.
 - **Review fixes still open** (one per turn: a failing test first, fix, checks, local commit, then ask; the numbers are
   this list's own):
-  7. **Export sets the backup date even if no file was saved** (`src/lib/exportText.ts`, and the in-memory branch in
-     `ExportCard.tsx`). Whether Export saves a file at all in the Android app is **unchecked**: the user has to try it
-     there first; the fix depends on the answer.
+  7. Closed with no change (2026-12-17, the user's OK; docs/DECISIONS.md): Export does save a file in the Android app.
   9. **App repo: a read-only `journal-data` is not detected** (`portable_data_dir` in `src-tauri/src/lib.rs`): probe by
      writing and deleting a small file. Can only be built and tried through GitHub Actions.
   10. **App repo, the user's own uncommitted app id change** (see Native apps below): it installs a second, empty Android
@@ -60,14 +58,17 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
 - **Next steps, in order** (every web fix that needed no user input is done and pushed):
-  1. **Ask the user:** does build 25 work on the Pixel (installed 2026-12-17), and does Settings > Export save a file
-     there (fix 7 needs it)? (Time zone design: confirmed. Windows `.exe`: works.)
-  2. **Fix 7 (Export):** waits on the user trying Settings > Export in the Android app and saying whether a file is saved.
-     Then start in `src/lib/exportText.ts` and the in-memory branch of `ExportCard.tsx`, failing test first.
-  3. **Fix 9 (app repo, read-only `journal-data`):** `portable_data_dir` in `src-tauri/src/lib.rs`; built and tried only in
-     Actions. Mind the user's uncommitted app id edits there (fix 10): do not commit or build them without asking.
-  4. **Fix 10:** the user's app id decision (above).
-  5. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
+  1. **App repo, two fixes in one build** (each app push is about 8 minutes):
+     - **Fix 9 (read-only `journal-data`):** `portable_data_dir` in `src-tauri/src/lib.rs`.
+     - **Android Export saves as `invalid.zip`** (found by the user, build 25, 2026-12-17; the file itself is fine). The
+       web app asks for `interstitial-diary-<date>.zip` through `<a download>` on a `blob:` URL (`download` in
+       `src/lib/exportText.ts`); the Android shell has no download handling of its own (nothing in `MainActivity.kt` or
+       `lib.rs`), so the WebView's default picks the name. A second export probably overwrites it or becomes
+       `invalid (1).zip`. Needs a download handler in the Android shell that keeps the suggested name; built and tried
+       only in Actions, then by the user on the Pixel.
+     Mind the user's uncommitted app id edits there (fix 10): do not commit or build them without asking.
+  2. **Fix 10:** the user's app id decision (above).
+  3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
      zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
@@ -135,3 +136,5 @@ _Append only, newest at the bottom, one or two lines each._
   50201206094) and copied to `builds\`. Wrapped up: the next steps are queued in Current state.
 - 2026-12-17: the user confirmed the time zone design (UTC weighed, rejected) and that the build 25 `.exe` works on their
   real Windows copy. Build 25 installed on the Pixel (adb, data kept); trying it and the Android Export check are theirs.
+- 2026-12-17: Android Export works but saves as `invalid.zip`: fix 7 closed with no change, the name fix queued for the
+  app repo with fix 9.

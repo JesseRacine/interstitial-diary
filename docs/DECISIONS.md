@@ -28,3 +28,8 @@
   could not read. Claude chose this while fixing the review finding; the user confirmed it on 2026-12-17, after also
   weighing UTC day files (rejected: evening entries would land in the next day's file, existing files would be
   reshuffled, and older versions filing by local day would move entries back). Details: DESIGN.md "Time zones".
+- 2026-12-17: Review fix 7 ("Export sets the backup date even if no file was saved") is closed with no code change. Why:
+  the user tried Export in the Android app (build 25) and a file is saved; the cases left (a browser that blocks the
+  download, a canceled Save As) can't be seen by a web page, and asking "Did the file save?" after every export was
+  judged not worth it. The Android file name bug found in the same check (saved as `invalid.zip`) is queued for the
+  app repo.
