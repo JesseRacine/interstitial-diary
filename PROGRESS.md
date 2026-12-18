@@ -7,7 +7,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 ## Current state
 
 - **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 25** (pushed 2026-12-17 with
-  seven review fixes as `0ffc376`, deploy run 50201028915 green; `BUILD_NUMBER` in `src/build.ts`). The native apps are still build 24 (not rebuilt). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+  seven review fixes as `0ffc376`, deploy run 50201028915 green; `BUILD_NUMBER` in `src/build.ts`). The native apps are rebuilt with it (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 549 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
@@ -45,17 +45,20 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
       the old Android app must have synced or exported. Small things in the same repo, offered once and not taken up:
       the README still says "nothing in AppData", and `MainActivity.kt` has British spelling in two comments (lines 16, 63).
   - Also seen, not in the list: renaming a tag skips deleted entries, so restoring one brings the old tag back.
-- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `9e0eb90`): now **build 24** (check 43 below: app run
-  46756056457, its APK and `.exe` are in `builds\`). The build 20 rebuild of 2026-11-30, for the record (run 46467377075 green; the
+- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `9e0eb90`): now **build 25** (app run 50201206094, 2026-12-17,
+  all jobs green; its web bundle is byte-identical to the local build 25 `dist/`). APK 10,287,807 bytes and `.exe` 6,319,104
+  copied to `builds\`; the `.exe` started from a scratch copy (window "Interstitial Diary", its own `journal-data`), then
+  closed and deleted. **Not installed on the Pixel and not copied to the user's real Windows copy: both are the user's.**
+  The build 24 run was 46756056457 (check 43 below). The build 20 rebuild of 2026-11-30, for the record (run 46467377075 green; the
   bundle checked for Build 20 and the catch-up text; APK 10,402,495 bytes and `.exe` 6,540,288 copied to `builds\`; the `.exe` started
   from a scratch copy: window "Interstitial Diary", its own `journal-data`; the APK **installed on the user's Pixel 9a with `adb install -r`**,
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
 - **Next steps, in order** (every web fix that needed no user input is done and pushed):
-  1. **Ask the user two things first:** is the time zone design OK (fix 1; pushed in build 25 without that OK, on their
-     request; docs/DECISIONS.md 2026-12-17), and should the native apps be rebuilt with build 25. A rebuild: docs/PUSHING.md
-     "Native apps" (`gh workflow run 'Build apps' --ref main` in the app repo, about 8 minutes, then copy into `builds\`).
+  1. **Ask the user first:** is the time zone design OK (fix 1; pushed in build 25 without that OK, on their request;
+     docs/DECISIONS.md 2026-12-17), and did build 25 install on the Pixel (`adb install -r builds\Interstitial-Diary-0.1.0.apk`
+     keeps the data) and work as their Windows `.exe` (they copy it over their real copy, keeping `journal-data`).
   2. **Fix 7 (Export):** waits on the user trying Settings > Export in the Android app and saying whether a file is saved.
      Then start in `src/lib/exportText.ts` and the in-memory branch of `ExportCard.tsx`, failing test first.
   3. **Fix 9 (app repo, read-only `journal-data`):** `portable_data_dir` in `src-tauri/src/lib.rs`; built and tried only in
@@ -125,5 +128,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-17: fix 5 committed locally: a double Save adds one entry (`oneAtATime`), checked in the pane too.
 - 2026-12-17: fix 6 committed locally: a `tombstones.json` that is not an object no longer stops sync (`parseTombstones`).
 - 2026-12-17: fix 8 committed locally: `last:1m` / `last:1y` at a month's end use the shorter month's last day (`relativeFrom`).
-- 2026-12-17: pushed as build 25 on the user's request (the seven review fixes, deploy green); apps not rebuilt. Wrapped up:
-  the next steps are queued in Current state.
+- 2026-12-17: pushed as build 25 on the user's request (the seven review fixes, deploy green); apps rebuilt with it (run
+  50201206094) and copied to `builds\`. Wrapped up: the next steps are queued in Current state.
