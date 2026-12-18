@@ -6,14 +6,14 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 
 ## Current state
 
-- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 24** (pushed 2026-12-01,
-  `BUILD_NUMBER` in `src/build.ts`; see check 43 below). Seven review fixes are committed on top and not pushed. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 25** (pushed 2026-12-17 with
+  seven review fixes, `BUILD_NUMBER` in `src/build.ts`). The native apps are still build 24 (not rebuilt). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 549 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
-- **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are committed locally and NOT
-  pushed** (`main` is ahead of `origin/main`, notes commits included; build number not raised, the next push is build 25).
-  All seven are tested in the suite; only fix 5 was also tried in the Browser pane; none on real devices:
+- **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
+  (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
+  was also tried in the Browser pane; none on real devices or in the native apps yet:
   - `f5e6046` **Time zones:** an entry stays in the day file it was written to when devices are in different time zones
     (local-only `fileDay`, `homeDay` in `lib/entry.ts`; DESIGN.md "Time zones"). The design choice (remember the file on
     each device, no file format change) is Claude's and **not yet confirmed by the user** (docs/DECISIONS.md, 2026-12-17).
@@ -53,8 +53,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
 - **Next step:** the web fixes that need no user input are done. Left: 7 (the user tries Export in the Android app
-  first), 10 (the user's app id decision), 9 (app repo, built only in Actions). Ask the user: is the time zone design OK, and when to push
-  (build 25, which also needs an app rebuild to reach the native apps). After the review: the update-banner test, a new
+  first), 10 (the user's app id decision), 9 (app repo, built only in Actions). Ask the user: is the time zone design OK
+  (pushed in build 25 without that OK, on their request), and whether to rebuild the apps with build 25. After the review: the update-banner test, a new
   backup zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
@@ -118,3 +118,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-17: fix 5 committed locally: a double Save adds one entry (`oneAtATime`), checked in the pane too.
 - 2026-12-17: fix 6 committed locally: a `tombstones.json` that is not an object no longer stops sync (`parseTombstones`).
 - 2026-12-17: fix 8 committed locally: `last:1m` / `last:1y` at a month's end use the shorter month's last day (`relativeFrom`).
+- 2026-12-17: pushed as build 25 on the user's request (the seven review fixes); apps not rebuilt.

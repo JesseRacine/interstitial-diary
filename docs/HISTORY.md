@@ -336,6 +336,16 @@ Today), the heading button (12:01 PM suggested). 529 tests, `tsc` and lint clean
 green); the user: "seems to work great" on the PC web version. Apps rebuilt the same day (run 46467377075, APK 10,402,495 bytes,
 `.exe` 6,540,288; the APK installed on the Pixel 9a with `adb install -r`). Phone, Dropbox and the `.exe` unchecked.
 
+## Code review fixes (2026-12-17): seven fixes, build 25
+
+A review of both repos found 10 things; the seven in this repo that needed no input from the user were fixed one per turn,
+each with a failing test first: `f5e6046` time zones (an entry stays in the day file it was written to), `f8dddb6` a storage
+switch waits for a running sync, `7bcb034` a day file with no readable entry is not removed, `6203475` tag rename catches
+`#wip-` and `#before/#after`, `1c16119` a double Save adds one entry (also checked in the pane: two entries without the
+guard, one with it), `48235e8` a `tombstones.json` that is not an object no longer stops sync, `14d4072` `last:1m` / `last:1y`
+at a month's end. 549 tests, `tsc` and lint clean. Pushed as build 25 on the user's request. Open: the user's OK on the time
+zone design, an app rebuild, and fixes 7, 9 and 10 (see PROGRESS.md).
+
 ## Test-suite trim (2026-11-18): 685 → 448 tests, no app change, not pushed
 
 The user (2026-11-17): "I don't think we need like 700 unit tests in a small app like this". Reviewed first: 685
