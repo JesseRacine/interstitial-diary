@@ -33,3 +33,10 @@
   download, a canceled Save As) can't be seen by a web page, and asking "Did the file save?" after every export was
   judged not worth it. The Android file name bug found in the same check (saved as `invalid.zip`) is queued for the
   app repo.
+- 2026-12-17: That closing was wrong and is undone: in the Android app "Export as Markdown" saves nothing (the web view
+  has no download handling) yet set the backup date. Chosen by the user ("option A"): the Android app gets its own save
+  function (`window.InterstitialSaver`, MainActivity.kt: Android's Save dialog with the name filled in, the zip streamed
+  as base64 chunks), the web app uses it for every export (`src/lib/saveFile.ts`), and the backup date is set only when
+  a file was saved. Why: it fixes the empty file name, the Markdown export and fix 7 together. Rejected: a web-only
+  stopgap (Markdown through the browser save dialog: saves, but still as `invalid.zip`) and patching Tauri's file
+  chooser (wraps Tauri's own web view code; fragile across Tauri updates).

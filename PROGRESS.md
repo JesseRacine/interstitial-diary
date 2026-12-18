@@ -35,13 +35,14 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     day (March 31, `last:1m` now starts March 1, not March 4). DESIGN.md search table says so.
 - **Review fixes still open** (one per turn: a failing test first, fix, checks, local commit, then ask; the numbers are
   this list's own):
-  7. Closed with no change (2026-12-17, the user's OK; docs/DECISIONS.md): Export does save a file in the Android app.
-  9. **App repo: a read-only `journal-data` is not detected** (`portable_data_dir` in `src-tauri/src/lib.rs`): probe by
-     writing and deleting a small file. Can only be built and tried through GitHub Actions.
+  7. **Reopened and fixed locally** (`19bfd0c`, web repo, 2026-12-17): it was closed too early (in the Android app
+     "Export as Markdown" saves nothing but set the backup date). Now `exportText` returns whether a file was saved and the
+     date (and Start over's "Downloaded.") is set only then; see "Android Export" in Next steps.
+  9. **Fixed locally** (`3d258c8`, app repo): see Next steps.
   10. **App repo, the user's own uncommitted app id change** (see Native apps below): it installs a second, empty Android
       app next to the old one and renames the Windows AppData fallback folder. The user's decision; before installing,
       the old Android app must have synced or exported. Small things in the same repo, offered once and not taken up:
-      the README still says "nothing in AppData", and `MainActivity.kt` has British spelling in two comments (lines 16, 63).
+      the README still says "nothing in AppData". (The British spelling in `MainActivity.kt` was fixed in `be3a5c5`.)
   - Also seen, not in the list: renaming a tag skips deleted entries, so restoring one brings the old tag back.
 - **Native apps** (repo `interstitial-diary-app`, `origin/main` = `9e0eb90`): now **build 25** (app run 50201206094, 2026-12-17,
   all jobs green; its web bundle is byte-identical to the local build 25 `dist/`). APK 10,287,807 bytes and `.exe` 6,319,104
@@ -57,20 +58,26 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
-- **Next steps, in order** (every web fix that needed no user input is done and pushed):
-  1. **App repo, two fixes in one build** (each app push is about 8 minutes):
-     - **Fix 9 (read-only `journal-data`):** committed locally in the app repo as `3d258c8` (2026-12-17; a probe file is
-       written and deleted in `portable_data_dir`); not compiled yet (no Rust here), not pushed.
-     - **Android Export saves as `invalid.zip`** (found by the user, build 25, 2026-12-17; the file itself is fine). The
-       web app asks for `interstitial-diary-<date>.zip` through `<a download>` on a `blob:` URL (`download` in
-       `src/lib/exportText.ts`); the Android shell has no download handling of its own (nothing in `MainActivity.kt` or
-       `lib.rs`), so the WebView's default picks the name. A second export probably overwrites it or becomes
-       `invalid (1).zip`. Needs a download handler in the Android shell that keeps the suggested name; built and tried
-       only in Actions, then by the user on the Pixel. Not yet found who shows the save prompt: wry's and Tauri's
-       Android Kotlin have no DownloadListener. Lead: the Pixel's WebView is 158, and Export **with photos** uses
-       `showSaveFilePicker`, which the WebView may hand to wry's `onShowFileChooser` without the name. Asked the user
-       which Export button they used.
-     Mind the user's uncommitted app id edits there (fix 10): do not commit or build them without asking.
+- **Next steps, in order** (local commits in both repos wait for a push; 561 tests locally):
+  1. **Push and build (ask first):** everything below is committed locally only. Order: bump `BUILD_NUMBER` to 26 and
+     push the web repo (the app build takes the web app from `web.ref` = `main`), then push the app repo (about 8
+     minutes), copy the new APK and `.exe` to `builds\`, and on the user's OK install the APK with adb (path above).
+     - **Fix 9 (read-only `journal-data`):** app repo `3d258c8`: `portable_data_dir` writes and deletes a probe file
+       (`.write-test`). Not compiled yet (no Rust here).
+     - **Android Export** (found by the user on build 25, 2026-12-17): "Export with photos" saved as `invalid.zip` (the
+       browser save dialog, `showSaveFilePicker`, reaches wry's `onShowFileChooser`, which passes no name; the Pixel's
+       WebView is 158), and "Export as Markdown" (`<a download>` on a `blob:` URL) did nothing at all: neither wry nor
+       Tauri sets a DownloadListener. Fix, option A chosen by the user: app repo `be3a5c5` adds
+       `window.InterstitialSaver` in `MainActivity.kt` (`onWebViewCreate` + `addJavascriptInterface`; Android's Save
+       dialog via `CreateDocument("application/zip")` with the name filled in; base64 chunks; only `tauri.localhost`);
+       web repo `19bfd0c` adds `src/lib/saveFile.ts` (tested), used by both Export buttons and Start over's backup.
+       In an Android app without the saver the Markdown export falls back to the save dialog. Desktop is unchanged
+       (checked in the pane on 4173: the download is named `interstitial-diary-<date>.zip`, the backup date is set).
+       **Not verified:** that the Kotlin compiles (Actions), that `onWebViewCreate` runs before the page loads (if not,
+       the saver appears only after a reload and the fallback is used), and the whole save on the Pixel (both buttons,
+       Cancel, the file name, a big photo export).
+     The commits leave the user's uncommitted app id edits (fix 10) unstaged: `MainActivity.kt` and `README.md` were
+     staged from the working copy with the committed package line / app id put back.
   2. **Fix 10:** the user's app id decision (above).
   3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
      zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
@@ -142,3 +149,6 @@ _Append only, newest at the bottom, one or two lines each._
   real Windows copy. Build 25 installed on the Pixel (adb, data kept); trying it and the Android Export check are theirs.
 - 2026-12-17: Android Export works but saves as `invalid.zip`: fix 7 closed with no change, the name fix queued for the
   app repo with fix 9.
+- 2026-12-17: Markdown export does nothing in the Android app, so fix 7 was reopened. Built option A (the user's choice):
+  an Android save function (app `be3a5c5`) and `saveFile.ts` (web `19bfd0c`; backup date only when saved); fix 9 in the
+  app repo (`3d258c8`). All local, not pushed; 561 tests.
