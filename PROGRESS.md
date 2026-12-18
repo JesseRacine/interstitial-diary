@@ -50,8 +50,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   closed and deleted. **The user copied the build 25 `.exe` over their real Windows copy: "works" (2026-12-17).** The APK is
   **installed on the Pixel 9a** with `adb install -r` on the user's request (2026-12-17 20:48, Success, same package
   `io.github.jesseracine.interstitialdiary`, first install date kept, so data kept); not yet tried by the user. adb is
-  no longer on PATH (Scoop moved to `D:\scoop-old`, its `current` link is broken): use
-  `D:\scoop-old\scoop\apps\adb\37.0.1\platform-tools\adb.exe`.
+  no longer on PATH (the user's Scoop folder was moved and its `current` link is broken): the full path to a working
+  `adb.exe` is in Claude's local memory, not in this public repo.
   The build 24 run was 46756056457 (check 43 below). The build 20 rebuild of 2026-11-30, for the record (run 46467377075 green; the
   bundle checked for Build 20 and the catch-up text; APK 10,402,495 bytes and `.exe` 6,540,288 copied to `builds\`; the `.exe` started
   from a scratch copy: window "Interstitial Diary", its own `journal-data`; the APK **installed on the user's Pixel 9a with `adb install -r`**,
@@ -61,7 +61,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps, in order** (local commits in both repos wait for a push; 561 tests locally):
   1. **Push and build (ask first):** everything below is committed locally only. Order: bump `BUILD_NUMBER` to 26 and
      push the web repo (the app build takes the web app from `web.ref` = `main`), then push the app repo (about 8
-     minutes), copy the new APK and `.exe` to `builds\`, and on the user's OK install the APK with adb (path above).
+     minutes), copy the new APK and `.exe` to `builds\`, and on the user's OK install the APK with adb (see Native apps).
      - **Fix 9 (read-only `journal-data`):** app repo `3d258c8`: `portable_data_dir` writes and deletes a probe file
        (`.write-test`). Not compiled yet (no Rust here).
      - **Android Export** (found by the user on build 25, 2026-12-17): "Export with photos" saved as `invalid.zip` (the

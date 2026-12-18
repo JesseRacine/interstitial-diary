@@ -336,6 +336,16 @@ Today), the heading button (12:01 PM suggested). 529 tests, `tsc` and lint clean
 green); the user: "seems to work great" on the PC web version. Apps rebuilt the same day (run 46467377075, APK 10,402,495 bytes,
 `.exe` 6,540,288; the APK installed on the Pixel 9a with `adb install -r`). Phone, Dropbox and the `.exe` unchecked.
 
+## Android Export, fixes 7 and 9 (2026-12-17): build 26
+
+On the Pixel (build 25) "Export with photos" saved as `invalid.zip` and "Export as Markdown" saved nothing: the web view
+has no download handling, and its save dialog loses the name. The user chose a save function in the Android app: app
+repo `be3a5c5` (`window.InterstitialSaver` in `MainActivity.kt`: Android's Save dialog with the name filled in, the zip
+streamed as base64 chunks) and web `19bfd0c` (`src/lib/saveFile.ts`, 12 tests; both Export buttons and Start over's
+backup; the backup date only when a file was saved, review fix 7). App repo `3d258c8`: a read-only `journal-data` falls
+back to AppData (fix 9). 561 tests, `tsc` and lint clean; desktop checked in the pane (download name, backup date).
+Decisions: docs/DECISIONS.md 2026-12-17.
+
 ## Code review fixes (2026-12-17): seven fixes, build 25
 
 A review of both repos found 10 things; the seven in this repo that needed no input from the user were fixed one per turn,
