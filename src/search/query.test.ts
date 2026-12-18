@@ -62,6 +62,19 @@ it('dates, times and weekdays', () => {
   ])
 })
 
+it('last:Nm and last:Ny near the end of a month go back to the last day of a shorter month, not past it', () => {
+  const from = (q: string, y: number, m: number, d: number) => parseQuery(q, new Date(y, m - 1, d, 12)).from
+  expect(from('last:1m', 2026, 3, 31)).toBe('2026-03-01') // Feb 28 + 1, not "Feb 31" = Mar 3 + 1
+  expect(from('last:1m', 2026, 3, 29)).toBe('2026-03-01')
+  expect(from('last:1m', 2028, 3, 30)).toBe('2028-03-01') // a leap year: Feb 29 + 1
+  expect(from('last:1m', 2026, 5, 31)).toBe('2026-05-01') // Apr 30 + 1
+  expect(from('last:3m', 2026, 5, 31)).toBe('2026-03-01') // Feb 28 + 1
+  expect(from('last:13m', 2027, 3, 31)).toBe('2026-03-01') // over a year back
+  expect(from('last:1y', 2028, 2, 29)).toBe('2027-03-01') // Feb 28, 2027 + 1
+  expect(from('last:1m', 2026, 3, 15)).toBe('2026-02-16') // mid-month: unchanged
+  expect(from('last:1m', 2026, 1, 31)).toBe('2026-01-01') // Dec 31 + 1, across the year
+})
+
 it('events and has: filters', () => {
   check([
     [`event:"Jack's 40th birthday"`, { events: ["jack's 40th birthday"] }],

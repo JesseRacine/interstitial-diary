@@ -465,7 +465,7 @@ One search bar; filter chips write the same syntax. Parser: `search/query.ts`. E
 | `@sarah_jones` / `~home` / `@sarah\|@tom` / `#work\|~home` | a person / a place (`$blue_door`: a restaurant); groups may mix `#`, `@`, `~` and `$`. They are matched on stored keys, so `#sarah` and `@sarah` are different. A symbol with no usable name (`~5`, `@3pm`) is searched as a plain word |
 | `-#personal` / `-@sarah` / `-~home` / `-meeting` / `-"a phrase"` | exclude |
 | `on:2026-11-08`, `from:2026-11-01 to:2026-11`, `in:2026-11`, `in:2026` | dates (day, month or year precision) |
-| `today`, `yesterday`, `last:7d` / `w` / `m` / `y` | relative dates (`last:7d` = the 7 days ending today) |
+| `today`, `yesterday`, `last:7d` / `w` / `m` / `y` | relative dates (`last:7d` = the 7 days ending today; `last:1m` on March 31 starts March 1: a shorter month's last day stands in for a missing day) |
 | `time:09-12`, `time:22-05` (wraps midnight), `after:22:00`, `before:7`; or 12-hour: `time:9am-12pm`, `time:10pm-5am`, `after:5:30pm`, `before:7am` | time of day (end exclusive). Both forms always work, any capitals; the 12-hour hour is 1 to 12, and `12am` ends a range at the end of the day (`time:6pm-12am`, `before:12am`). `time:9-5pm` reads as 9:00 to 17:00 |
 | `day:mon`, `day:weekend`, `day:mon,fri` | weekday |
 | `has:image` / `-has:image` | only entries with photos / only entries without (`has:photo`, `has:images`, `has:photos` work too) |

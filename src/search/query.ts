@@ -78,10 +78,14 @@ function dateRange(s: string): [string, string] | null {
 function relativeFrom(today: string, n: number, unit: string): string | null {
   if (unit === 'd') return addDays(today, -(n - 1))
   if (unit === 'w') return addDays(today, -(n * 7 - 1))
+  if (unit !== 'm' && unit !== 'y') return null
   const [y, m, d] = today.split('-').map(Number)
-  if (unit === 'm') return addDays(dayKey(new Date(y, m - 1 - n, d)), 1)
-  if (unit === 'y') return addDays(dayKey(new Date(y - n, m - 1, d)), 1)
-  return null
+  // The same day n months or years back, or the last day of that month when it is shorter: on March 31, "Feb 31" would
+  // roll over to March 3 and cut the range short.
+  const first = new Date(y, m - 1 - (unit === 'm' ? n : 12 * n), 1)
+  const ty = first.getFullYear()
+  const tm = first.getMonth() + 1
+  return addDays(`${ty}-${pad(tm)}-${pad(Math.min(d, lastDayOfMonth(ty, tm)))}`, 1)
 }
 
 /**
