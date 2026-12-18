@@ -129,7 +129,10 @@ export function tagBeingTyped(beforeCaret: string): { kind: TagKind; partial: st
  */
 export function replaceTag(text: string, from: string, to: string): string {
   const kind = tagKindOf(from)
-  const re = new RegExp(`${NOT_BEFORE}${escapeRe(kind.sigil)}${escapeRe(tagName(from))}(?![\\p{L}\\p{N}_\\-/])`, 'giu')
+  // The name ends where extractTags ends it: no name character next, and a run of `-` or `/` only if no name character
+  // follows it (`#wip-` and `#before/#after` are the tags `wip` and `before`; `#wip-x` is another tag).
+  const end = '(?![\\p{L}\\p{N}_]|[-/]+[\\p{L}\\p{N}_])'
+  const re = new RegExp(`${NOT_BEFORE}${escapeRe(kind.sigil)}${escapeRe(tagName(from))}${end}`, 'giu')
   const swap = (plain: string) => plain.replace(re, () => tagToken(to))
   // Event and tracking markers are left alone, like in extractTags: only the text between them is changed.
   const markers = [...eventSpans(text), ...trackingSpans(text)].map((s) => [s.start, s.end] as const).sort((a, b) => a[0] - b[0])

@@ -17,6 +17,13 @@ describe('tags', () => {
     expect(replaceTag('#deep-focus #deep-focused #a/b', 'deep-focus', 'focus')).toBe('#focus #deep-focused #a/b')
     expect(replaceTag('#a/b', 'a/b', 'c')).toBe('#c')
   })
+  it('replaces a tag followed by a trailing - or /, the way extractTags reads it', () => {
+    expect(extractTags('#wip- #before/#after #x--')).toEqual(['wip', 'before', 'after', 'x'])
+    expect(replaceTag('#wip- done, #wip-x', 'wip', 'draft')).toBe('#draft- done, #wip-x')
+    expect(replaceTag('#before/#after', 'before', 'pre')).toBe('#pre/#after')
+    expect(replaceTag('#x-- #x/-y', 'x', 'z')).toBe('#z-- #x/-y')
+    expect(replaceTag('@sarah- and @sarah-jo', '@sarah', '@sara')).toBe('@sara- and @sarah-jo')
+  })
 
   it('extracts people and places with their symbol, lowercase, in text order', () => {
     expect(extractTags('Lunch with @Sarah_Jones at ~Blue_Door #food, then @tom')).toEqual(['@sarah_jones', '~blue_door', 'food', '@tom'])
