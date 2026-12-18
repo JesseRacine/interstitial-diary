@@ -6,34 +6,60 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 
 ## Current state
 
-- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 20** (2026-11-30; deploy run
-  46433000218 green; the later commits are docs only). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 24** (pushed 2026-12-01,
+  `BUILD_NUMBER` in `src/build.ts`; see check 43 below). Three review fixes are committed on top and not pushed. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 543 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
-- **Code review, 2026-12-17** (both repos, whole history; nothing pushed): 10 findings. Fixes 1 to 3 are **committed
-  locally, not pushed, build number not raised**. Fix 1: an entry stays in the day file it was written to when devices are in different time
-  zones (local-only `fileDay`, `homeDay` in `lib/entry.ts`; DESIGN.md "Time zones"; decision in docs/DECISIONS.md, not yet
-  confirmed by the user). Tested only in the suite (two zones are simulated by a day file holding an entry of the next
-  day); **not verified on two real devices in different zones**. Fix 2: choosing another storage while a sync
-  runs now waits for that sync (`adopt` runs through `exclusive` in `manager.ts`), each sync pass reads the store and its
-  id together, and a sync that ends after Disconnect changes nothing; tested in the suite only (a held sync, then a
-  switch), not by hand in the app. Fix 3: sync no longer removes a day file that has
-  text but no entry it can read (`sync.ts`). Known and not changed: when the app has an entry for that same day, the file
-  is still rewritten and text outside entries is dropped. Still open, in this order: (4) tag rename skips `#tag-` and `#a/#b` (`replaceTag`); (5) a double Save can add an entry
-  twice (`Capture.tsx`); (6) a `tombstones.json` that is not an object stops every sync; (7) Export sets the backup date
-  even if no file was saved, and Export in the Android app is unchecked; (8) `last:1m` is cut short on the 29th to 31st
-  (`query.ts`); app repo: (9) a read-only `journal-data` is not detected (`lib.rs`), (10) the uncommitted app id change
-  installs a second, empty Android app, the README says "nothing in AppData" without the fallback, and `MainActivity.kt`
-  has British spelling in two comments (lines 16 and 63). Also noted: renaming a tag skips deleted entries.
-- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `9e0eb90`): **build 20**, rebuilt 2026-11-30 (run 46467377075 green; the
+- **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Three fixes are committed locally and NOT
+  pushed** (`main` is 3 ahead of `origin/main`; build number not raised, the next push is build 25). All three are tested
+  in the suite only, none by hand in the app or on real devices:
+  - `f5e6046` **Time zones:** an entry stays in the day file it was written to when devices are in different time zones
+    (local-only `fileDay`, `homeDay` in `lib/entry.ts`; DESIGN.md "Time zones"). The design choice (remember the file on
+    each device, no file format change) is Claude's and **not yet confirmed by the user** (docs/DECISIONS.md, 2026-12-17).
+    Left as it was: the photo cleanup (`cleanup.ts`) still builds paths from `day`.
+  - `f8dddb6` **Storage switch during a sync:** `adopt` in `manager.ts` runs through `exclusive` (waits for the sync), each
+    sync pass reads the store and its id together, and a sync that ends after Disconnect saves and shows nothing. Side
+    effect: "Choose again" waits for a hung sync (Dropbox requests time out; a folder that stops answering does not).
+  - `7bcb034` **Unreadable day file:** sync no longer removes a day file that has text but no entry it can read
+    (`sync.ts`). Left as it was: when the app has an entry for that same day the file is rewritten and text outside
+    entries is dropped.
+- **Review fixes still open** (one per turn: a failing test first, fix, checks, local commit, then ask; the numbers are
+  this list's own):
+  4. **Tag rename skips `#wip-` and `#before/#after`.** `replaceTag` in `src/lib/entry.ts`: its look-ahead
+     `(?![\p{L}\p{N}_\-/])` refuses a match when the next character is `-` or `/`, but `extractTags` reads those as the
+     tags `wip` and `before`. Let the look-ahead accept a run of `-` or `/` that is not followed by a name character. Tests
+     go in `src/lib/markdown.test.ts` (the `tags` block).
+  5. **A double Save can add an entry twice.** `save` in `src/components/Capture.tsx` awaits `addEntry` before it clears
+     the box. Add a `saving` ref set before the await and cleared after; return early while it is set.
+  6. **A `tombstones.json` that is valid JSON but not an object (for example `null`) stops every sync.** `syncOnce` in
+     `src/storage/sync.ts` only guards `JSON.parse`. Accept only a plain object with number values, else treat it as
+     empty, the way `parsePurged` does.
+  7. **Export sets the backup date even if no file was saved** (`src/lib/exportText.ts`, and the in-memory branch in
+     `ExportCard.tsx`). Whether Export saves a file at all in the Android app is **unchecked**: the user has to try it
+     there first; the fix depends on the answer.
+  8. **`last:1m` and `last:1y` are cut short on the 29th to 31st** (`relativeFrom` in `src/search/query.ts`): clamp the
+     day to the last day of the target month.
+  9. **App repo: a read-only `journal-data` is not detected** (`portable_data_dir` in `src-tauri/src/lib.rs`): probe by
+     writing and deleting a small file. Can only be built and tried through GitHub Actions.
+  10. **App repo, the user's own uncommitted app id change** (see Native apps below): it installs a second, empty Android
+      app next to the old one and renames the Windows AppData fallback folder. The user's decision; before installing,
+      the old Android app must have synced or exported. Small things in the same repo, offered once and not taken up:
+      the README still says "nothing in AppData", and `MainActivity.kt` has British spelling in two comments (lines 16, 63).
+  - Also seen, not in the list: renaming a tag skips deleted entries, so restoring one brings the old tag back.
+- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `9e0eb90`): now **build 24** (check 43 below: app run
+  46756056457, its APK and `.exe` are in `builds\`). The build 20 rebuild of 2026-11-30, for the record (run 46467377075 green; the
   bundle checked for Build 20 and the catch-up text; APK 10,402,495 bytes and `.exe` 6,540,288 copied to `builds\`; the `.exe` started
   from a scratch copy: window "Interstitial Diary", its own `journal-data`; the APK **installed on the user's Pixel 9a with `adb install -r`**,
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
-- **Next step:** the next review fix (4, above), one per turn, asking first; then ask about pushing (build 25). After that, ask which: the update-banner test, a new backup zip (the last is from build 12), the separate Dropbox app
-  for development, or whatever the user brings. (Edit-twice glitch: canceled by the user, 2026-11-30.)
+- **Next step:** review fix 4 (tag rename), starting in `replaceTag` in `src/lib/entry.ts` with a failing test in
+  `src/lib/markdown.test.ts`; run one test file with `npx vitest run <file>`. Then 5, 6, 8 (web repo, no user input
+  needed); 7 and 10 need the user first; 9 is the app repo. Ask the user: is the time zone design OK, and when to push
+  (build 25, which also needs an app rebuild to reach the native apps). After the review: the update-banner test, a new
+  backup zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
+  (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
   - **43 Photo scroll (Android app only):** FIXED and confirmed by the user on the Pixel, build 24 (`5481f16`, app run 46756056457), 2026-12-01.
     Cause: `html[data-native] * { overscroll-behavior: none }` on every element made a scroll that started on a photo stick (found by
@@ -90,3 +116,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-17: code review of both repos (10 findings, listed in Current state); fix 1 committed locally:
   entries stay in the day file they were written to across time zones (`fileDay`, `homeDay`). Fix 2 committed locally:
   a storage switch waits for a running sync. Fix 3 committed locally: a day file with no readable entry is not removed.
+  Wrapped up for a new session: the open fixes are queued in Current state with where to start each.
