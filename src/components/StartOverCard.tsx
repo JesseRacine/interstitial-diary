@@ -20,6 +20,16 @@ export function StartOverCard({ entries }: { entries: Entry[] }) {
 
   const close = () => { setOpen(false); setTyped(''); setBackedUp(false) }
 
+  // "Downloaded." only when a file was saved (not when the Save dialog was canceled or the save failed).
+  const backup = async () => {
+    setMessage(null)
+    try {
+      if (await exportText(entries)) setBackedUp(true)
+    } catch (e) {
+      setMessage(`The backup was not saved: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+
   const run = async () => {
     setBusy(true)
     setMessage(null)
@@ -51,7 +61,7 @@ export function StartOverCard({ entries }: { entries: Entry[] }) {
         <div className="notice warn" role="group" aria-label="Confirm start over">
           <p><strong>This can’t be undone in the app.</strong>{s.backendId === 'dropbox' ? ' Dropbox keeps deleted files for about 30 days (dropbox.com > Deleted files).' : ''}</p>
           <p>
-            <button type="button" onClick={() => { exportText(entries); setBackedUp(true) }} disabled={!entries.length || busy}>
+            <button type="button" onClick={() => void backup()} disabled={!entries.length || busy}>
               Download a backup first (.zip)
             </button>{' '}
             <span className="muted">{backedUp ? 'Downloaded. ' : ''}Text only; for photos use “Export with photos” above.</span>

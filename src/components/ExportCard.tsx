@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { db, setMeta } from '../lib/db'
 import { META_LAST_BACKUP } from '../lib/dataSafety'
 import type { Entry } from '../lib/entry'
-import { download, exportText, today } from '../lib/exportText'
-import { MAX_ZIP_BYTES, type ZipSink, blobSink, planExport, writeExportZip } from '../lib/exportZip'
+import { exportText, today } from '../lib/exportText'
+import { MAX_ZIP_BYTES, planExport, writeExportZip } from '../lib/exportZip'
+import { type SaveSink, browserSaveEnv, openSaveSink } from '../lib/saveFile'
 import { formatBytes } from '../lib/images'
 
 export function ExportCard({ entries, tagCount }: { entries: Entry[]; tagCount: number }) {
@@ -34,32 +35,39 @@ export function ExportCard({ entries, tagCount }: { entries: Entry[]; tagCount: 
     if (!plan) return
     const name = `interstitial-diary-${chosenYear ? `${chosenYear}-` : ''}with-photos-${today()}.zip`
     setMessage(null)
-    let sink: ZipSink & { result?: () => Blob }
+    let sink: SaveSink | null
     try {
-      // Chrome/Edge desktop: stream straight into a file. Elsewhere (Android): build a Blob, then download it.
-      if (window.showSaveFilePicker) {
-        const handle = await window.showSaveFilePicker({ id: 'interstitial-export', suggestedName: name, types: [{ description: 'Zip archive', accept: { 'application/zip': ['.zip'] } }] })
-        const w = await handle.createWritable()
-        sink = { write: (c) => w.write(c as FileSystemWriteChunkType), close: () => w.close(), abort: () => w.abort() }
-      } else {
-        sink = blobSink()
-      }
+      // The Android app's Save dialog, the browser's save dialog (streamed to disk), or a download (lib/saveFile.ts).
+      sink = await openSaveSink(name, browserSaveEnv())
     } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return // save dialog canceled
       setMessage(`Export failed: ${e instanceof Error ? e.message : String(e)}`)
       return
     }
+    if (!sink) return // Save dialog canceled
     setProgress(0)
     try {
       const r = await writeExportZip(entries, plan, async (h) => (await db.blobs.get(h))?.blob ?? null, sink,
         (done, total) => setProgress(total ? done / total : 1))
-      if (sink.result) download(sink.result(), name)
-      void setMeta(META_LAST_BACKUP, Date.now()) // for the backup reminder
+      sink.afterClose()
+      void setMeta(META_LAST_BACKUP, Date.now()) // for the backup reminder: only once the zip is written
       setMessage(`Exported ${plan.days.length} day${plan.days.length === 1 ? '' : 's'} and ${r.photos} photo file${r.photos === 1 ? '' : 's'}.${r.skipped ? ` ${r.skipped} could not be read.` : ''}`)
     } catch (e) {
       setMessage(`Export failed: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setProgress(null)
+    }
+  }
+
+  const [saving, setSaving] = useState(false)
+  const exportMarkdown = async () => {
+    setMessage(null)
+    setSaving(true)
+    try {
+      await exportText(entries)
+    } catch (e) {
+      setMessage(`Export failed: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -117,7 +125,7 @@ export function ExportCard({ entries, tagCount }: { entries: Entry[]; tagCount: 
         </>
       ) : (
         <>
-          <button type="button" onClick={() => exportText(entries)} disabled={!entries.length}>Export as Markdown (.zip)</button>
+          <button type="button" onClick={() => void exportMarkdown()} disabled={!entries.length || saving}>Export as Markdown (.zip)</button>
           <p className="muted">One Markdown file per day, the same format used by every storage option.</p>
         </>
       )}
