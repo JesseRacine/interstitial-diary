@@ -1,4 +1,4 @@
-import { type Entry, type ImageRef, entryImages, fileDayHeading, parseDayKey, timeLabel, withDerived } from './entry'
+import { type Entry, type ImageRef, entryImages, fileDayHeading, homeDay, parseDayKey, timeLabel, withDerived } from './entry'
 
 /*
  * One Markdown file per day, oldest entry first:
@@ -39,8 +39,9 @@ export function imageLine(i: ImageRef): string {
 
 const escapeLine = (l: string) => (LOOKS_LIKE_HEAD.test(l) || LOOKS_LIKE_IMAGE.test(l) ? `\\${l}` : l)
 
+/** The day file's text: the live entries whose file this is (`homeDay`, which is `day` unless another time zone wrote it). */
 export function serializeDay(day: string, entries: Entry[]): string {
-  const live = entries.filter((e) => !e.deleted && e.day === day).sort((a, b) => a.createdAt - b.createdAt)
+  const live = entries.filter((e) => !e.deleted && homeDay(e) === day).sort((a, b) => a.createdAt - b.createdAt)
   let out = `# ${fileDayHeading(day)}\n`
   for (const e of live) {
     const text = e.text.trim()

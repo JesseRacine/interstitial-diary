@@ -11,7 +11,7 @@ import { type Entry, withDerived } from './entry'
 
 /** A deleted entry nobody can read any more. `updatedAt` stays as it is, so the tombstone does not change. */
 export function scrubEntry(e: Entry): Entry {
-  return withDerived({ ...e, text: '', deleted: 1, purged: 1, images: undefined, prevDay: undefined })
+  return withDerived({ ...e, text: '', deleted: 1, purged: 1, images: undefined, prevDay: undefined, fileDay: undefined })
 }
 
 /** Deleted entries that can still be read or restored (what the "Deleted entries" list shows), newest first. */

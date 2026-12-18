@@ -2,7 +2,7 @@ import { unzipSync, strFromU8 } from 'fflate'
 import { describe, expect, it, vi } from 'vitest'
 import { type ImageRef, makeEntry } from './entry'
 import { ROOT, blobSink, planExport, writeExportZip, type ZipSink } from './exportZip'
-import { parseDay } from './markdown'
+import { parseDay, serializeDay } from './markdown'
 
 const at = (y: number, m: number, d: number, h: number) => new Date(y, m - 1, d, h).getTime()
 const A: ImageRef = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 3 }
@@ -34,6 +34,18 @@ describe('planExport', () => {
     expect(p.missing).toBe(1) // C
     expect(p.days).toEqual(['2025-06-01', '2026-01-02', '2026-01-03', '2026-01-05'])
     expect(p.years).toEqual(['2025', '2026'])
+  })
+
+  it('an entry written in another time zone is exported in the day file it lives in, with its photo beside it', () => {
+    // 1 AM on January 1 here, but written on December 31 where it was typed: its file is 2025-12-31.md (`fileDay`).
+    const late = { ...makeEntry('new year’s eve', at(2026, 1, 1, 1), 'z1', [A]), fileDay: '2025-12-31' }
+    const p = planExport([late], sizes)
+    expect(p.days).toEqual(['2025-12-31'])
+    expect(p.years).toEqual(['2025'])
+    expect(p.photos.map((f) => f.path)).toEqual([`${ROOT}/2025/images/aaaaaaaaaaaaaaaa.jpg`])
+    expect(planExport([late], sizes, '2026').days).toEqual([])
+    expect(serializeDay('2025-12-31', [late])).toContain('new year’s eve')
+    expect(serializeDay('2026-01-01', [late])).not.toContain('new year’s eve')
   })
 
   it('can be limited to one year', () => {

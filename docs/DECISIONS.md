@@ -21,3 +21,9 @@
   never reproduced (docs/LIMITS-AND-IDEAS.md).
 - 2026-11-30: `CLAUDE.md` was cut to the standard short layout; the code map, push notes and pane notes moved to `docs/`,
   file-specific rules to `.claude/rules/`. Why: the user's global rule (about 60 lines).
+- 2026-12-17: An entry stays in the day file it was written to, even when another device's time zone puts it on another
+  day; each device still shows it on its own local day. Kept in a local-only `fileDay`, so the file format is unchanged.
+  Why: a code review found that two devices in different zones moved such entries between two files on every sync. The
+  other choice (fix the day for good by writing it into the file) would change the file format, which older versions
+  could not read. Claude chose this while fixing the review finding; the user has not yet confirmed it. Details: DESIGN.md
+  "Time zones".

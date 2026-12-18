@@ -1,4 +1,4 @@
-import { type Entry, type ImageRef, entryImages } from '../lib/entry'
+import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
 import type { Thumbnailer } from '../lib/imageClient'
 import { formatBytes, imagePath, isDisplayable, thumbPath } from '../lib/images'
 import { RequestTimeoutError } from './backends/timeout'
@@ -48,7 +48,7 @@ async function wantedFiles(local: ImageLocal): Promise<Job[]> {
     for (const img of entryImages(e)) {
       const key = `${img.hash}.${img.ext}`
       const set = years.get(key) ?? new Set<string>()
-      set.add(e.day.slice(0, 4))
+      set.add(homeDay(e).slice(0, 4)) // the year folder of the day file that refers to it
       years.set(key, set)
     }
   }

@@ -14,7 +14,8 @@ src/
                       the photo viewer's history entry
   lib/                pure logic and the database
     entry.ts            Entry/ImageRef types, tag parsing (extractTags, replaceTag, tagSegments, tagBeingTyped), date
-                        helpers (all local time), withDerived
+                        helpers (all local time), withDerived; homeDay (the day whose FILE holds an entry: use it for
+                        every file path, `day` is for the screens; DESIGN.md "Time zones")
     tagKinds.ts         the kinds of tag (`#`, `@` person, `~` place, `$` restaurant; one row each; a symbol put into a
                         regex must be escaped, `$` especially: see `escapeRe` in entry.ts and notes.ts) + stored-key helpers (tagKindOf,
                         tagToken, displayName, tagLabel, parseTagName)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeEntry } from './entry'
+import { makeEntry, withDerived } from './entry'
 import { fromDateTimeInput, isAllowedTime, retimeEntry, retimedCreatedAt, toDateTimeInput } from './retime'
 
 const at = (d: number, h: number, m = 0, s = 0, ms = 0) => new Date(2026, 10, d, h, m, s, ms).getTime()
@@ -51,5 +51,17 @@ describe('retimeEntry', () => {
     const moved = retimeEntry(e, at(7, 9, 0), 2)
     expect(moved.prevDay).toBe('2026-11-08')
     expect(retimeEntry(moved, at(6, 9, 0), 3).prevDay).toBe('2026-11-08')
+  })
+
+  it('an entry that lives in another day’s file (another time zone) leaves that file when its day changes, and only then', () => {
+    const e = { ...makeEntry('late', at(9, 1, 30), 'z'), fileDay: '2026-11-08' }
+    const same = retimeEntry(e, at(9, 2, 0), 2)
+    expect([same.fileDay, same.prevDay]).toEqual(['2026-11-08', undefined])
+    const moved = retimeEntry(e, at(10, 8, 0), 2)
+    expect([moved.day, moved.fileDay, moved.prevDay]).toEqual(['2026-11-10', undefined, '2026-11-08'])
+    // Moved onto the day of its file: `fileDay` is not kept when it says nothing new.
+    expect('fileDay' in withDerived({ ...e, createdAt: at(8, 23, 0) })).toBe(false)
+    // An ordinary edit (withDerived) keeps it.
+    expect(withDerived({ ...e, text: 'late, edited' }).fileDay).toBe('2026-11-08')
   })
 })

@@ -67,6 +67,16 @@ describe('pushing images to storage', () => {
     expect(await store.list()).toHaveLength(1) // images never show up in list()
   })
 
+  it('an entry written in another time zone keeps its photo in the year folder of its own day file', async () => {
+    // 1 AM on January 1, 2027 here, but it lives in 2026-12-31.md (`fileDay`): the photo belongs in 2026/images.
+    const { store, log } = loggingStore()
+    const late = { ...makeEntry('new year’s eve', new Date(2027, 0, 1, 1).getTime(), 'ny', [A]), fileDay: '2026-12-31' }
+    const d = device([late], { [A.hash]: bytes(10) }, { [A.hash]: bytes(3) })
+    await d.sync(store)
+    expect(log).toEqual(['2026/images/aaaaaaaaaaaaaaaa.jpg', '.thumbs/aaaaaaaaaaaaaaaa.webp', '2026/2026-12-31.md'])
+    expect(d.onRemote.has(A.hash)).toBe(true)
+  })
+
   it('a failed image write does not block or fail the text sync, and is retried next time', async () => {
     const { store } = loggingStore()
     const realWriteBlob = store.writeBlob.bind(store)

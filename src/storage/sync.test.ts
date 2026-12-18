@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type Entry, type ImageRef, makeEntry } from '../lib/entry'
+import { type Entry, type ImageRef, makeEntry, withDerived } from '../lib/entry'
+import { serializeDay } from '../lib/markdown'
 import { scrubEntry } from '../lib/purge'
 import { retimeEntry } from '../lib/retime'
 import { memoryLocal, memoryStore } from './memory'
@@ -453,6 +454,77 @@ describe('syncOnce', () => {
     it('a plain delete does not write purged.json', async () => {
       const { store } = await setup()
       expect(store.files.has(PURGED_PATH)).toBe(false)
+    })
+  })
+
+  // Tests run in UTC. A device in a time zone behind UTC wrote "late" at 11:30 PM on Nov 8 its time, so it is in the Nov 8
+  // file; on this device the same moment is 1:30 AM on Nov 9. The entry must stay in the file it was written to.
+  describe('an entry written in another time zone', () => {
+    const DAY8 = '2026/2026-11-08.md'
+    const DAY9 = '2026/2026-11-09.md'
+    const late = () => makeEntry('late', at(9, 1, 30), 'z1')
+    const elsewhere = (day: string, ...entries: Entry[]) => serializeDay(day, entries.map((e) => ({ ...e, day })))
+    const setup = () => {
+      const files = {
+        [DAY8]: elsewhere('2026-11-08', makeEntry('evening', at(8, 20), 'y1'), late()),
+        [DAY9]: serializeDay('2026-11-09', [makeEntry('next morning', at(9, 9), 'n1')]),
+      }
+      return { store: memoryStore(files), files, b: device() }
+    }
+
+    it('stays in the day file it was read from: nothing is rewritten, and a second device agrees', async () => {
+      const { store, files, b } = setup()
+      expect(await b.sync(store)).toMatchObject({ written: 0, removed: 0 })
+      expect(store.files.get(DAY8)!.content).toBe(files[DAY8])
+      expect(store.files.get(DAY9)!.content).toBe(files[DAY9])
+      expect(b.local.entries.get('z1')).toMatchObject({ day: '2026-11-09', fileDay: '2026-11-08', dirty: 0 })
+      expect(b.local.entries.get('y1')!.fileDay).toBeUndefined()
+      expect(await b.sync(store)).toEqual({ read: 0, written: 0, removed: 0, updatedLocally: 0 })
+      const c = device()
+      expect(await c.sync(store)).toMatchObject({ written: 0, removed: 0 })
+      expect(b.live()).toEqual(['evening', 'late', 'next morning'])
+    })
+
+    it('is not removed from storage when it is the only entry of its file', async () => {
+      const store = memoryStore({ [DAY8]: elsewhere('2026-11-08', late()), [DAY9]: serializeDay('2026-11-09', [makeEntry('next morning', at(9, 9), 'n1')]) })
+      const before = store.files.get(DAY8)!.content
+      const b = device()
+      expect(await b.sync(store)).toMatchObject({ written: 0, removed: 0 })
+      expect(store.files.get(DAY8)?.content).toBe(before)
+    })
+
+    it('an edit of its text is written to the same file, not to this device’s day', async () => {
+      const { store, b } = setup()
+      await b.sync(store)
+      const e = b.local.entries.get('z1')!
+      b.local.entries.set('z1', withDerived({ ...e, text: 'late, edited', updatedAt: S(1), dirty: 1 }))
+      await b.sync(store)
+      expect(store.files.get(DAY8)!.content).toContain('late, edited')
+      expect(store.files.get(DAY9)!.content).not.toContain('late')
+      expect(b.local.entries.get('z1')).toMatchObject({ fileDay: '2026-11-08', dirty: 0 })
+    })
+
+    it('a new time on another day moves it out of that file like any entry', async () => {
+      const { store, b } = setup()
+      await b.sync(store)
+      b.move('z1', at(10, 8), S(2))
+      expect(b.local.entries.get('z1')).toMatchObject({ prevDay: '2026-11-08' })
+      await b.sync(store)
+      expect(store.files.get(DAY8)!.content).not.toContain('late')
+      expect(store.files.get('2026/2026-11-10.md')!.content).toContain('late')
+      const moved = b.local.entries.get('z1')!
+      expect([moved.fileDay, moved.prevDay]).toEqual([undefined, undefined])
+    })
+
+    it('found in two files (left by an older version), it is kept in the earlier one only, and nothing is lost', async () => {
+      const { store, b } = setup()
+      store.files.set(DAY9, { content: serializeDay('2026-11-09', [makeEntry('next morning', at(9, 9), 'n1'), late()]), rev: 'dup' })
+      await b.sync(store)
+      expect(store.files.get(DAY8)!.content).toContain('late')
+      expect(store.files.get(DAY9)!.content).not.toContain('late')
+      expect(store.files.get(DAY9)!.content).toContain('next morning')
+      expect(b.live()).toEqual(['evening', 'late', 'next morning'])
+      expect(await b.sync(store)).toMatchObject({ written: 0, removed: 0 })
     })
   })
 

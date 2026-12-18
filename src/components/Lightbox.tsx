@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { setEntryImages } from '../lib/db'
 import { clockLabel } from '../lib/clock'
 import { confirmDialog, isDialogOpen } from '../lib/dialog'
-import { type Entry, type ImageRef, entryImages, longDayLabel } from '../lib/entry'
+import { type Entry, type ImageRef, entryImages, homeDay, longDayLabel } from '../lib/entry'
 import { isDisplayable } from '../lib/images'
 import { holdOriginal, loadOriginal } from '../storage/manager'
 import { FIT, type View, clampView, fitSize, panBy, zoomAt } from '../lib/zoom'
@@ -76,7 +76,7 @@ export function Lightbox({ entry, index, onIndex, onClose }: {
   const i = Math.min(index, images.length - 1)
   const image = images[i]
   const thumb = useThumbUrl(image?.hash)
-  const { state: original, retry } = useOriginal(image, entry.day)
+  const { state: original, retry } = useOriginal(image, homeDay(entry)) // the year folder of the entry's day file
   const originalUrl = original.kind === 'ok' ? original.url : null
   const displayable = image ? isDisplayable(image) : false
   const src = displayable ? (originalUrl ?? thumb) : null

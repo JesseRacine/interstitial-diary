@@ -4,7 +4,7 @@ import {
   db, eraseLocalJournal, evictOriginalsToLimit, getMeta, localImageSizes, purgeLocal, removeLocalImagesUnlessUsed, saveFetchedOriginal,
   setMeta, touchOriginal,
 } from '../lib/db'
-import { type ImageRef, entryImages } from '../lib/entry'
+import { type ImageRef, entryImages, homeDay } from '../lib/entry'
 import { makeThumbnail } from '../lib/imageClient'
 import { KeySet } from '../lib/keySet'
 import { isDisplayable, typeForExt } from '../lib/images'
@@ -383,7 +383,7 @@ export function loadOriginal(ref: Pick<ImageRef, 'hash' | 'ext'>, day: string): 
       if (!blob) {
         // Also stored in the year folder of any other entry that uses it.
         const others = await db.entries.filter((e) => !e.deleted && !!e.images?.some((i) => i.hash === ref.hash)).toArray()
-        blob = await fetchOriginal(s, ref, others.map((e) => e.day.slice(0, 4)).filter((y) => y !== day.slice(0, 4)))
+        blob = await fetchOriginal(s, ref, others.map((e) => homeDay(e).slice(0, 4)).filter((y) => y !== day.slice(0, 4)))
       }
       if (!blob) return { kind: 'not-found' }
       const mime = typeForExt(ref.ext)?.mime ?? 'application/octet-stream'

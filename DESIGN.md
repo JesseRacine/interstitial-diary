@@ -54,6 +54,7 @@ Entry {
   dirty: 0 | 1        // changed since last successful sync
   images?: ImageRef[] // missing = none; only small references, never image bytes
   prevDay?: string    // local only, never in a file: the day last synced, while a time edit hasn't synced yet
+  fileDay?: string    // local only, never in a file: the day file it lives in, when that is not `day` (see "Time zones")
   purged?: 1          // local only: erased for good (text and images gone, `deleted: 1`); see "Delete permanently"
 }
 ImageRef { hash: string /* 16 hex chars of SHA-256, file name stem */, ext: string, w: number, h: number /* 0 = unknown */ }
@@ -246,11 +247,23 @@ Each run:
    version turns up (also one edited after the deletion).
 4. **Write** day files that have dirty local entries (and the `prevDay` of an entry whose time was edited, so the day it
    left is rewritten without it), that changed after merging, or that are missing from storage
-   (so a new empty folder gets everything). Remove files for days left with no live entries. Write tombstones if changed.
+   (so a new empty folder gets everything). An entry belongs in the file of its `homeDay` (see "Time zones" below). Remove files for days left with no live entries. Write tombstones if changed.
 5. **Save** merged entries locally with `dirty: 0`, skipping any entry edited in the app while the sync ran
    (`LocalStore.apply` compares `updatedAt` with the snapshot).
 
 If anything throws, nothing is marked synced and the next run retries.
+
+**Time zones** (added 2026-12-17; `homeDay` in `lib/entry.ts`): `day` is worked out from `createdAt` in the device's own time
+zone, so an entry written at 11:30 PM where the PC is can be on the next day on a phone two hours ahead. The entry
+still **stays in the day file it was written to**. Sync remembers that file in the local-only `fileDay` (set when an entry
+is read from a file that is not its `day`'s; kept through text edits; dropped by `withDerived` once it equals `day`), and
+everything that builds a file path uses `homeDay(e)` = `fileDay ?? day`: the day files (`serializeDay`), the exports and
+the year folder of a photo (`attachments.ts`, the viewer's download). The screens keep showing `day`, each device in its
+own time. Giving the entry a new time on another day moves it to that day's file as usual (`prevDay` is then its old
+file). An entry found in two day files (versions before this could leave that) is kept in the earlier one. Before
+this, two devices in different zones moved such an entry between two files on every sync. Not changed: the photo
+cleanup (`cleanup.ts`) still builds paths from `day`, so across a New Year in two zones it can leave one photo file
+behind; it never removes a wrong one.
 
 **Deliberate limits:**
 - **Removing an entry from a file by hand does not delete it**: it is written back. Sync apps (pCloud Drive,

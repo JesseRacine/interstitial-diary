@@ -1,5 +1,5 @@
 import { Zip, ZipDeflate, ZipPassThrough, strToU8 } from 'fflate'
-import { type Entry, entryImages } from './entry'
+import { type Entry, entryImages, homeDay } from './entry'
 import { imagePath } from './images'
 import { dayFilePath, serializeDay } from './markdown'
 
@@ -34,16 +34,17 @@ export interface ExportPlan {
  */
 export function planExport(entries: Entry[], sizes: ReadonlyMap<string, number>, year?: string): ExportPlan {
   const live = entries.filter((e) => !e.deleted)
-  const years = [...new Set(live.map((e) => e.day.slice(0, 4)))].sort()
-  const chosen = year ? live.filter((e) => e.day.startsWith(year)) : live
-  const days = [...new Set(chosen.map((e) => e.day))].sort()
+  // By the file each entry lives in (`homeDay`), so the zip matches the storage folder and no entry is left out.
+  const years = [...new Set(live.map((e) => homeDay(e).slice(0, 4)))].sort()
+  const chosen = year ? live.filter((e) => homeDay(e).startsWith(year)) : live
+  const days = [...new Set(chosen.map(homeDay))].sort()
   const photos = new Map<string, PhotoFile>()
   const missing = new Set<string>()
   for (const e of chosen) {
     for (const img of entryImages(e)) {
       const size = sizes.get(img.hash)
       if (size === undefined) { missing.add(img.hash); continue }
-      const path = `${ROOT}/${imagePath(e.day, img)}`
+      const path = `${ROOT}/${imagePath(homeDay(e), img)}`
       if (!photos.has(path)) photos.set(path, { path, hash: img.hash, size })
     }
   }

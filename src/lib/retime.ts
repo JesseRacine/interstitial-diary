@@ -1,4 +1,4 @@
-import { type Entry, dayKey, timeLabel, withDerived } from './entry'
+import { type Entry, dayKey, homeDay, timeLabel, withDerived } from './entry'
 
 /*
  * Editing an entry's time (and so maybe its day). createdAt is otherwise never changed, so this is the one place that
@@ -35,10 +35,15 @@ export function isAllowedTime(createdAt: number, now: number): boolean {
 
 /**
  * The entry at a new time: derived fields recalculated, `updatedAt` stamped and marked changed, so it syncs like any
- * edit. If this moves it to another day, `prevDay` remembers the day it was last synced on (kept through further
- * moves, because the days in between never reached a file).
+ * edit. If this moves it to another day, `prevDay` remembers the day whose file it was last synced to (kept through
+ * further moves, because the days in between never reached a file), and it then belongs to its new day's file. That file
+ * is `homeDay`: for an entry written in another time zone it is not `day` (see `fileDay` in entry.ts).
  */
 export function retimeEntry(e: Entry, createdAt: number, updatedAt: number): Entry {
   const moved = dayKey(createdAt) !== e.day
-  return withDerived({ ...e, createdAt, updatedAt, dirty: 1, prevDay: e.prevDay ?? (moved ? e.day : undefined) })
+  return withDerived({
+    ...e, createdAt, updatedAt, dirty: 1,
+    prevDay: e.prevDay ?? (moved ? homeDay(e) : undefined),
+    fileDay: moved ? undefined : e.fileDay,
+  })
 }

@@ -30,13 +30,26 @@ export interface Entry {
    */
   prevDay?: string
   /**
+   * Local only, never written to a file: the day file this entry lives in, when that is not its own `day`. `day` is worked
+   * out in this device's time zone, so an entry written late in the evening in another time zone can be on the next (or
+   * the previous) day here; it still stays in the file it was written to (see `homeDay` and storage/sync.ts). Missing
+   * means the file of `day`.
+   */
+  fileDay?: string
+  /**
    * Local only, never written to a day file: this deleted entry was erased for good, so its text and photos are gone
    * and only the tombstone remains (see purge.ts). Its id is listed in `.meta/purged.json` so other devices erase theirs.
    */
   purged?: 1
 }
 
-type CoreFields = Pick<Entry, 'id' | 'createdAt' | 'updatedAt' | 'text' | 'deleted' | 'dirty' | 'images' | 'prevDay' | 'purged'>
+type CoreFields = Pick<Entry, 'id' | 'createdAt' | 'updatedAt' | 'text' | 'deleted' | 'dirty' | 'images' | 'prevDay' | 'fileDay' | 'purged'>
+
+/**
+ * The day whose file holds this entry (and whose year folder holds its photos): `fileDay` when it has one, else `day`.
+ * Use this, not `day`, wherever a file path is built; `day` is for what the screens show.
+ */
+export const homeDay = (e: Pick<Entry, 'day' | 'fileDay'>): string => e.fileDay ?? e.day
 
 /** An entry's images; treats a missing field as none. */
 export const entryImages = (e: Pick<Entry, 'images'>): ImageRef[] => e.images ?? []
@@ -183,7 +196,7 @@ export function fileDayHeading(k: string): string {
  * Fill in the fields that are derived from text and createdAt.
  * Every field of CoreFields must be copied here: anything left out is silently dropped on edit, tag rename and parse.
  * `images` is only set when there are some, so entries without images look exactly as they did before images existed.
- * `prevDay` is only set while a time edit has not synced yet.
+ * `prevDay` is only set while a time edit has not synced yet. `fileDay` is only kept while it differs from `day`.
  */
 export function withDerived(e: CoreFields): Entry {
   const d = new Date(e.createdAt)
@@ -202,6 +215,7 @@ export function withDerived(e: CoreFields): Entry {
   }
   if (e.images?.length) out.images = e.images.map((i) => ({ hash: i.hash, ext: i.ext, w: i.w, h: i.h }))
   if (e.prevDay) out.prevDay = e.prevDay
+  if (e.fileDay && e.fileDay !== out.day) out.fileDay = e.fileDay
   if (e.purged) out.purged = 1
   return out
 }

@@ -1,4 +1,4 @@
-import { type Entry, sameImages } from '../lib/entry'
+import { type Entry, homeDay, sameImages } from '../lib/entry'
 import { dayFilePath, parseDay, serializeDay } from '../lib/markdown'
 import { merge, type Tombstones } from '../lib/merge'
 import { parsePurged, purgedIds } from '../lib/purge'
@@ -11,6 +11,7 @@ import type { FileStore, LocalStore, SyncReport, SyncState } from './types'
  * 2. Merge with local entries by id (newest updatedAt wins, deletions via tombstones).
  * 3. Push: rewrite day files that have local changes, that changed after merging, or that are
  *    missing remotely (e.g. a brand-new, empty folder). Remove files for days with no entries left.
+ *    An entry stays in the day file it was read from, even when this device's time zone puts it on another day.
  * 4. Save merged entries locally and clear their dirty flags.
  *
  * Entries edited or added by hand in the files are picked up. Removing an entry by hand is NOT
@@ -70,6 +71,7 @@ export async function syncOnce(local: LocalStore, store: FileStore, prev: SyncSt
   }
 
   const pulled = new Map<string, string>() // day -> file text as read
+  const seenIn = new Map<string, string>() // entry id -> the day file it was read from (the earliest, if in more than one)
   const remoteEntries: Entry[] = []
   for (const [path, rev] of remote) {
     const day = dayFromPath(path)
@@ -80,7 +82,11 @@ export async function syncOnce(local: LocalStore, store: FileStore, prev: SyncSt
     report.read++
     if (text === null) { delete revs[path]; continue }
     pulled.set(day, text)
-    remoteEntries.push(...parseDay(text, day))
+    for (const r of parseDay(text, day)) {
+      remoteEntries.push(r)
+      const seen = seenIn.get(r.id)
+      if (!seen || day < seen) seenIn.set(r.id, day)
+    }
   }
 
   // Edits made directly in a file (e.g. in Notepad) keep the old "updated" stamp in the id comment.
@@ -97,20 +103,35 @@ export async function syncOnce(local: LocalStore, store: FileStore, prev: SyncSt
 
   // 2. Merge. Entries erased for good (here or on another device) end up scrubbed, whatever version turns up.
   const purged = purgedIds(snapshot, remotePurged)
-  const { entries: merged, tombstones } = merge(snapshot, remoteEntries, remoteTombs, new Set(purged))
+  const { entries: mergedById, tombstones } = merge(snapshot, remoteEntries, remoteTombs, new Set(purged))
+
+  // Which day file each live entry belongs in. An entry's `day` is worked out in this device's time zone, so one written
+  // late in the evening in another time zone is on another day here: it stays in the file it was read from (`fileDay`),
+  // or two devices in different zones would move it back and forth for ever. An entry given a new time here (`prevDay`)
+  // goes to its new day's file. Found in two files (an older version could leave that), the earlier one keeps it.
+  const merged = mergedById.map((e) => {
+    if (e.deleted) return e
+    const home = e.prevDay ? e.day : seenIn.get(e.id) ?? homeDay(e)
+    const fileDay = home === e.day ? undefined : home
+    if (fileDay === e.fileDay) return e
+    const placed: Entry = { ...e }
+    if (fileDay) placed.fileDay = fileDay
+    else delete placed.fileDay
+    return placed
+  })
 
   // 3. Push
   const liveByDay = new Map<string, Entry[]>()
   for (const e of merged) {
     if (e.deleted) continue
-    const list = liveByDay.get(e.day)
+    const list = liveByDay.get(homeDay(e))
     if (list) list.push(e)
-    else liveByDay.set(e.day, [e])
+    else liveByDay.set(homeDay(e), [e])
   }
   const days = new Set<string>(pulled.keys())
   for (const e of snapshot) {
     if (!e.dirty) continue
-    days.add(e.day)
+    days.add(homeDay(e))
     // An entry given another time still sits in the day file it was last synced to: rewrite that file without it.
     if (e.prevDay) days.add(e.prevDay)
   }
@@ -152,7 +173,8 @@ export async function syncOnce(local: LocalStore, store: FileStore, prev: SyncSt
     const l = localById.get(e.id)
     const changed = !l || !sameVersion(l, e)
     if (changed) report.updatedLocally++
-    if (changed || l.dirty) {
+    // Also saved when only its file changed (`fileDay` is local bookkeeping, so that is not counted as an update).
+    if (changed || l.dirty || l.fileDay !== e.fileDay) {
       const synced: Entry = { ...e, dirty: 0 }
       delete synced.prevDay // the old day's file was rewritten above
       updates.push(synced)
