@@ -64,7 +64,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps, in order** (561 tests):
   1. **Ask the user** (once, not pressing): whether they copied the build 26 `.exe` to their real copy. Export on the
      Pixel: "Saves with right name" (2026-12-17).
-  2. **Fix 10:** the user's app id decision (above).
+  2. **Fix 10:** on hold: the user chose "leave it for later" (2026-12-17). Their app id edits stay uncommitted in the
+     app repo; commit around them (stage with the committed package line / app id, as for `be3a5c5`). Don't raise it
+     again unless the user does.
   3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
      zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
