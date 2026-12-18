@@ -25,5 +25,6 @@
   day; each device still shows it on its own local day. Kept in a local-only `fileDay`, so the file format is unchanged.
   Why: a code review found that two devices in different zones moved such entries between two files on every sync. The
   other choice (fix the day for good by writing it into the file) would change the file format, which older versions
-  could not read. Claude chose this while fixing the review finding; the user has not yet confirmed it. Details: DESIGN.md
-  "Time zones".
+  could not read. Claude chose this while fixing the review finding; the user confirmed it on 2026-12-17, after also
+  weighing UTC day files (rejected: evening entries would land in the next day's file, existing files would be
+  reshuffled, and older versions filing by local day would move entries back). Details: DESIGN.md "Time zones".

@@ -16,7 +16,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   was also tried in the Browser pane; none on real devices or in the native apps yet:
   - `f5e6046` **Time zones:** an entry stays in the day file it was written to when devices are in different time zones
     (local-only `fileDay`, `homeDay` in `lib/entry.ts`; DESIGN.md "Time zones"). The design choice (remember the file on
-    each device, no file format change) is Claude's and **not yet confirmed by the user** (docs/DECISIONS.md, 2026-12-17).
+    each device, no file format change) was **confirmed by the user** on 2026-12-17 (UTC was weighed and rejected; docs/DECISIONS.md).
     Left as it was: the photo cleanup (`cleanup.ts`) still builds paths from `day`.
   - `f8dddb6` **Storage switch during a sync:** `adopt` in `manager.ts` runs through `exclusive` (waits for the sync), each
     sync pass reads the store and its id together, and a sync that ends after Disconnect saves and shows nothing. Side
@@ -48,7 +48,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Native apps** (repo `interstitial-diary-app`, `origin/main` = `9e0eb90`): now **build 25** (app run 50201206094, 2026-12-17,
   all jobs green; its web bundle is byte-identical to the local build 25 `dist/`). APK 10,287,807 bytes and `.exe` 6,319,104
   copied to `builds\`; the `.exe` started from a scratch copy (window "Interstitial Diary", its own `journal-data`), then
-  closed and deleted. **Not installed on the Pixel and not copied to the user's real Windows copy: both are the user's.**
+  closed and deleted. **The user copied the build 25 `.exe` over their real Windows copy: "works" (2026-12-17).** Not
+  installed on the Pixel yet (the user's).
   The build 24 run was 46756056457 (check 43 below). The build 20 rebuild of 2026-11-30, for the record (run 46467377075 green; the
   bundle checked for Build 20 and the catch-up text; APK 10,402,495 bytes and `.exe` 6,540,288 copied to `builds\`; the `.exe` started
   from a scratch copy: window "Interstitial Diary", its own `journal-data`; the APK **installed on the user's Pixel 9a with `adb install -r`**,
@@ -56,9 +57,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
 - **Next steps, in order** (every web fix that needed no user input is done and pushed):
-  1. **Ask the user first:** is the time zone design OK (fix 1; pushed in build 25 without that OK, on their request;
-     docs/DECISIONS.md 2026-12-17), and did build 25 install on the Pixel (`adb install -r builds\Interstitial-Diary-0.1.0.apk`
-     keeps the data) and work as their Windows `.exe` (they copy it over their real copy, keeping `journal-data`).
+  1. **Ask the user:** did build 25 install on the Pixel (`adb install -r builds\Interstitial-Diary-0.1.0.apk` keeps the
+     data)? Not yet as of 2026-12-17. (Time zone design: confirmed. Windows `.exe`: works.)
   2. **Fix 7 (Export):** waits on the user trying Settings > Export in the Android app and saying whether a file is saved.
      Then start in `src/lib/exportText.ts` and the in-memory branch of `ExportCard.tsx`, failing test first.
   3. **Fix 9 (app repo, read-only `journal-data`):** `portable_data_dir` in `src-tauri/src/lib.rs`; built and tried only in
@@ -130,3 +130,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-17: fix 8 committed locally: `last:1m` / `last:1y` at a month's end use the shorter month's last day (`relativeFrom`).
 - 2026-12-17: pushed as build 25 on the user's request (the seven review fixes, deploy green); apps rebuilt with it (run
   50201206094) and copied to `builds\`. Wrapped up: the next steps are queued in Current state.
+- 2026-12-17: the user confirmed the time zone design (UTC weighed, rejected) and that the build 25 `.exe` works on their
+  real Windows copy; the Pixel install and the Android Export check are still theirs.
