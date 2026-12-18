@@ -1,6 +1,6 @@
 import { type Entry, homeDay, sameImages } from '../lib/entry'
 import { dayFilePath, parseDay, serializeDay } from '../lib/markdown'
-import { merge, type Tombstones } from '../lib/merge'
+import { merge, parseTombstones, type Tombstones } from '../lib/merge'
 import { parsePurged, purgedIds } from '../lib/purge'
 import type { FileStore, LocalStore, SyncReport, SyncState } from './types'
 
@@ -59,7 +59,7 @@ export async function syncOnce(local: LocalStore, store: FileStore, prev: SyncSt
   if (remote.has(TOMBSTONES_PATH)) {
     tombText = await store.read(TOMBSTONES_PATH)
     report.read++
-    try { remoteTombs = JSON.parse(tombText ?? '{}') as Tombstones } catch { remoteTombs = {} }
+    remoteTombs = parseTombstones(tombText)
   }
 
   let purgedText: string | null = null

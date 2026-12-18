@@ -4,6 +4,20 @@ import { scrubEntry } from './purge'
 /** id -> time it was deleted (ms). Stored remotely in .meta/tombstones.json */
 export type Tombstones = Record<string, number>
 
+/**
+ * Parse tombstones.json: a JSON object of id -> time. Entries whose time is not a number are dropped; anything else
+ * (damaged, `null`, a list, not ours) counts as empty, so a bad file cannot stop every sync (like parsePurged).
+ */
+export function parseTombstones(text: string | null): Tombstones {
+  if (!text) return {}
+  let v: unknown
+  try { v = JSON.parse(text) } catch { return {} }
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return {}
+  const out: Tombstones = {}
+  for (const [id, at] of Object.entries(v)) if (typeof at === 'number' && Number.isFinite(at)) out[id] = at
+  return out
+}
+
 export interface MergeResult {
   entries: Entry[] // one winning version per id (may include deleted ones)
   tombstones: Tombstones

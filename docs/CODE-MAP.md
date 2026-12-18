@@ -41,7 +41,7 @@ src/
                         photoUsage, localImageSizes, removeLocalImagesUnlessUsed
     catchUp.ts          catch-up entries (catch-up-plan.md): noonOf, nextCatchUpTime (default time for a past day), dayGaps
     markdown.ts         day file <-> entries (the on-disk format, see DESIGN.md)
-    merge.ts            union-by-id merge + tombstones
+    merge.ts            union-by-id merge + tombstones; parseTombstones (a bad `.meta/tombstones.json` counts as empty)
     launch.ts           how the app was opened: parseLaunch (`?new=1`, shared title/text/url -> prefilled entry box),
                         cleanLaunchUrl (words removed once read); pwa-manifest.ts has the shortcut and the share target
     startView.ts        which page the app opens on (`?view=`): View, CalMode, viewFromAddress (`?view=events` = Calendar > Events)

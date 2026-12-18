@@ -126,6 +126,26 @@ describe('syncOnce', () => {
     expect(b.live()).toEqual(['final'])
   })
 
+  it('a tombstones.json that is valid JSON but not an object of times counts as empty, and sync goes on', async () => {
+    for (const bad of ['null', '[5]', '"e1"', '42', 'true']) {
+      const store = memoryStore({ [TOMBSTONES_PATH]: bad })
+      const a = device()
+      a.add('kept', at(8, 9), 'e1')
+      await a.sync(store)
+      expect(a.live()).toEqual(['kept'])
+      expect(store.files.get('2026/2026-11-08.md')?.content).toContain('kept')
+      expect(store.files.get(TOMBSTONES_PATH)!.content).toBe(bad) // nothing to record: left as it was
+    }
+    // Only entries with a number are kept; the file is rewritten without the others when it is next written.
+    const store = memoryStore({ [TOMBSTONES_PATH]: JSON.stringify({ e1: 'soon', e2: at(9, 12), e3: null }) })
+    const a = device()
+    a.add('kept', at(8, 9), 'e1')
+    a.add('gone', at(9, 9), 'e2')
+    await a.sync(store)
+    expect(a.live()).toEqual(['kept'])
+    expect(JSON.parse(store.files.get(TOMBSTONES_PATH)!.content)).toEqual({ e2: at(9, 12) })
+  })
+
   it('picks up entries typed into the files by hand and gives them ids', async () => {
     const store = memoryStore({ '2026/2026-11-08.md': '# Sunday\n\n## 14:30\nWritten in a text editor #manual\n' })
     const a = device()
