@@ -62,8 +62,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
 - **Next steps, in order** (561 tests):
-  1. **Ask the user:** how Export works on the Pixel (build 26 installed 2026-12-17; see "Android Export" below), and
-     whether they copied the build 26 `.exe` to their real copy.
+  1. **Ask the user** (once, not pressing): whether they copied the build 26 `.exe` to their real copy. Export on the
+     Pixel: "Saves with right name" (2026-12-17).
   2. **Fix 10:** the user's app id decision (above).
   3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
      zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
@@ -81,9 +81,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
        web repo `19bfd0c` adds `src/lib/saveFile.ts` (tested), used by both Export buttons and Start over's backup.
        In an Android app without the saver the Markdown export falls back to the save dialog. Desktop is unchanged
        (checked in the pane on 4173: the download is named `interstitial-diary-<date>.zip`, the backup date is set).
-       It compiles (Actions). **Not verified:** that `onWebViewCreate` runs before the page loads (if not, the saver
-       appears only after a reload and the fallback, `invalid.zip`, is used), and the whole save on the Pixel (both
-       buttons, Cancel, the file name, a big photo export, the backup date).
+       It compiles (Actions). **Confirmed by the user on the Pixel, build 26 (2026-12-17): "Saves with right name"**, so
+       the saver is there on the first launch (`onWebViewCreate` runs early enough). Not reported point by point: which
+       button(s), Cancel (no file, backup date unchanged), a big photo export.
      The commits left the user's uncommitted app id edits (fix 10) unstaged: `MainActivity.kt` and `README.md` were
      staged from the working copy with the committed package line / app id put back. They are still uncommitted.
   - **43 Photo scroll (Android app only):** FIXED and confirmed by the user on the Pixel, build 24 (`5481f16`, app run 46756056457), 2026-12-01.
@@ -157,3 +157,4 @@ _Append only, newest at the bottom, one or two lines each._
   app repo (`3d258c8`). All local, not pushed; 561 tests.
 - 2026-12-17: pushed as build 26 on the user's request (web `41beb1e`, deploy 50207328648; app `be3a5c5`, run
   50207510918, all green); APK and `.exe` copied to `builds\`, the `.exe` started from a scratch copy.
+- 2026-12-17: build 26 installed on the Pixel (adb, data kept); the user: Export "saves with right name".
