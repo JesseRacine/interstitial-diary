@@ -343,7 +343,8 @@ each with a failing test first: `f5e6046` time zones (an entry stays in the day 
 switch waits for a running sync, `7bcb034` a day file with no readable entry is not removed, `6203475` tag rename catches
 `#wip-` and `#before/#after`, `1c16119` a double Save adds one entry (also checked in the pane: two entries without the
 guard, one with it), `48235e8` a `tombstones.json` that is not an object no longer stops sync, `14d4072` `last:1m` / `last:1y`
-at a month's end. 549 tests, `tsc` and lint clean. Pushed as build 25 on the user's request. Open: the user's OK on the time
+at a month's end. 549 tests, `tsc` and lint clean. Pushed as build 25 (`0ffc376`) on the user's request, deploy run
+50201028915 green; the native apps stay on build 24 until rebuilt. Open: the user's OK on the time
 zone design, an app rebuild, and fixes 7, 9 and 10 (see PROGRESS.md).
 
 ## Test-suite trim (2026-11-18): 685 → 448 tests, no app change, not pushed

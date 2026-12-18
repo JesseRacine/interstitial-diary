@@ -7,7 +7,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 ## Current state
 
 - **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 25** (pushed 2026-12-17 with
-  seven review fixes, `BUILD_NUMBER` in `src/build.ts`). The native apps are still build 24 (not rebuilt). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+  seven review fixes as `0ffc376`, deploy run 50201028915 green; `BUILD_NUMBER` in `src/build.ts`). The native apps are still build 24 (not rebuilt). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 549 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
@@ -52,10 +52,17 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
-- **Next step:** the web fixes that need no user input are done. Left: 7 (the user tries Export in the Android app
-  first), 10 (the user's app id decision), 9 (app repo, built only in Actions). Ask the user: is the time zone design OK
-  (pushed in build 25 without that OK, on their request), and whether to rebuild the apps with build 25. After the review: the update-banner test, a new
-  backup zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
+- **Next steps, in order** (every web fix that needed no user input is done and pushed):
+  1. **Ask the user two things first:** is the time zone design OK (fix 1; pushed in build 25 without that OK, on their
+     request; docs/DECISIONS.md 2026-12-17), and should the native apps be rebuilt with build 25. A rebuild: docs/PUSHING.md
+     "Native apps" (`gh workflow run 'Build apps' --ref main` in the app repo, about 8 minutes, then copy into `builds\`).
+  2. **Fix 7 (Export):** waits on the user trying Settings > Export in the Android app and saying whether a file is saved.
+     Then start in `src/lib/exportText.ts` and the in-memory branch of `ExportCard.tsx`, failing test first.
+  3. **Fix 9 (app repo, read-only `journal-data`):** `portable_data_dir` in `src-tauri/src/lib.rs`; built and tried only in
+     Actions. Mind the user's uncommitted app id edits there (fix 10): do not commit or build them without asking.
+  4. **Fix 10:** the user's app id decision (above).
+  5. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
+     zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
   - **43 Photo scroll (Android app only):** FIXED and confirmed by the user on the Pixel, build 24 (`5481f16`, app run 46756056457), 2026-12-01.
@@ -77,8 +84,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed (2026-11-30: build 20 `c6846d0`, then docs-only commits: the reorganization and the app rebuild
-  notes). Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 25 (`0ffc376`, 2026-12-17); the wrap-up notes after it may be a local commit
+  only. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-11-19b.zip` in the Claude session folder (build 12, both repos plus the
   app repo's uncommitted edits as a patch; restore tested; it sits on the same disk, the user was advised to copy it elsewhere,
@@ -118,4 +125,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-17: fix 5 committed locally: a double Save adds one entry (`oneAtATime`), checked in the pane too.
 - 2026-12-17: fix 6 committed locally: a `tombstones.json` that is not an object no longer stops sync (`parseTombstones`).
 - 2026-12-17: fix 8 committed locally: `last:1m` / `last:1y` at a month's end use the shorter month's last day (`relativeFrom`).
-- 2026-12-17: pushed as build 25 on the user's request (the seven review fixes); apps not rebuilt.
+- 2026-12-17: pushed as build 25 on the user's request (the seven review fixes, deploy green); apps not rebuilt. Wrapped up:
+  the next steps are queued in Current state.
