@@ -141,7 +141,11 @@ export async function syncOnce(local: LocalStore, store: FileStore, prev: SyncSt
     const path = dayFilePath(day)
     const live = liveByDay.get(day) ?? []
     if (!live.length) {
+      // Removed only when the app can tell it is finished with: a file that has text but no entry the app can read
+      // (typed by hand without a time heading, say) is not the app's to delete, so it is left as it is.
       if (remote.has(path)) {
+        const text = pulled.has(day) ? pulled.get(day)! : await store.read(path)
+        if (text !== null && text.trim() && !parseDay(text, day).length) continue
         await store.remove(path)
         delete revs[path]
         report.removed++

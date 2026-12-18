@@ -183,6 +183,39 @@ describe('syncOnce', () => {
     expect(store.files.get(path)!.content).toContain('keep me')
   })
 
+  describe('a day file with text but no entry the app can read', () => {
+    const path = '2026/2026-11-08.md'
+    const notes = '# My Sunday\n\nA few lines typed by hand, with no time heading.\n\n## 9.30\nnot a time the app knows\n'
+
+    it('is left alone, not removed', async () => {
+      const store = memoryStore({ [path]: notes })
+      const a = device([makeEntry('another day', at(9, 9), 'a1')])
+      expect(await a.sync(store)).toMatchObject({ removed: 0 })
+      expect(store.files.get(path)?.content).toBe(notes)
+      expect(await a.sync(store)).toEqual({ read: 0, written: 0, removed: 0, updatedLocally: 0 }) // and not read again
+      expect(a.live()).toEqual(['another day'])
+    })
+
+    it('is still there after an entry for that day was written and deleted here before any sync of it', async () => {
+      const store = memoryStore({ [path]: notes })
+      const a = device()
+      await a.sync(store) // the file is now "unchanged since the last sync"
+      a.add('written and deleted', at(8, 9), 'x')
+      a.remove('x', S(1))
+      expect(await a.sync(store)).toMatchObject({ removed: 0 })
+      expect(store.files.get(path)?.content).toBe(notes)
+    })
+
+    it('an empty file, and one whose entries were all deleted, are removed as before', async () => {
+      const store = memoryStore({ [path]: '\n\n' })
+      const a = device([makeEntry('only', at(9, 9), 'x')])
+      expect(await a.sync(store)).toMatchObject({ removed: 1 })
+      a.remove('x', S(1))
+      expect(await a.sync(store)).toMatchObject({ removed: 1 })
+      expect([...store.files.keys()].filter((p) => p.endsWith('.md'))).toEqual([])
+    })
+  })
+
   it('ignores unrelated files in the folder', async () => {
     const store = memoryStore({ 'README.md': 'hello', '2026/notes.txt': 'x' })
     const a = device([makeEntry('one', at(8, 9), 'a1')])

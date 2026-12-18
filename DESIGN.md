@@ -247,7 +247,7 @@ Each run:
    version turns up (also one edited after the deletion).
 4. **Write** day files that have dirty local entries (and the `prevDay` of an entry whose time was edited, so the day it
    left is rewritten without it), that changed after merging, or that are missing from storage
-   (so a new empty folder gets everything). An entry belongs in the file of its `homeDay` (see "Time zones" below). Remove files for days left with no live entries. Write tombstones if changed.
+   (so a new empty folder gets everything). An entry belongs in the file of its `homeDay` (see "Time zones" below). Remove files for days left with no live entries, except a file that has text but no entry the app can read (typed by hand without a `## HH:MM` heading): that one is left as it is. Write tombstones if changed.
 5. **Save** merged entries locally with `dirty: 0`, skipping any entry edited in the app while the sync ran
    (`LocalStore.apply` compares `updatedAt` with the snapshot).
 
