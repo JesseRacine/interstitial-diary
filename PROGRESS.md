@@ -48,8 +48,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Native apps** (repo `interstitial-diary-app`, `origin/main` = `be3a5c5`): now **build 26** (app run 50207510918,
   2026-12-17, all jobs green, so the new Kotlin and Rust compile; the bundle shows Build 26 and has `InterstitialSaver`).
   APK 10,308,287 bytes and `.exe` 6,321,152 copied to `builds\`; the `.exe` started from a scratch copy (window
-  "Interstitial Diary", its own `journal-data`, no `.write-test` left behind), then closed and deleted. **Not installed
-  on the Pixel and not copied to the user's real Windows copy: both wait for the user's OK.** Build 25 before it: the
+  "Interstitial Diary", its own `journal-data`, no `.write-test` left behind), then closed and deleted. **Installed on
+  the Pixel 9a** with `adb install -r` on the user's request (2026-12-17 21:21, Success, first install date kept, so data
+  kept); not yet tried by the user. Copying the `.exe` to their real Windows copy is the user's. Build 25 before it: the
   user copied that `.exe` over their real Windows copy ("works"), and it was installed on the Pixel 9a with
   `adb install -r` (Success, same package `io.github.jesseracine.interstitialdiary`, data kept). adb is
   no longer on PATH (the user's Scoop folder was moved and its `current` link is broken): the full path to a working
@@ -61,8 +62,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
 - **Next steps, in order** (561 tests):
-  1. **Ask the user:** install build 26 on the Pixel with adb (data kept) and copy the `.exe` to their real copy; then
-     they try Export on the phone (see "Android Export" below).
+  1. **Ask the user:** how Export works on the Pixel (build 26 installed 2026-12-17; see "Android Export" below), and
+     whether they copied the build 26 `.exe` to their real copy.
   2. **Fix 10:** the user's app id decision (above).
   3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
      zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
