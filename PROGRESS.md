@@ -59,13 +59,17 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   data): do not commit or build them without asking.
 - **Next steps, in order** (every web fix that needed no user input is done and pushed):
   1. **App repo, two fixes in one build** (each app push is about 8 minutes):
-     - **Fix 9 (read-only `journal-data`):** `portable_data_dir` in `src-tauri/src/lib.rs`.
+     - **Fix 9 (read-only `journal-data`):** committed locally in the app repo as `3d258c8` (2026-12-17; a probe file is
+       written and deleted in `portable_data_dir`); not compiled yet (no Rust here), not pushed.
      - **Android Export saves as `invalid.zip`** (found by the user, build 25, 2026-12-17; the file itself is fine). The
        web app asks for `interstitial-diary-<date>.zip` through `<a download>` on a `blob:` URL (`download` in
        `src/lib/exportText.ts`); the Android shell has no download handling of its own (nothing in `MainActivity.kt` or
        `lib.rs`), so the WebView's default picks the name. A second export probably overwrites it or becomes
        `invalid (1).zip`. Needs a download handler in the Android shell that keeps the suggested name; built and tried
-       only in Actions, then by the user on the Pixel.
+       only in Actions, then by the user on the Pixel. Not yet found who shows the save prompt: wry's and Tauri's
+       Android Kotlin have no DownloadListener. Lead: the Pixel's WebView is 158, and Export **with photos** uses
+       `showSaveFilePicker`, which the WebView may hand to wry's `onShowFileChooser` without the name. Asked the user
+       which Export button they used.
      Mind the user's uncommitted app id edits there (fix 10): do not commit or build them without asking.
   2. **Fix 10:** the user's app id decision (above).
   3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
