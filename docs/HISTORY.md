@@ -344,7 +344,9 @@ repo `be3a5c5` (`window.InterstitialSaver` in `MainActivity.kt`: Android's Save 
 streamed as base64 chunks) and web `19bfd0c` (`src/lib/saveFile.ts`, 12 tests; both Export buttons and Start over's
 backup; the backup date only when a file was saved, review fix 7). App repo `3d258c8`: a read-only `journal-data` falls
 back to AppData (fix 9). 561 tests, `tsc` and lint clean; desktop checked in the pane (download name, backup date).
-Decisions: docs/DECISIONS.md 2026-12-17.
+Decisions: docs/DECISIONS.md 2026-12-17. Pushed as build 26 (`41beb1e`, deploy run 50207328648 green); apps rebuilt
+(run 50207510918 green: the Kotlin and Rust compile; APK 10,308,287 bytes and `.exe` 6,321,152 copied to `builds\`, the
+`.exe` opened from a scratch copy with no probe file left). Open: the Pixel and the user's real Windows copy.
 
 ## Code review fixes (2026-12-17): seven fixes, build 25
 

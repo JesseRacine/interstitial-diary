@@ -6,8 +6,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 
 ## Current state
 
-- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 25** (pushed 2026-12-17 with
-  seven review fixes as `0ffc376`, deploy run 50201028915 green; `BUILD_NUMBER` in `src/build.ts`). The native apps are rebuilt with it (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 26** (pushed 2026-12-17 as `41beb1e`:
+  the Android export save and review fix 7; deploy run 50207328648 green; `BUILD_NUMBER` in `src/build.ts`). Build 25
+  (`0ffc376`) had seven review fixes. The native apps are rebuilt with build 26 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 549 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
@@ -35,21 +36,22 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     day (March 31, `last:1m` now starts March 1, not March 4). DESIGN.md search table says so.
 - **Review fixes still open** (one per turn: a failing test first, fix, checks, local commit, then ask; the numbers are
   this list's own):
-  7. **Reopened and fixed locally** (`19bfd0c`, web repo, 2026-12-17): it was closed too early (in the Android app
-     "Export as Markdown" saves nothing but set the backup date). Now `exportText` returns whether a file was saved and the
-     date (and Start over's "Downloaded.") is set only then; see "Android Export" in Next steps.
-  9. **Fixed locally** (`3d258c8`, app repo): see Next steps.
+  7. **Fixed in build 26** (`19bfd0c`): it was first closed too early (in the Android app "Export as Markdown" saved
+     nothing but set the backup date). Now `exportText` returns whether a file was saved and the date (and Start over's
+     "Downloaded.") is set only then. See "Android Export" under Waiting on the user.
+  9. **Fixed in the build 26 apps** (`3d258c8`, app repo): see Waiting on the user.
   10. **App repo, the user's own uncommitted app id change** (see Native apps below): it installs a second, empty Android
       app next to the old one and renames the Windows AppData fallback folder. The user's decision; before installing,
       the old Android app must have synced or exported. Small things in the same repo, offered once and not taken up:
       the README still says "nothing in AppData". (The British spelling in `MainActivity.kt` was fixed in `be3a5c5`.)
   - Also seen, not in the list: renaming a tag skips deleted entries, so restoring one brings the old tag back.
-- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `9e0eb90`): now **build 25** (app run 50201206094, 2026-12-17,
-  all jobs green; its web bundle is byte-identical to the local build 25 `dist/`). APK 10,287,807 bytes and `.exe` 6,319,104
-  copied to `builds\`; the `.exe` started from a scratch copy (window "Interstitial Diary", its own `journal-data`), then
-  closed and deleted. **The user copied the build 25 `.exe` over their real Windows copy: "works" (2026-12-17).** The APK is
-  **installed on the Pixel 9a** with `adb install -r` on the user's request (2026-12-17 20:48, Success, same package
-  `io.github.jesseracine.interstitialdiary`, first install date kept, so data kept); not yet tried by the user. adb is
+- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `be3a5c5`): now **build 26** (app run 50207510918,
+  2026-12-17, all jobs green, so the new Kotlin and Rust compile; the bundle shows Build 26 and has `InterstitialSaver`).
+  APK 10,308,287 bytes and `.exe` 6,321,152 copied to `builds\`; the `.exe` started from a scratch copy (window
+  "Interstitial Diary", its own `journal-data`, no `.write-test` left behind), then closed and deleted. **Not installed
+  on the Pixel and not copied to the user's real Windows copy: both wait for the user's OK.** Build 25 before it: the
+  user copied that `.exe` over their real Windows copy ("works"), and it was installed on the Pixel 9a with
+  `adb install -r` (Success, same package `io.github.jesseracine.interstitialdiary`, data kept). adb is
   no longer on PATH (the user's Scoop folder was moved and its `current` link is broken): the full path to a working
   `adb.exe` is in Claude's local memory, not in this public repo.
   The build 24 run was 46756056457 (check 43 below). The build 20 rebuild of 2026-11-30, for the record (run 46467377075 green; the
@@ -58,12 +60,17 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
-- **Next steps, in order** (local commits in both repos wait for a push; 561 tests locally):
-  1. **Push and build (ask first):** everything below is committed locally only. Order: bump `BUILD_NUMBER` to 26 and
-     push the web repo (the app build takes the web app from `web.ref` = `main`), then push the app repo (about 8
-     minutes), copy the new APK and `.exe` to `builds\`, and on the user's OK install the APK with adb (see Native apps).
+- **Next steps, in order** (561 tests):
+  1. **Ask the user:** install build 26 on the Pixel with adb (data kept) and copy the `.exe` to their real copy; then
+     they try Export on the phone (see "Android Export" below).
+  2. **Fix 10:** the user's app id decision (above).
+  3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
+     zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
+  (Edit-twice glitch: canceled by the user, 2026-11-30.)
+- **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **Build 26 (2026-12-17), pushed both repos:**
      - **Fix 9 (read-only `journal-data`):** app repo `3d258c8`: `portable_data_dir` writes and deletes a probe file
-       (`.write-test`). Not compiled yet (no Rust here).
+       (`.write-test`). Compiles; a normal start leaves no probe file. The read-only case itself is untried.
      - **Android Export** (found by the user on build 25, 2026-12-17): "Export with photos" saved as `invalid.zip` (the
        browser save dialog, `showSaveFilePicker`, reaches wry's `onShowFileChooser`, which passes no name; the Pixel's
        WebView is 158), and "Export as Markdown" (`<a download>` on a `blob:` URL) did nothing at all: neither wry nor
@@ -73,16 +80,11 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
        web repo `19bfd0c` adds `src/lib/saveFile.ts` (tested), used by both Export buttons and Start over's backup.
        In an Android app without the saver the Markdown export falls back to the save dialog. Desktop is unchanged
        (checked in the pane on 4173: the download is named `interstitial-diary-<date>.zip`, the backup date is set).
-       **Not verified:** that the Kotlin compiles (Actions), that `onWebViewCreate` runs before the page loads (if not,
-       the saver appears only after a reload and the fallback is used), and the whole save on the Pixel (both buttons,
-       Cancel, the file name, a big photo export).
-     The commits leave the user's uncommitted app id edits (fix 10) unstaged: `MainActivity.kt` and `README.md` were
-     staged from the working copy with the committed package line / app id put back.
-  2. **Fix 10:** the user's app id decision (above).
-  3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
-     zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
-  (Edit-twice glitch: canceled by the user, 2026-11-30.)
-- **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+       It compiles (Actions). **Not verified:** that `onWebViewCreate` runs before the page loads (if not, the saver
+       appears only after a reload and the fallback, `invalid.zip`, is used), and the whole save on the Pixel (both
+       buttons, Cancel, the file name, a big photo export, the backup date).
+     The commits left the user's uncommitted app id edits (fix 10) unstaged: `MainActivity.kt` and `README.md` were
+     staged from the working copy with the committed package line / app id put back. They are still uncommitted.
   - **43 Photo scroll (Android app only):** FIXED and confirmed by the user on the Pixel, build 24 (`5481f16`, app run 46756056457), 2026-12-01.
     Cause: `html[data-native] * { overscroll-behavior: none }` on every element made a scroll that started on a photo stick (found by
     test builds 22 and 23: both rules off scrolled; overscroll alone stuck). Now the rule is only on `html`, `body`, `.chat`,
@@ -152,3 +154,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-17: Markdown export does nothing in the Android app, so fix 7 was reopened. Built option A (the user's choice):
   an Android save function (app `be3a5c5`) and `saveFile.ts` (web `19bfd0c`; backup date only when saved); fix 9 in the
   app repo (`3d258c8`). All local, not pushed; 561 tests.
+- 2026-12-17: pushed as build 26 on the user's request (web `41beb1e`, deploy 50207328648; app `be3a5c5`, run
+  50207510918, all green); APK and `.exe` copied to `builds\`, the `.exe` started from a scratch copy.
