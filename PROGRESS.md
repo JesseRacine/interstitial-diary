@@ -67,8 +67,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   2. **Fix 10:** on hold: the user chose "leave it for later" (2026-12-17). Their app id edits stay uncommitted in the
      app repo; commit around them (stage with the committed package line / app id, as for `be3a5c5`). Don't raise it
      again unless the user does.
-  3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, a new backup
-     zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
+  3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, the separate
+     Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
   - **Build 26 (2026-12-17), pushed both repos:**
@@ -110,9 +110,12 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Git:** web repo `main` is pushed up to build 25 (`0ffc376`, 2026-12-17); the wrap-up notes after it may be a local commit
   only. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
-- **Backup:** newest is `Interstitial-Diary-archive-2026-11-19b.zip` in the Claude session folder (build 12, both repos plus the
-  app repo's uncommitted edits as a patch; restore tested; it sits on the same disk, the user was advised to copy it elsewhere,
-  not confirmed). Offer a new dated one after big changes. The user was also advised to do one Settings > Export.
+- **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
+  user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
+  notes and memory; no signing key; about 1.9 MB). Restore tested: each bundle verified and cloned (HEAD and source
+  match), the web clone's `npm ci && npm test` passed (561). It sits on the same disk as the repos: the user should copy
+  it elsewhere. The 2026-11-19b zip is no longer in the session folder (the user moved or removed it). Offer a new dated
+  one after big changes.
 - **Not built, decided:** pCloud (stopped 2026-11-17; if picked up again they want pCloud's own login), HEIC conversion (LGPL).
 
 ## Where the details are
@@ -160,3 +163,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-17: pushed as build 26 on the user's request (web `41beb1e`, deploy 50207328648; app `be3a5c5`, run
   50207510918, all green); APK and `.exe` copied to `builds\`, the `.exe` started from a scratch copy.
 - 2026-12-17: build 26 installed on the Pixel (adb, data kept); the user: Export "saves with right name".
+- 2026-12-17: app id change put on hold by the user. New backup `Interstitial-Diary-archive-2026-12-17.zip` (restore tested).
