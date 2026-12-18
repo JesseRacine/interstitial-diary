@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
   calls: [] as string[],
   resumeError: null as Error | null,
   openRefuses: false,
+  localName: 'L', // the folder the "local" module picks next
 }))
 
 vi.mock('./backends', async () => {
@@ -50,7 +51,7 @@ vi.mock('./backends', async () => {
     unsupportedReason: () => null,
     async setup() {
       h.calls.push('local.setup')
-      return { config: { name: 'L' }, store: storeOf('local:L'), label: 'Local L' }
+      return { config: { name: h.localName }, store: storeOf(`local:${h.localName}`), label: `Local ${h.localName}` }
     },
     async open(config, interactive) {
       h.calls.push(`local.open ${config.name} ${interactive}`)
@@ -101,6 +102,7 @@ beforeEach(() => {
   h.calls = []
   h.resumeError = null
   h.openRefuses = false
+  h.localName = 'L'
   vi.spyOn(globalThis, 'setInterval').mockImplementation((() => 0) as unknown as typeof setInterval) // no 5-minute timer
 })
 
@@ -586,5 +588,81 @@ describe('manager: connect and reconnect', () => {
     await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
     page.doc.dispatchEvent(new Event('visibilitychange'))
     await until(() => m.storageState().backendId === 'local', 'reopened')
+  })
+})
+
+describe('manager: choosing another storage while a sync is running', () => {
+  const PHOTO = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }
+  const PATH = '2026/images/aaaaaaaaaaaaaaaa.jpg'
+  const revsOf = async (id: string) => Object.keys((await dbm.getMeta<{ revs: Record<string, string> }>(`sync:${id}`, { revs: {} })).revs)
+  const aMoment = () => new Promise((r) => setTimeout(r, 20)) // lets the switch get as far as it can while the sync is held
+
+  /** Makes the store's next listing wait until `release()`; `reached` resolves once a sync is waiting there. */
+  function holdListing(store: MemStore) {
+    const list = store.list.bind(store)
+    let release = () => {}
+    let arrived = () => {}
+    const gate = new Promise<void>((r) => { release = r })
+    const reached = new Promise<void>((r) => { arrived = r })
+    store.list = async () => { arrived(); await gate; store.list = list; return list() }
+    return { release, reached }
+  }
+
+  it('the new storage gets its own fresh sync state, not the one of the storage that was syncing', async () => {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'cloud', config: { account: 'A1' }, connectedAt: 1 })
+    await dbm.db.entries.put(makeEntry('first', DAY, 'e1'))
+    await load()
+    await m.initStorage()
+    const hold = holdListing(h.stores['cloud:A1'])
+    const syncing = m.syncNow({ force: true })
+    await hold.reached
+    const switching = m.connect('local')
+    await aMoment()
+    hold.release()
+    await Promise.all([syncing, switching]) // no further sync: the one the switch itself runs must already be right
+    expect(m.storageState()).toMatchObject({ backendId: 'local', status: 'ok' })
+    expect(h.stores['local:L'].files.has('2026/2026-11-08.md')).toBe(true)
+    expect(await revsOf('local')).toEqual(['2026/2026-11-08.md'])
+  })
+
+  it('photos confirmed in the old folder are not taken as saved in the new one', async () => {
+    const { memoryStore } = await import('./memory')
+    await load()
+    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
+    await dbm.setMeta('images:local', [PATH])
+    await dbm.db.entries.put({ ...makeEntry('photo', DAY, 'e1', [PHOTO]), dirty: 0 as const })
+    h.stores['local:L'] = memoryStore()
+    h.stores['local:L'].blobs.set(PATH, new Blob(['a']))
+    await load()
+    await m.initStorage()
+    expect(await dbm.getMeta<string[]>('images:local', [])).toContain(PATH)
+    const hold = holdListing(h.stores['local:L'])
+    const syncing = m.syncNow({ force: true })
+    await hold.reached
+    h.localName = 'M'
+    const switching = m.connect('local')
+    await aMoment()
+    hold.release()
+    await Promise.all([syncing, switching])
+    await m.syncNow({ force: true })
+    expect((await saved())?.config).toEqual({ name: 'M' })
+    expect(h.stores['local:M'].blobs.has(PATH)).toBe(false) // this device has no copy of the photo to send
+    expect(await dbm.getMeta<string[]>('images:local', [])).not.toContain(PATH)
+  })
+
+  it('disconnecting during a sync stays disconnected when that sync ends', async () => {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
+    await dbm.db.entries.put(makeEntry('first', DAY, 'e1'))
+    await load()
+    await m.initStorage()
+    const hold = holdListing(h.stores['local:L'])
+    const syncing = m.syncNow({ force: true })
+    await hold.reached
+    await m.disconnect()
+    hold.release()
+    await syncing
+    expect(m.storageState()).toMatchObject({ backendId: null, status: 'off', activity: null })
   })
 })

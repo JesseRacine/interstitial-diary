@@ -10,13 +10,15 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   46433000218 green; the later commits are docs only). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 537 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
-- **Code review, 2026-12-17** (both repos, whole history; nothing pushed): 10 findings. Fix 1 is **committed locally, not
-  pushed, build number not raised**: an entry stays in the day file it was written to when devices are in different time
+  "Write for this day"). 540 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
+- **Code review, 2026-12-17** (both repos, whole history; nothing pushed): 10 findings. Fixes 1 and 2 are **committed
+  locally, not pushed, build number not raised**. Fix 1: an entry stays in the day file it was written to when devices are in different time
   zones (local-only `fileDay`, `homeDay` in `lib/entry.ts`; DESIGN.md "Time zones"; decision in docs/DECISIONS.md, not yet
   confirmed by the user). Tested only in the suite (two zones are simulated by a day file holding an entry of the next
-  day); **not verified on two real devices in different zones**. Still open, in this order: (2) changing storage while a sync
-  runs keeps the old storage's state (`syncNow` in `manager.ts` reads the backend id once); (3) sync deletes a day file it
+  day); **not verified on two real devices in different zones**. Fix 2: choosing another storage while a sync
+  runs now waits for that sync (`adopt` runs through `exclusive` in `manager.ts`), each sync pass reads the store and its
+  id together, and a sync that ends after Disconnect changes nothing; tested in the suite only (a held sync, then a
+  switch), not by hand in the app. Still open, in this order: (3) sync deletes a day file it
   finds no entry in (`sync.ts`); (4) tag rename skips `#tag-` and `#a/#b` (`replaceTag`); (5) a double Save can add an entry
   twice (`Capture.tsx`); (6) a `tombstones.json` that is not an object stops every sync; (7) Export sets the backup date
   even if no file was saved, and Export in the Android app is unchecked; (8) `last:1m` is cut short on the 29th to 31st
@@ -29,7 +31,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
-- **Next step:** the next review fix (2, above), one per turn, asking first; then ask about pushing (build 25). After that, ask which: the update-banner test, a new backup zip (the last is from build 12), the separate Dropbox app
+- **Next step:** the next review fix (3, above), one per turn, asking first; then ask about pushing (build 25). After that, ask which: the update-banner test, a new backup zip (the last is from build 12), the separate Dropbox app
   for development, or whatever the user brings. (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
   - **43 Photo scroll (Android app only):** FIXED and confirmed by the user on the Pixel, build 24 (`5481f16`, app run 46756056457), 2026-12-01.
@@ -85,4 +87,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-01: builds 21 to 24 chased the Android photo-scroll bug (test builds 22, 23); fixed in build 24 (see check 43). Ideas added: collapse
   the notes on a person's page; photos on notes (docs/LIMITS-AND-IDEAS.md).
 - 2026-12-17: code review of both repos (10 findings, listed in Current state); fix 1 committed locally:
-  entries stay in the day file they were written to across time zones (`fileDay`, `homeDay`).
+  entries stay in the day file they were written to across time zones (`fileDay`, `homeDay`). Fix 2 committed locally:
+  a storage switch waits for a running sync.

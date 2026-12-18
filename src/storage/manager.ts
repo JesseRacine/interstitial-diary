@@ -143,14 +143,15 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
   if (!store || !state.backendId) return Promise.resolve()
   if (opts.force) forceNext = true
   if (running) { again = true; return running }
-  const id = state.backendId
   running = (async () => {
     do {
       again = false
       const force = forceNext
       forceNext = false
-      const current = store
-      if (!current) break
+      // Read together on every pass: the saved sync state and confirmed photos belong to this storage only.
+      const current: FileStore | null = store
+      const id = state.backendId
+      if (!current || !id) break
       set({ status: 'syncing', activity: 'Starting' })
       try {
         if (!force && bookmark && current.changes && canSkipFullSync(state, true, missingImages.size)) {
@@ -165,6 +166,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         const prev = await getMeta<SyncState>(syncKey(id), emptySyncState())
         const confirmed = new Set(await getMeta<string[]>(imagesKey(id), []))
         const r = await syncAll(dexieLocal, dexieImages, current, prev, confirmed, (activity) => set({ activity }))
+        if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: its result is nobody's
         await setMeta(imagesKey(id), [...r.confirmed])
         await setMeta(syncKey(id), r.state)
         bookmark = mark
@@ -177,6 +179,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         if (r.images?.stalled) schedule(20_000) // photos stopped mid-way: try the rest soon, not in 5 minutes
         await trimOriginals(id)
       } catch (e) {
+        if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: not this storage's error
         bookmark = null // after a failure the next check is a full one
         const lost = e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
         set({ status: lost ? 'needs-permission' : 'error', message: describe(e), activity: null })
@@ -450,21 +453,27 @@ export async function initStorage() {
   }
 }
 
-/** Start using a storage that was just set up: save it, and compare everything afresh against it. */
+/**
+ * Start using a storage that was just set up: save it, and compare everything afresh against it. Waits for a running
+ * sync and lets none start until the switch is complete: a sync with the old storage that ended after this would save
+ * its list of confirmed photos (and "saved there" marks) over the fresh start, and the new storage would never get them.
+ */
 async function adopt(backendId: string, config: unknown, s: FileStore, label: string) {
-  const at = Date.now()
-  await setMeta('storage', { backendId, config, connectedAt: at } satisfies SavedStorage)
-  await setMeta(syncKey(backendId), emptySyncState()) // new location: compare everything afresh
-  await setMeta(imagesKey(backendId), []) // ...and check every image again
-  await db.meta.delete(resetKey(backendId)) // a newly connected device keeps its entries: it only notes the marker
-  await db.blobs.toCollection().modify({ onRemote: 0 }) // the new location doesn't have them yet
-  store = s
-  bookmark = null
-  connectedAt = at
-  missingImages.replace([]) // that answer was about the old storage
-  set({
-    backendId, label, status: 'ok', message: null, lastSync: null, lastReport: null, imagesFailed: 0, imageError: null,
-    signInError: null,
+  await exclusive(async () => {
+    const at = Date.now()
+    await setMeta('storage', { backendId, config, connectedAt: at } satisfies SavedStorage)
+    await setMeta(syncKey(backendId), emptySyncState()) // new location: compare everything afresh
+    await setMeta(imagesKey(backendId), []) // ...and check every image again
+    await db.meta.delete(resetKey(backendId)) // a newly connected device keeps its entries: it only notes the marker
+    await db.blobs.toCollection().modify({ onRemote: 0 }) // the new location doesn't have them yet
+    store = s
+    bookmark = null
+    connectedAt = at
+    missingImages.replace([]) // that answer was about the old storage
+    set({
+      backendId, label, status: 'ok', message: null, lastSync: null, lastReport: null, imagesFailed: 0, imageError: null,
+      signInError: null,
+    })
   })
   await syncNow()
 }

@@ -331,6 +331,8 @@ shown again, every 5 minutes, and on "Save now". Only one sync runs at a time; a
 flag and the run repeats once. After every successful sync (and every original download) the manager trims the original
 cache (`trimOriginals`). Jobs that edit the per-storage `images:<id>` list, such as the photo cleanup, run through
 `exclusive`: they wait for a running sync, and any sync requested meanwhile waits for them, then the manager syncs again.
+Choosing a storage (`adopt`) is such a job too, so a sync with the old storage ends before the new one's state is reset;
+every pass of a sync reads the store and its id together; and a sync that ends after "Disconnect" saves and shows nothing.
 
 **Cheap checks (`FileStore.changes`, optional).** Every full sync costs several requests (listings, the start-over
 marker, tombstones). A module may offer `changes.bookmark()` and `changes.changedSince(bookmark)`. The manager takes a
