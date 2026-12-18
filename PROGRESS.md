@@ -7,13 +7,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 ## Current state
 
 - **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 24** (pushed 2026-12-01,
-  `BUILD_NUMBER` in `src/build.ts`; see check 43 below). Four review fixes are committed on top and not pushed. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+  `BUILD_NUMBER` in `src/build.ts`; see check 43 below). Five review fixes are committed on top and not pushed. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 544 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
-- **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Four fixes are committed locally and NOT
+  "Write for this day"). 547 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
+- **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Five fixes are committed locally and NOT
   pushed** (`main` is ahead of `origin/main`, notes commits included; build number not raised, the next push is build 25).
-  All four are tested in the suite only, none by hand in the app or on real devices:
+  All five are tested in the suite; only fix 5 was also tried in the Browser pane; none on real devices:
   - `f5e6046` **Time zones:** an entry stays in the day file it was written to when devices are in different time zones
     (local-only `fileDay`, `homeDay` in `lib/entry.ts`; DESIGN.md "Time zones"). The design choice (remember the file on
     each device, no file format change) is Claude's and **not yet confirmed by the user** (docs/DECISIONS.md, 2026-12-17).
@@ -26,10 +26,11 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     entries is dropped.
   - **Tag rename** (fix 4): `replaceTag` in `lib/entry.ts` now renames `#wip-` and `#before/#after` the way
     `extractTags` reads them (a trailing run of `-` or `/` is not part of the name); `#wip-x` is still another tag.
+  - **Double Save** (fix 5): `save` in `Capture.tsx` runs through `oneAtATime` (`lib/oneAtATime.ts`, tested there; the
+    repo has no component tests). In the pane on 127.0.0.1:5173, two submits in a row added one entry; with the guard
+    taken out they added two.
 - **Review fixes still open** (one per turn: a failing test first, fix, checks, local commit, then ask; the numbers are
   this list's own):
-  5. **A double Save can add an entry twice.** `save` in `src/components/Capture.tsx` awaits `addEntry` before it clears
-     the box. Add a `saving` ref set before the await and cleared after; return early while it is set.
   6. **A `tombstones.json` that is valid JSON but not an object (for example `null`) stops every sync.** `syncOnce` in
      `src/storage/sync.ts` only guards `JSON.parse`. Accept only a plain object with number values, else treat it as
      empty, the way `parsePurged` does.
@@ -52,8 +53,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
-- **Next step:** review fix 5 (double Save), starting in `save` in `src/components/Capture.tsx` with a failing test;
-  run one test file with `npx vitest run <file>`. Then 6, 8 (web repo, no user input
+- **Next step:** review fix 6 (`tombstones.json` that is not an object), starting in `syncOnce` in `src/storage/sync.ts`
+  with a failing test; run one test file with `npx vitest run <file>`. Then 8 (web repo, no user input
   needed); 7 and 10 need the user first; 9 is the app repo. Ask the user: is the time zone design OK, and when to push
   (build 25, which also needs an app rebuild to reach the native apps). After the review: the update-banner test, a new
   backup zip (the last is from build 12), the separate Dropbox app for development, or whatever the user brings.
@@ -116,3 +117,4 @@ _Append only, newest at the bottom, one or two lines each._
   a storage switch waits for a running sync. Fix 3 committed locally: a day file with no readable entry is not removed.
   Wrapped up for a new session: the open fixes are queued in Current state with where to start each.
 - 2026-12-17: fix 4 committed locally: renaming a tag now catches `#wip-` and `#before/#after` (`replaceTag`).
+- 2026-12-17: fix 5 committed locally: a double Save adds one entry (`oneAtATime`), checked in the pane too.

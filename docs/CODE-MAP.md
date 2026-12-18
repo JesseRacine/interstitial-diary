@@ -62,6 +62,7 @@ src/
                         search and date row hide while the entry box or an edit box has the cursor, `.app.typing` in
                         index.css, a thin "Done typing" bar in App.tsx): isEntryField, isInEntryBox, typingAfterFocus
                         here and useTypingMode in hooks.ts
+    oneAtATime.ts       a guard that runs one async task at a time (the entry box's Save: a double Save adds one entry)
     journalRows.ts      entries -> flat chat rows (day headers + entries) for the virtualised journal
     photoRows.ts        entries -> day headers + rows of square tiles (and columnsFor(width)) for the Photos view
     photoFilter.ts      the Photos tab's filter box: runs the search syntax over entries with photos (filterPhotoEntries),

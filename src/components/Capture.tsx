@@ -5,6 +5,7 @@ import { clockLabel } from '../lib/clock'
 import { dayGaps, nextCatchUpTime } from '../lib/catchUp'
 import { addDays, dayKey, extractTags, shortDayLabel, timeLabel } from '../lib/entry'
 import { useAutoGrow, useCoarsePointer } from '../lib/hooks'
+import { oneAtATime } from '../lib/oneAtATime'
 import { noteTargetSuggestions, resolveNoteTarget } from '../lib/noteTarget'
 import { canHaveNotes, noteText } from '../lib/notes'
 import { displayName, tagKindOf, tagLabel, tagToken } from '../lib/tagKinds'
@@ -154,7 +155,10 @@ export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, in
   const canSave = (track ? !('error' in parsedName) : noting ? !!noteKey && !!text.trim() : !!text.trim()) && !draft.busy && (!catching || at !== null)
   const openGap = (g: { at: number }) => { setGuess(g.at); focus() }
 
-  const save = async () => {
+  // The box is cleared only after addEntry finishes, so a second Save meanwhile would still see the text: ignore it.
+  const [once] = useState(oneAtATime)
+  const save = () => once(saveNow)
+  const saveNow = async () => {
     if (!canSave) return
     let saved: { createdAt: number } | null
     if (track && !('error' in parsedName)) {
