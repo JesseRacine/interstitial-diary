@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react'
 import { getMeta, setMeta } from '../lib/db'
 import {
-  META_LAST_BACKUP, META_REMINDERS, META_SNOOZED_UNTIL, backupReminderDue, backupReminderText, snoozeUntil,
+  META_LAST_BACKUP, META_REMINDERS, META_SNOOZED_UNTIL, backupReminderDue, backupReminderText, backupStorageWord, snoozeUntil,
 } from '../lib/dataSafety'
 import type { Entry } from '../lib/entry'
 import { useLive } from '../lib/hooks'
-import { useBrowserOnlyMode } from './useBrowserOnlyMode'
+import { backendById } from '../storage/backends'
+import { useStorage } from '../storage/manager'
 
 interface ReminderMeta { enabled: boolean; lastBackupAt: number | null; snoozedUntil: number | null }
 
 /**
- * A small notice above the journal for people whose entries exist only in this browser: "you haven't backed up for a
- * while". It reappears at most every few days ("Later" = 7 days) and can be turned off; Settings > Data safety has the switch.
- * Not shown to anyone with a storage outside the browser (the folder module), where files are the backup.
+ * A small notice above the journal: "you haven't backed up for a while". It reappears at most every few days
+ * ("Later" = 7 days) and can be turned off; Settings > Data safety has the switch. Shown with Dropbox or a folder too
+ * (they copy a mistake along, so they are not a backup), with other words than when the entries are only in this browser.
  */
 export function BackupReminder({ entries, onBackUp }: { entries: Entry[]; onBackUp: () => void }) {
-  const mode = useBrowserOnlyMode()
+  const storage = useStorage()
+  const where = backupStorageWord(storage.backendId, !!(storage.backendId && backendById(storage.backendId)?.insideBrowser))
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 60 * 60_000)
@@ -29,13 +31,13 @@ export function BackupReminder({ entries, onBackUp }: { entries: Entry[]; onBack
 
   if (!meta) return null // meta not read yet: show nothing rather than flash a reminder
   const due = backupReminderDue({
-    mode, ...meta, entryCount: entries.length, oldestEntryAt: entries[0]?.createdAt ?? null, now, // entries come oldest first
+    ready: storage.restored, ...meta, entryCount: entries.length, oldestEntryAt: entries[0]?.createdAt ?? null, now, // entries come oldest first
   })
   if (!due) return null
 
   return (
     <div className="notice warn backup-reminder" role="note">
-      <span>{backupReminderText(meta.lastBackupAt, now, entries.length)}</span>
+      <span>{backupReminderText(meta.lastBackupAt, now, entries.length, where)}</span>
       <div className="row">
         <button type="button" className="primary" onClick={onBackUp}>Back up now</button>
         <button type="button" onClick={() => void setMeta(META_SNOOZED_UNTIL, snoozeUntil(Date.now()))}>Later</button>

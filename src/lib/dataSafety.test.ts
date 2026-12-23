@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BACKUP_EVERY_DAYS, FIRST_BACKUP_AFTER_DAYS, SNOOZE_DAYS, type ReminderInput,
-  backupReminderDue, backupReminderText, browserOnlyMode, browserOnlyWarning, daysAgo, persistenceInfo, showHeaderWarning, snoozeUntil,
+  backupReminderDue, backupReminderText, backupStorageWord, browserOnlyMode, browserOnlyWarning, daysAgo, persistenceInfo, showHeaderWarning, snoozeUntil,
 } from './dataSafety'
 
 const DAY = 86_400_000
@@ -42,7 +42,7 @@ it('persistent storage counts as protected only when granted', () => {
 describe('backupReminderDue', () => {
   const now = 1_800_000_000_000
   const base: ReminderInput = {
-    mode: 'none', enabled: true, entryCount: 10, oldestEntryAt: now - 30 * DAY, lastBackupAt: null, snoozedUntil: null, now,
+    ready: true, enabled: true, entryCount: 10, oldestEntryAt: now - 30 * DAY, lastBackupAt: null, snoozedUntil: null, now,
   }
   const due = (o: Partial<ReminderInput> = {}) => backupReminderDue({ ...base, ...o })
 
@@ -56,8 +56,13 @@ describe('backupReminderDue', () => {
     expect(due({ lastBackupAt: now - BACKUP_EVERY_DAYS * DAY })).toBe(true)
   })
   it('a recent backup silences it even for an old journal', () => expect(due({ lastBackupAt: now - DAY })).toBe(false))
-  it('never reminds when a storage outside the browser holds a copy', () => expect(due({ mode: null })).toBe(false))
-  it('also reminds when the only storage is "Files inside this browser"', () => expect(due({ mode: 'inside-browser' })).toBe(true))
+  it('reminds with Dropbox or a folder too, on the same rhythm', () => {
+    // The input no longer says where the entries are saved: a storage that syncs is not a backup.
+    expect(due()).toBe(true)
+    expect(due({ lastBackupAt: now - (BACKUP_EVERY_DAYS - 1) * DAY })).toBe(false)
+    expect(due({ lastBackupAt: now - BACKUP_EVERY_DAYS * DAY })).toBe(true)
+  })
+  it('waits until the saved storage has been read at startup', () => expect(due({ ready: false })).toBe(false))
   it('never reminds when turned off or when there are no entries', () => {
     expect(due({ enabled: false })).toBe(false)
     expect(due({ entryCount: 0, oldestEntryAt: null })).toBe(false)
@@ -76,5 +81,22 @@ describe('backupReminderDue', () => {
     expect(backupReminderText(null, now, 12)).toContain('12 entries')
     expect(backupReminderText(null, now, 1)).toContain('1 entry ')
     expect(backupReminderText(now - 20 * DAY, now, 12)).toContain('20 days ago')
+  })
+
+  it('names where the entries are saved', () => {
+    expect(backupStorageWord(null, false)).toBeNull()
+    expect(backupStorageWord('browser', true)).toBeNull()
+    expect(backupStorageWord('dropbox', false)).toBe('Dropbox')
+    expect(backupStorageWord('folder', false)).toBe('your folder')
+  })
+  it('with Dropbox or a folder the reminder does not say "only in this browser"', () => {
+    expect(backupReminderText(now - 20 * DAY, now, 12, 'Dropbox'))
+      .toBe('Your last backup was 20 days ago. Export makes a copy that is separate from Dropbox.')
+    expect(backupReminderText(null, now, 12, 'Dropbox'))
+      .toBe('You haven’t made a backup yet. Export makes a copy that is separate from Dropbox.')
+    expect(backupReminderText(null, now, 1, 'your folder'))
+      .toBe('You haven’t made a backup yet. Export makes a copy that is separate from your folder.')
+    expect(backupReminderText(null, now, 12, null)).toContain('only in this browser')
+    expect(backupReminderText(now - 20 * DAY, now, 12, null)).toContain('only in this browser')
   })
 })

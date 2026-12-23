@@ -11,7 +11,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are rebuilt with build 26 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 700 tests (local, with F1 to F4, R1, R1b, R2 and R3's first part), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 702 tests (local, with F1 to F4, R1, R1b, R2 and R3), `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -121,18 +121,19 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   while typing, the tap to Settings, the count, "No connection" with the browser's online flag forced off, back to "Saved"
   when the folder returned. Not tried: "Sign in to Dropbox again" in the typing bar, a really full Dropbox, a real phone
   without signal, the native apps. "No connection" depends on what the browser reports; in the Android app's WebView that is untried.
+- **R3, last part (d), 2026-12-23, committed locally, not pushed** (702 tests; the hash is in `git log`). The backup reminder
+  now shows with Dropbox or a folder too, every 14 days, with its own words: "Your last backup was … / You haven't made a
+  backup yet. Export makes a copy that is separate from Dropbox / your folder." (`backupReminderDue`, `backupStorageWord`,
+  `backupReminderText` in `lib/dataSafety.ts`; DESIGN.md "Backup reminder"). The user chose the short wording and "right
+  away": a device that never exported shows it on first open (oldest entry 3+ days old). The Settings switch now reads
+  "Remind me to back up every 14 days"; the Manual says so. Tried in the pane on 127.0.0.1:5173 with the folder module on
+  a throwaway folder in the browser's private storage (no backup yet, an old backup, a recent one, Later, the Settings
+  label); the Dropbox words only in tests; not in the native apps.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **R3, last part (d): next up; decided, not started.** A backup reminder with Dropbox (or a folder) too: **every 14
-    days**, the user's choice (2026-12-23), the same rhythm as with no storage. Where: `backupReminderDue` and
-    `browserOnlyMode` in `lib/dataSafety.ts` (today `mode: null` means no reminder), `backupReminderText` (its words say
-    "only in this browser", which is wrong with a storage), `BackupReminder.tsx`, `DataSafetyCard.tsx`, the Manual. Think
-    about the first reminder for someone who has used Dropbox for months and never exported. The user starts it in a
-    new session (2026-12-23); the question "go ahead with the reminder?" was asked and answered with "wrap up", so
-    start it when they say so. To ask first: the reminder's wording with a storage connected (a short choice of two).
   - **Proposed, asked on 2026-12-23 and not answered: push build 27** (bump `BUILD_NUMBER` first; docs/PUSHING.md). F1 to F4,
-    R1, R1b and R2 are only on this computer until then, and checks 46 to 49 below wait for it.
+    R1, R1b, R2 and R3 are only on this computer until then, and checks 44 to 51 below wait for it.
   - **R4 A wrong clock picks the winner** (and equal stamps count as a hand edit). At least a written limit.
   - **R5 A different Dropbox account is not noticed** (`accountId` saved, never compared). Decide: ask first.
   - **R6 A device that must sign in again undoes Start over** and revives entries whose deletion it never heard of.
@@ -152,6 +153,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **51 Backup reminder with Dropbox** (after the next push, build 27): on a device that hasn't exported for 14 days (or
+    never), a notice above the journal should say "Export makes a copy that is separate from Dropbox". "Back up now" opens
+    Settings; after an Export it should be gone for 14 days; "Later" hides it for 7.
   - **50 Trouble with saving** (after the next push, build 27, on the phone): airplane mode on, write and save an entry. While
     the keyboard is up a red "No connection" should show at the top; after "Done typing" the pill should say "No connection ·
     1 change waiting". Airplane mode off: it should go back to "Saved".
@@ -287,3 +291,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: R3, first part, built and committed locally: the pill says why a sync failed and counts what waits; a warning
   in the phone's typing bar (`storage/statusText.ts`). Next: the backup reminder with Dropbox (every 14 days, decided).
 - 2026-12-23: Session wrapped up (R3's first part done, `c39cf7d`; nothing pushed). The user starts R3 (d) in a new session.
+- 2026-12-23: R3 (d) built and committed locally: the backup reminder shows with Dropbox or a folder too, every 14 days
+  (short wording and "right away", the user's choices). R3 is done. Next in the queue: R4 (a wrong clock).

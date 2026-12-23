@@ -702,12 +702,15 @@ search bar. Results are sorted by relevance when there are keywords, otherwise n
 - **Persistent storage:** the app asks the browser to keep its data (`navigator.storage.persist()`) at startup; Settings >
   Data safety shows the answer (`persisted()`): protected, not protected (with "Ask the browser again"), or unknown.
   Browsers decide by themselves (installed apps and regularly used sites usually get it).
-- **Backup reminder** (`BackupReminder`; rule in `backupReminderDue`): only when the data is only in the browser (no
-  storage, or "Files inside this browser"), there are entries, it is switched on, and it isn't snoozed. No backup yet:
+- **Backup reminder** (`BackupReminder`; rule in `backupReminderDue`): with every storage, Dropbox and a folder
+  included (since 2026-12-23: they copy a mistake or a deletion along, so only an export is a backup), when there are
+  entries, it is switched on, and it isn't snoozed. It waits until the saved storage has been read at startup. No backup yet:
   from 3 days after the oldest entry; after a backup: 14 days after it. A finished export (text or with photos) stores
   `lastBackupAt` in `meta`; "Later" snoozes 7 days (`backupSnoozedUntil`); "Stop reminding me" sets
-  `backupReminders: false` (switch in Settings). Never shown with a storage outside the browser, where the files are the
-  backup. It is local only (`meta` is not synced).
+  `backupReminders: false` (switch in Settings). The words depend on the storage (`backupStorageWord`,
+  `backupReminderText`): "only in this browser" with no storage or "Files inside this browser"; with Dropbox or a folder
+  "Export makes a copy that is separate from Dropbox / your folder". It is local only (`meta` is not synced), so each
+  device reminds by its own last export.
 - **Photo files are never deleted automatically**: not when an entry is deleted, and not when a photo is removed from
   an entry. Local originals are a bounded cache (1 GB unless changed in Settings: 256 MB to 10 GB or no limit, saved
   as `originalsLimit` in `meta`, read by `trimOriginals` each time; an invalid saved value means the 1 GB default, so

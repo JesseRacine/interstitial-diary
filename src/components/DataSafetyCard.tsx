@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getMeta, setMeta } from '../lib/db'
 import {
-  META_LAST_BACKUP, META_REMINDERS, META_SNOOZED_UNTIL, type Persistence, daysAgo, persistenceInfo,
+  BACKUP_EVERY_DAYS, META_LAST_BACKUP, META_REMINDERS, META_SNOOZED_UNTIL, type Persistence, daysAgo, persistenceInfo,
 } from '../lib/dataSafety'
 import { useLive } from '../lib/hooks'
 
@@ -64,7 +64,7 @@ export function DataSafetyCard() {
             void setMeta(META_REMINDERS, e.target.checked)
             if (e.target.checked) void setMeta(META_SNOOZED_UNTIL, null)
           }} />
-        Remind me to back up when my entries are only in this browser
+        Remind me to back up every {BACKUP_EVERY_DAYS} days
       </label>
     </div>
   )

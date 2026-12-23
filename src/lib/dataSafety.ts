@@ -87,7 +87,7 @@ export const BACKUP_EVERY_DAYS = 14 // after a backup: remind when it is this ol
 export const SNOOZE_DAYS = 7 // "Later"
 
 export interface ReminderInput {
-  mode: BrowserOnly | null // null = a storage outside the browser holds a copy, so no reminder
+  ready: boolean // the saved storage has been read at startup (before that the words could be the wrong ones)
   enabled: boolean
   entryCount: number
   oldestEntryAt: number | null
@@ -96,9 +96,12 @@ export interface ReminderInput {
   now: number
 }
 
-/** Remind only people whose data lives in the browser alone, and only now and then. */
+/**
+ * Remind now and then, wherever the entries are saved: Dropbox or a folder copies a mistake or a deletion along, so
+ * only an export is a backup.
+ */
 export function backupReminderDue(i: ReminderInput): boolean {
-  if (!i.mode || !i.enabled || i.entryCount === 0 || i.oldestEntryAt === null) return false
+  if (!i.ready || !i.enabled || i.entryCount === 0 || i.oldestEntryAt === null) return false
   if (i.snoozedUntil !== null && i.now < i.snoozedUntil) return false
   if (i.lastBackupAt === null) return i.now - i.oldestEntryAt >= FIRST_BACKUP_AFTER_DAYS * DAY
   return i.now - i.lastBackupAt >= BACKUP_EVERY_DAYS * DAY
@@ -111,7 +114,18 @@ export function daysAgo(ts: number, now: number): string {
   return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`
 }
 
-export function backupReminderText(lastBackupAt: number | null, now: number, entryCount: number): string {
+/** How the reminder names a storage outside the browser; null when the entries are only in this browser. */
+export function backupStorageWord(backendId: string | null, insideBrowser: boolean): string | null {
+  if (browserOnlyMode(backendId, insideBrowser)) return null
+  return backendId === 'dropbox' ? 'Dropbox' : 'your folder'
+}
+
+/** `storage` is from `backupStorageWord`. */
+export function backupReminderText(lastBackupAt: number | null, now: number, entryCount: number, storage: string | null = null): string {
+  if (storage) {
+    const when = lastBackupAt === null ? 'You haven’t made a backup yet.' : `Your last backup was ${daysAgo(lastBackupAt, now)}.`
+    return `${when} Export makes a copy that is separate from ${storage}.`
+  }
   const what = `${entryCount} ${plural(entryCount, 'entry', 'entries')}`
   return lastBackupAt === null
     ? `Your ${what} ${entryCount === 1 ? 'exists' : 'exist'} only in this browser and you haven’t made a backup yet.`
