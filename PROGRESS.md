@@ -11,7 +11,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are rebuilt with build 26 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 606 tests (local, with F1 and F2), `npx tsc -b` clean, lint 0 errors (5 old warnings).
+  "Write for this day"). 616 tests (local, with F1 to F3), `npx tsc -b` clean, lint 0 errors (5 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -79,14 +79,16 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   deleted entries' photos leaves the draft's photos alone, and Start over forgets the draft (a device that follows keeps
   it). Tried in the pane on 127.0.0.1:5173: Settings, search, tabs, leaving while a photo was being prepared and while
   saving, reload with shared text, Track, Note, Start over. Not tried: a real Dropbox sign-in, the native apps, a phone.
+- **F3 fixed, 2026-12-23, committed locally as `4717c42`, not pushed** (616 tests). After "Delete permanently" on one device,
+  the others no longer send that entry's photos, and remove them from themselves and from storage at their next sync, unless
+  a live or restorable entry uses them; a failed removal is tried again (`erasePhotos` in `storage/cleanup.ts`; DESIGN.md
+  "Delete permanently"). The user chose this over never deleting from storage; `.claude/rules/data-safety.md` says so now.
+  Tried in the pane with "Files inside this browser" (`purged.json` written by hand as the other device), and in tests; not
+  on real Dropbox or with two real devices. Photos left behind by earlier erases are not looked for.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **F3 "Delete permanently" can leave a photo in storage that nothing names** (a device uploads it late). **Next up; not
-    started.** Start:
-    proof test A; `syncAll.ts`, `attachments.ts` `wantedFiles`. With it: the warning in `DeletedEntriesCard.tsx` says
-    photos are erased on other devices, but their bytes stay there.
-  - **F4 Time zone change plus a text edit leaves the entry in two day files.** Start: proof test C; `lib/entry.ts`
+  - **F4 Time zone change plus a text edit leaves the entry in two day files.** **Next up; not started.** Start: proof test C; `lib/entry.ts`
     `withDerived`, `sync.ts` 112-138. Correct DESIGN.md "Time zones" with it.
   - **R1 The edit box saves over a newer version that arrived while it was open** (`EntryItem.tsx`, `updateEntry`).
     Decide: warn, refuse or refresh. With it: should an open edit survive leaving the journal (left over from F2)?
@@ -113,6 +115,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **45 Erased photos** (after the next push, build 27, on both devices): phone in airplane mode, add a photo to a test entry;
+    on the PC delete that entry and "Delete permanently"; phone online again. The photo should be in neither
+    `<year>/images` nor `.thumbs` in Dropbox, and other photos should still open.
   - **44 Unsaved entry is kept** (after the next push, build 27): type without saving, then open Settings and come back; close
     the app (Android: swipe it away) and open it again; "Sign in to Dropbox again". The text and photos should still be there.
   - **Build 26 (2026-12-17), pushed both repos:**
@@ -152,7 +157,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
 - **Git:** web repo `main` is pushed up to build 26 (`41beb1e`, 2026-12-17); after it, local only: notes commits and
-  the F1 (`58f01c2`) and F2 (`36b89e9`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+  the F1 (`58f01c2`), F2 (`36b89e9`) and F3 (`4717c42`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -215,3 +220,5 @@ _Append only, newest at the bottom, one or two lines each._
   asked before a full copy is dropped (`forgetStored`, `isStored`). Next in the queue: F2 (unsaved draft).
 - 2026-12-23: F2 fixed and committed locally: the unsaved new entry survives leaving the journal and a restart (`lib/draft.ts`).
   Next in the queue: F3 (a photo left in storage after "Delete permanently").
+- 2026-12-23: F3 fixed and committed locally: "Delete permanently" removes the photos on the other devices and in storage too
+  (`erasePhotos`). Next in the queue: F4 (time zone change plus a text edit).
