@@ -115,8 +115,19 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **R3 Trouble with saving is easy to miss:** **Next up; not started.** Pill hidden while the phone keyboard is up, no
-    retries after a refused sign-in, no backup reminder with Dropbox.
+  - **R3 Trouble with saving is easy to miss: next up; not started.** The user said they will start it in a new session
+    (2026-12-23). R2 already covers "since when" (`BehindNotice.tsx`, only after a day or more). Left, where to look, and
+    what to ask first:
+    a. The pill is hidden on a phone while typing: `App.tsx` `.typing-bar`, `index.css` (the `.app.typing` rules).
+    b. "Problem saving" never says why (no signal, a full Dropbox): `statusText` / `StorageBadge` in `StorageCard.tsx`;
+       the reason is in `StorageState.message`. After a failed sync the pill also stops counting waiting changes and photos.
+    c. After a refused sign-in nothing retries (`syncNow` in `manager.ts` sets `store = null`). Check first whether a retry
+       can work at all without the person signing in; if not, it is about showing it clearly.
+    d. No backup reminder with Dropbox (`backupReminderDue` and `browserOnlyMode` in `lib/dataSafety.ts`). **Ask the user**
+       whether they want one, and how often.
+    To make syncs fail in the pane: docs/TESTING-IN-PANE.md, "A storage that fails".
+  - **Proposed, asked on 2026-12-23 and not answered: push build 27** (bump `BUILD_NUMBER` first; docs/PUSHING.md). F1 to F4,
+    R1, R1b and R2 are only on this computer until then, and checks 46 to 49 below wait for it.
   - **R4 A wrong clock picks the winner** (and equal stamps count as a hand edit). At least a written limit.
   - **R5 A different Dropbox account is not noticed** (`accountId` saved, never compared). Decide: ask first.
   - **R6 A device that must sign in again undoes Start over** and revives entries whose deletion it never heard of.
@@ -264,3 +275,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: R2, first half, built and committed locally: replaced versions are kept for 30 days (`lib/versions.ts`; the
   user chose the list, the places in the app and the 30 days). Next: the "not synced since" hint, after asking.
 - 2026-12-23: R2, second half, built and committed locally: the "hasn't synced since" notice (`lib/behind.ts`). Next: R3.
+- 2026-12-23: Session wrapped up (F4, R1, R1b, R2 done; nothing pushed). The user starts R3 in a new session.

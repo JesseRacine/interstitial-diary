@@ -38,6 +38,12 @@ _Moved out of `CLAUDE.md` on 2026-11-30. Open it before checking a change in the
   `db.blobs` / `db.thumbs` / `db.entries` (with `dirty: 1`); `makeEntry(text, createdAt, id, images)` takes the id third, so give
   each entry its own. To get files into storage and delete an entry realistically: seed live entries, sync, then call
   `deleteEntry`. Seed `blobs.size` freely: the Settings numbers use that field, not the real byte length.
+- **A storage that fails** (used 2026-12-23; a real sync with the folder module, no folder picker): make a throwaway directory
+  in the OPFS root (`(await navigator.storage.getDirectory()).getDirectoryHandle('some-test', { create: true })`), save it
+  with `setMeta('storage', { backendId: 'folder', config: <that handle>, connectedAt: 1 })`, then `removeEntry` it from the
+  root and reload: every sync ends in "Problem saving". Create the directory again and the same handle works. To look long
+  out of date, set `lastSync:folder` in `meta`. Afterwards `disconnect()`, delete the `*:folder` keys and the directory.
+- **A version from another device**: call `applySynced([newer entry], new Map([[id, the current updatedAt]]))` from `lib/db.ts`.
 - Cleaning up: for a plain journal, `indexedDB.deleteDatabase('interstitial-diary')` then reload worked on 2026-11-30. If the
   pane refuses it: `disconnect()` the module, delete the OPFS entries (`navigator.storage.getDirectory()`), and delete only the
   rows you seeded by exact key (`db.entries/blobs/thumbs.bulkDelete`, `db.meta.delete`). Confirm counts are 0 afterwards.

@@ -100,6 +100,7 @@ and/or show that this device has not synced since a given time. This is the user
 not a small fix.
 
 ### R3. Trouble with saving is easy to miss
+_Line numbers below are from build 26; where to look now is in PROGRESS.md under R3._
 - The status pill is in the header, which is hidden on a phone while the keyboard is up (`index.css` 553-557).
 - "Problem saving" is the same for no signal and for a full Dropbox; the reason is only in Settings.
 - **Fixed with R2, 2026-12-23:** No "since when": `lastSync` is only in memory, is not shown during a problem, and `ago()`
