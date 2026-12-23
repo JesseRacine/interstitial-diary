@@ -336,6 +336,26 @@ Today), the heading button (12:01 PM suggested). 529 tests, `tsc` and lint clean
 green); the user: "seems to work great" on the PC web version. Apps rebuilt the same day (run 46467377075, APK 10,402,495 bytes,
 `.exe` 6,540,288; the APK installed on the Pixel 9a with `adb install -r`). Phone, Dropbox and the `.exe` unchecked.
 
+## Dropbox sync findings, F1 to F4 and R1 to R3 (2026-12-23): build 27
+
+From the sync interview ([DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)); each one a failing test first, then the fix.
+
+| Commit | What |
+|---|---|
+| `58f01c2` | F1: photos are sent again when their files vanished from storage |
+| `36b89e9` | F2: the unsaved new entry is kept (leaving the journal, a reload, a restart) |
+| `4717c42` | F3: "Delete permanently" removes the photos on the other devices and in storage too |
+| `54ab4ed` | F4: an edit after a time zone change keeps the entry in its one day file |
+| `efb0187` | R1: Save stops and shows the newer version when the entry was changed somewhere else |
+| `06bb0a6` | R1b: unfinished edits are kept, and offered back when the entry was deleted |
+| `c0951b6` | R2: the version a sync replaces is kept for 30 days |
+| `bd3fb0b` | R2: "This device hasn't synced since …" |
+| `c39cf7d` | R3: the pill says why saving failed; a warning in the phone's typing bar |
+| `0b45d23` | R3: the backup reminder shows with Dropbox or a folder too, every 14 days |
+
+702 tests, `tsc` and lint clean. Each was tried in the pane on 127.0.0.1:5173 where it shows (details per fix in
+PROGRESS.md as of 2026-12-23); none on real Dropbox, with two real devices or in the native apps before the push.
+
 ## Android Export, fixes 7 and 9 (2026-12-17): build 26
 
 On the Pixel (build 25) "Export with photos" saved as `invalid.zip` and "Export as Markdown" saved nothing: the web view
