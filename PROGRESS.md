@@ -11,7 +11,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are rebuilt with build 26 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 616 tests (local, with F1 to F3), `npx tsc -b` clean, lint 0 errors (5 old warnings).
+  "Write for this day"). 627 tests (local, with F1 to F4), `npx tsc -b` clean, lint 0 errors (5 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -61,7 +61,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
-- **Dropbox sync interview, 2026-12-23** (build 26; F1 to F3 fixed since, see below): two agents playing users asked
+- **Dropbox sync interview, 2026-12-23** (build 26; F1 to F4 fixed since, see below): two agents playing users asked
   "what happens if" for three rounds, one with the code answered, the moderator checked. 4 problems confirmed (3 by a
   failing test, 1 tried on localhost:5173), 7 read in the code without a test, 4 open. What goes wrong, the evidence, fix
   ideas and the three proof tests: [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) (the ids below are its
@@ -85,23 +85,16 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   "Delete permanently"). The user chose this over never deleting from storage; `.claude/rules/data-safety.md` says so now.
   Tried in the pane with "Files inside this browser" (`purged.json` written by hand as the other device), and in tests; not
   on real Dropbox or with two real devices. Photos left behind by earlier erases are not looked for.
+- **F4 fixed, 2026-12-23, committed locally as `54ab4ed`, not pushed** (627 tests). When this device changed time zone, an
+  edit (text, photos, tag or event rename, tracking) no longer writes the entry to a second day file: it stays in the
+  file it was in (`editEntry` in `lib/db.ts`; DESIGN.md "Time zones"). Tested with the real edit functions, a real zone
+  change and the sync on a store in memory (`storage/zoneChange.test.ts`); not in the pane, on real Dropbox or on a device.
+  Second copies already left by builds up to 26 are not looked for; they go when that day's file is next rewritten.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **F4 Time zone change plus a text edit leaves the entry in two day files.** **Next up; not started; no decision
-    needed.** Idea: when an edit changes `day` without a time edit, keep the old `homeDay` as `fileDay`, so the entry stays in
-    its file. Read in the code on 2026-12-23, not tried:
-    - `withDerived` (`lib/entry.ts` 204) recomputes `day` and does not get the old one. The edits that call it are in
-      `lib/db.ts` (lines 90, 108, 116, 156, 172, 187: text, text and photos, photos, tag rename, event rename, tracking), so
-      one shared helper there may fit. `purge.ts`, `markdown.ts` and `retimeEntry` (`retime.ts`) call it too and must
-      keep working as they do.
-    - Proof test C sets `day` by hand and calls no edit function, so a fix in the edits does not make it pass as written:
-      let its edit go through the fixed code (and test the real `db.ts` functions in `db.test.ts`).
-    - Check too: a time edit after a zone change (`retimeEntry` compares with the old `day`), and an entry not synced yet.
-    - `storage/sync.ts` 124-138 picks the file. Correct DESIGN.md "Time zones" (it says only old versions leave two
-      files); the New Year photo case is under F4 in the findings doc.
   - **R1 The edit box saves over a newer version that arrived while it was open** (`EntryItem.tsx`, `updateEntry`).
-    Decide: warn, refuse or refresh. With it: should an open edit survive leaving the journal (left over from F2)?
+    **Next up; not started.** Decide: warn, refuse or refresh. With it: should an open edit survive leaving the journal (left over from F2)?
   - **R2 A device that could not sync shows old text, and editing it wins; the loser is kept nowhere.** A design
     question for the user (keep replaced versions? show "not synced since"?), not a small fix.
   - **R3 Trouble with saving is easy to miss:** pill hidden while the phone keyboard is up, no "since when", no
@@ -167,7 +160,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
 - **Git:** web repo `main` is pushed up to build 26 (`41beb1e`, 2026-12-17); after it, local only: notes commits and
-  the F1 (`58f01c2`), F2 (`36b89e9`) and F3 (`4717c42`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+  the F1 (`58f01c2`), F2 (`36b89e9`), F3 (`4717c42`) and F4 (`54ab4ed`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -233,3 +226,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: F3 fixed and committed locally: "Delete permanently" removes the photos on the other devices and in storage too
   (`erasePhotos`). Next in the queue: F4 (time zone change plus a text edit).
 - 2026-12-23: wrapped up for a new session: F4 is queued with where to start. Nothing pushed (F1 to F3 wait for build 27).
+- 2026-12-23: F4 fixed and committed locally: an edit after a time zone change keeps the entry in its one day file
+  (`editEntry`). Next in the queue: R1 (the edit box saves over a newer version; the user decides how first).
