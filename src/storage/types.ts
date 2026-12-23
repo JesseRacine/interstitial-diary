@@ -26,8 +26,9 @@ export interface FileStore {
   writeBlob?(path: string, blob: Blob): Promise<void>
   hasBlob?(path: string): Promise<{ size: number } | null>
   /**
-   * Delete one image file; a missing file is not an error. Only ever called by the user-confirmed "remove photos of
-   * deleted entries" cleanup (storage/cleanup.ts), never by sync. Optional: without it the cleanup leaves storage alone.
+   * Delete one image file; a missing file is not an error. Only ever called by storage/cleanup.ts: for photos of deleted
+   * entries the user chose to remove, and for photos of entries erased for good on any device. Optional: without it
+   * storage is left alone.
    */
   removeBlob?(path: string): Promise<void>
   /**

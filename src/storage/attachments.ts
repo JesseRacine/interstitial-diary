@@ -2,6 +2,7 @@ import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
 import type { Thumbnailer } from '../lib/imageClient'
 import { formatBytes, imagePath, isDisplayable, thumbPath } from '../lib/images'
 import { RequestTimeoutError } from './backends/timeout'
+import type { EraseLocal } from './cleanup'
 import { BlobCollisionError, type BlobStore } from './types'
 
 /*
@@ -13,7 +14,7 @@ import { BlobCollisionError, type BlobStore } from './types'
  * thumbnail (.thumbs/<hash>.webp). Paths confirmed to exist are remembered per storage module (`confirmed`), so a
  * sync with nothing new does no file access at all.
  *
- * Image files are never deleted here, not even when the entry using them is deleted.
+ * Image files are never deleted here, not even when the entry using them is deleted (see cleanup.ts).
  */
 
 /** What the image passes need from the local database. */
@@ -26,6 +27,7 @@ export interface ImageLocal {
   forgetStored(): Promise<void> // files vanished from storage: clear the saved list of confirmed paths and every mark
   saveThumb(hash: string, blob: Blob, w: number, h: number): Promise<void> // w/h: the original's size, 0 if unknown
   thumbnail: Thumbnailer // makes a thumbnail from an original (the worker in the app)
+  erase: EraseLocal // photos of entries erased for good on another device
 }
 
 export interface PushReport {
@@ -42,10 +44,10 @@ interface Job {
 }
 
 /** Every file storage should have, for images this device holds. Originals before thumbnails, in a stable order. */
-async function wantedFiles(local: ImageLocal): Promise<Job[]> {
+async function wantedFiles(local: ImageLocal, erased?: ReadonlySet<string>): Promise<Job[]> {
   const years = new Map<string, Set<string>>() // `${hash}.${ext}` -> years
   for (const e of await local.snapshot()) {
-    if (e.deleted) continue
+    if (e.deleted || erased?.has(e.id)) continue
     for (const img of entryImages(e)) {
       const key = `${img.hash}.${img.ext}`
       const set = years.get(key) ?? new Set<string>()
@@ -69,18 +71,23 @@ async function wantedFiles(local: ImageLocal): Promise<Job[]> {
  *
  * An original without the "in storage" mark is always looked for, also when its paths were confirmed before: the mark is
  * taken away when its file turned out to be gone (see `isStored` in originals.ts).
+ *
+ * `erased` tells which entries were erased for good on another device (this one may not know yet): their photos are not
+ * sent. Only asked when there is something to send; if it can't be answered, this throws and sends nothing.
  */
 export async function pushImages(
   local: ImageLocal,
   store: BlobStore,
   confirmed: ReadonlySet<string>,
   onProgress?: (text: string) => void,
+  erased?: () => Promise<ReadonlySet<string>>,
 ): Promise<{ confirmed: Set<string>; report: PushReport }> {
   const done = new Set(confirmed)
   const report: PushReport = { written: 0, pending: 0, errors: [] }
   const unsaved = new Set(await local.unsaved()) // read once: a mark taken away during this run is for the next one
-  const wanted = await wantedFiles(local)
+  let wanted = await wantedFiles(local)
   for (const j of wanted) if (unsaved.has(j.hash)) done.delete(j.path)
+  if (erased && wanted.some((j) => !done.has(j.path))) wanted = await wantedFiles(local, await erased())
   const jobs = wanted.filter((j) => !done.has(j.path))
   const originalFailed = new Set<string>()
 

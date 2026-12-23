@@ -1,7 +1,7 @@
 # Dropbox sync: interview findings (2026-12-23)
 
 _Read this when working on an item of the "Dropbox sync findings" queue in [../PROGRESS.md](../PROGRESS.md). It is the
-detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1, F2._
+detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1, F2, F3._
 
 **How it was found:** an interview at build 26. Two agents without the code played users (an everyday user, an unlucky
 one) and asked "what happens if" questions for three rounds; one agent with the code answered with file and line; the
@@ -44,6 +44,8 @@ Several items need a decision from the user before any code (marked **Decide**).
   risk (`EntryItem.tsx` 31; scrolling it off screen is a known limit).
 
 ### F3. "Delete permanently" can leave a photo in storage that nothing refers to
+- **Fixed 2026-12-23** (the user chose: erase everywhere, storage included). See DESIGN.md "Delete permanently". The text below
+  is how it was at build 26; proof test A now passes (as "a photo added offline…" in `cleanup.test.ts`).
 - **What:** a device that was offline with a photo not yet uploaded pushes its photos first (push images, then text),
   then learns in the text sync that the entry was erased, and scrubs it. The files stay in `<year>/images/` and
   `.thumbs/`, and the cleanup can't find them because no entry names them.

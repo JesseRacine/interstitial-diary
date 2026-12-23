@@ -290,17 +290,24 @@ unchanged) and lists its id in `.meta/purged.json`. Order, so nothing can come b
    entry still uses stays; if a file can't be removed nothing is erased), because afterwards nothing names them;
 3. scrub the rows (`purgeLocal`, marked dirty so the next sync writes `purged.json`).
 Other devices read `purged.json` at their next sync and scrub their copy (a tombstone alone leaves a deleted entry's
-text on the device that holds it). A device still running an older app version ignores the list and keeps its deleted
+text on the device that holds it). Their photos go too (2026-12-23, `storage/cleanup.ts`):
+- photos of an entry on the list are not sent any more (`pushImages` reads `purged.json` when it has something to send);
+- before the scrubbed entry is saved, its photos and their paths are written down (`erase:<backendId>` in `meta`,
+  `noteErased`), because afterwards nothing names them. After the text sync they are removed from storage and then from the
+  device (`erasePhotos`). What fails stays on the list for the next sync;
+- a photo that any live or restorable entry uses stays; one on the unsaved new entry waits until that is saved or dropped.
+
+A device still running an older app version ignores the list and keeps its deleted
 copy (its tombstone handling still stops it from reviving the entry).
 Cloud storage may keep file versions of its own (Dropbox: about 30 days); the app can't erase those.
 - If the same entry is edited in a file *and* in the app before a sync runs, the app's version wins.
 
 ### Images in a sync run (`storage/syncAll.ts`, `storage/attachments.ts`)
 
-A run is **push images → text sync → pull images**. Both image passes are backend-agnostic like `sync.ts`, run only
+A run is **push images → text sync → remove photos of erased entries → pull images**. Both image passes are backend-agnostic like `sync.ts`, run only
 if the module has the blob methods, and sit in their own try/catch: an image problem never blocks or fails the text
-sync. It is counted, shown, and retried next run. Image files are never deleted automatically (the one exception is the
-user-confirmed cleanup in Settings, see "Platform plan and data safety"), not even when the
+sync. It is counted, shown, and retried next run. Image files are never deleted automatically (the exceptions are the
+user-confirmed cleanup in Settings, see "Platform plan and data safety", and "Delete permanently" above), not even when the
 entry using them is deleted, and `list()` never returns them (it runs every sync).
 
 1. **Push** (`pushImages`, before the text so originals land before the day files that refer to them): every
@@ -659,8 +666,8 @@ search bar. Results are sorted by relevance when there are keywords, otherwise n
   nothing is dropped. A sync looks at 50 photos at most. Choosing another storage resets every `onRemote`, so nothing is dropped until the new one has the
   files. A dropped original is downloaded again when opened. Thumbnails are never dropped. Export with photos only
   includes originals that are on the device at the time (it says how many are left out).
-- **Removing photos of deleted entries** (Settings, "Photos of deleted entries"; `storage/cleanup.ts`) is the only way
-  photo files are deleted, and only when the user asks and confirms (the dialog gives the count and size and says it
+- **Removing photos of deleted entries** (Settings, "Photos of deleted entries"; `storage/cleanup.ts`) is, with
+  "Delete permanently", the only way photo files are deleted, and only when the user asks and confirms (the dialog gives the count and size and says it
   can't be undone). Rules: a photo is a candidate only if a **deleted entry this device still knows** used it and **no
   live entry uses it** in any year (so an image another device uploaded whose entry hasn't arrived here is never named,
   let alone touched); only the paths those entries imply are removed (`<year>/images/<hash>.<ext>` for their years and

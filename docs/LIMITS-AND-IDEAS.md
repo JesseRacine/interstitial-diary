@@ -39,7 +39,10 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   which costs about two requests per photo.
 - An unsaved edit's photo references can be lost like its text (see the first point), but the photo bytes are already
   saved in the browser and are never lost.
-- Photo files are only ever deleted by "Photos of deleted entries". A photo removed from a *live* entry (lightbox
+- "Delete permanently" removes the entry's photos on every device that syncs afterwards. If a device that is offline has the
+  same photo on another entry that has not synced yet, and had sent that photo before, it does not notice that the file is
+  gone (as with a photo file deleted by hand). Photos left behind by an erase before 2026-12-23 are not looked for.
+- Photo files are only ever deleted by "Photos of deleted entries" and "Delete permanently". A photo removed from a *live* entry (lightbox
   "Remove") keeps its file, and the cleanup only knows entries deleted on (or synced to) this device, so such files stay.
 - "Photos of deleted entries" syncs first and refuses to run if that sync fails; with no storage connected it only
   cleans this device.

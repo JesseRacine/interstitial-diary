@@ -30,6 +30,7 @@ function device(entries: Entry[], originals: Record<string, Blob> = {}, thumbs: 
     unsaved: async () => Object.keys(originals).filter((h) => !onRemote.has(h)),
     saveThumb: async (h, b, w, hh) => { thumbs[h] = b; sizes[h] = [w, hh] },
     thumbnail: async (b) => { thumbnailCalls++; return { w: 40, h: 30, thumb: bytes(Math.max(1, b.size >> 1)), tw: 4, th: 3 } },
+    erase: { pending: async () => [], savePending: async () => {}, draft: () => new Set(), removeLocal: async () => [] },
   }
   let state: SyncState = emptySyncState()
   let confirmed = new Set<string>()

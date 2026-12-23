@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { type Entry, type ImageRef, makeEntry } from '../lib/entry'
+import { scrubEntry } from '../lib/purge'
 import { type ImageLocal, pushImages } from './attachments'
-import { type CleanupLocal, planCleanup, removeUnusedImages, unusedImages } from './cleanup'
+import { type CleanupLocal, type UnusedImage, planCleanup, removeUnusedImages, unusedImages } from './cleanup'
 import { memoryLocal, memoryStore } from './memory'
 import { emptySyncState } from './sync'
 import { syncAll } from './syncAll'
@@ -19,6 +20,8 @@ const deleted = (e: Entry): Entry => ({ ...e, deleted: 1, updatedAt: e.updatedAt
 function device(entries: Entry[], originals: Record<string, Blob> = {}, thumbs: Record<string, Blob> = {}) {
   const local = memoryLocal(entries)
   const onRemote = new Set<string>()
+  const draft = new Set<string>() // photos on the unsaved new entry
+  let toErase: UnusedImage[] = []
   const images: ImageLocal = {
     snapshot: () => local.snapshot(),
     original: async (h) => originals[h] ?? null,
@@ -28,6 +31,18 @@ function device(entries: Entry[], originals: Record<string, Blob> = {}, thumbs: 
     unsaved: async () => Object.keys(originals).filter((h) => !onRemote.has(h)),
     saveThumb: async (h, b) => { thumbs[h] = b },
     thumbnail: async (b) => ({ w: 40, h: 30, thumb: bytes(Math.max(1, b.size >> 1)), tw: 4, th: 3 }),
+    erase: {
+      pending: async () => toErase,
+      savePending: async (list) => { toErase = list },
+      draft: () => draft,
+      async removeLocal(hashes) {
+        const used = new Set(draft)
+        for (const e of local.entries.values()) if (!e.purged) for (const i of e.images ?? []) used.add(i.hash)
+        const drop = hashes.filter((h) => !used.has(h))
+        for (const h of drop) { delete originals[h]; delete thumbs[h] }
+        return drop
+      },
+    },
   }
   const cleanup: CleanupLocal = {
     snapshot: () => local.snapshot(),
@@ -43,7 +58,8 @@ function device(entries: Entry[], originals: Record<string, Blob> = {}, thumbs: 
   let state: SyncState = emptySyncState()
   let confirmed = new Set<string>()
   return {
-    local, images, cleanup, originals, thumbs,
+    local, images, cleanup, originals, thumbs, draft,
+    get toErase() { return toErase },
     get confirmed() { return confirmed },
     set confirmed(c: Set<string>) { confirmed = c },
     async sync(store: FileStore) {
@@ -294,5 +310,128 @@ describe('removeUnusedImages', () => {
     expect(one.local.entries.get('e2')).toBeDefined()
     expect(unusedImages(await one.local.snapshot())).toEqual([]) // A is in use, so it is never listed
     expect((await planCleanup(one.cleanup, store)).hashes).toEqual([])
+  })
+})
+
+describe('photos of entries erased for good on another device', () => {
+  const FILES = ['.thumbs/aaaaaaaaaaaaaaaa.webp', '2026/images/aaaaaaaaaaaaaaaa.jpg']
+  type Device = ReturnType<typeof device>
+  const edit = (d: Device, id: string, patch: Partial<Entry>) => {
+    const e = d.local.entries.get(id)!
+    d.local.entries.set(id, { ...e, ...patch, dirty: 1, updatedAt: e.updatedAt + 1 })
+  }
+  const addPhoto = (d: Device, id: string) => {
+    edit(d, id, { images: [A] })
+    d.originals[A.hash] = bytes(64)
+    d.thumbs[A.hash] = bytes(5)
+  }
+  /** What "Delete permanently" does on the device where the user asks for it (its own photos aside). */
+  const erase = async (d: Device, store: FileStore, id: string) => {
+    edit(d, id, { deleted: 1 })
+    await d.sync(store)
+    d.local.entries.set(id, { ...scrubEntry(d.local.entries.get(id)!), dirty: 1 })
+    await d.sync(store)
+  }
+  const setup = async () => {
+    const store = memoryStore()
+    const phone = device([makeEntry('secret', at(8), 'e1')])
+    const pc = device([])
+    await phone.sync(store)
+    await pc.sync(store)
+    return { store, phone, pc }
+  }
+  /** The phone's photo reached storage, but its text sync broke off, so the PC never heard of the photo. */
+  const uploadedOnly = async () => {
+    const s = await setup()
+    addPhoto(s.phone, 'e1')
+    const list = s.store.list
+    s.store.list = async () => { throw new Error('connection lost') }
+    await expect(s.phone.sync(s.store)).rejects.toThrow('connection lost')
+    s.store.list = list
+    expect([...s.store.blobs.keys()].sort()).toEqual(FILES)
+    await erase(s.pc, s.store, 'e1')
+    return s
+  }
+
+  it('a photo added offline is never uploaded, and goes from this device too', async () => {
+    const { store, phone, pc } = await setup()
+    addPhoto(phone, 'e1')
+    await erase(pc, store, 'e1')
+    const sent: string[] = []
+    const writeBlob = store.writeBlob
+    store.writeBlob = async (path, b) => { sent.push(path); return writeBlob(path, b) }
+    await phone.sync(store)
+    expect(phone.local.entries.get('e1')).toMatchObject({ text: '', deleted: 1, purged: 1 })
+    expect(sent).toEqual([])
+    expect(store.blobs.size).toBe(0)
+    expect(phone.originals).toEqual({})
+    expect(phone.thumbs).toEqual({})
+  })
+
+  it('a photo uploaded before this device heard of it is removed from storage and from this device', async () => {
+    const { store, phone } = await uploadedOnly()
+    phone.confirmed = new Set(FILES)
+    await phone.sync(store)
+    expect(store.blobs.size).toBe(0)
+    expect(phone.originals).toEqual({})
+    expect([...phone.confirmed]).toEqual([]) // attached again later, it is sent again
+    expect(phone.toErase).toEqual([])
+  })
+
+  it('a file that can’t be removed is tried again at the next sync, although no entry names it any more', async () => {
+    const { store, phone } = await uploadedOnly()
+    const removeBlob = store.removeBlob
+    store.removeBlob = async () => { throw new Error('locked') }
+    const r = await phone.sync(store) // the text sync is not held up
+    expect(phone.local.entries.get('e1')).toMatchObject({ text: '', purged: 1 })
+    expect(r.erased.errors[0]).toMatch(/locked/)
+    expect(phone.originals[A.hash]).toBeDefined()
+    store.removeBlob = removeBlob
+    await phone.sync(store)
+    expect(store.blobs.size).toBe(0)
+    expect(phone.originals).toEqual({})
+  })
+
+  it('the photos are written down before the entry is erased, so closing the app half-way does not lose track', async () => {
+    const { store, phone } = await uploadedOnly()
+    const apply = phone.local.apply
+    let known: string[] = []
+    phone.local.apply = async (u, b) => { known = phone.toErase.map((p) => p.hash); return apply(u, b) }
+    await phone.sync(store)
+    expect(known).toEqual([A.hash])
+  })
+
+  it.each([
+    ['a live entry', {}],
+    ['a deleted entry that can be restored', { deleted: 1 as const }],
+  ])('a photo that %s also uses stays, here and in storage', async (_who, patch) => {
+    const { store, phone } = await uploadedOnly()
+    phone.local.entries.set('e2', { ...makeEntry('same photo', at(9), 'e2', [A]), ...patch })
+    await phone.sync(store)
+    await phone.sync(store)
+    expect([...store.blobs.keys()].sort()).toEqual(FILES)
+    expect(phone.originals[A.hash]).toBeDefined()
+    expect(phone.toErase).toEqual([])
+  })
+
+  it('a photo another device’s entry uses stays when that entry arrives in the same sync', async () => {
+    const { store, phone, pc } = await uploadedOnly()
+    pc.local.entries.set('e3', makeEntry('theirs', at(9), 'e3', [A]))
+    await pc.sync(store)
+    await phone.sync(store)
+    expect([...store.blobs.keys()].sort()).toEqual(FILES)
+    expect(phone.originals[A.hash]).toBeDefined()
+  })
+
+  it('a photo in the unsaved new entry waits until that is saved or dropped', async () => {
+    const { store, phone } = await uploadedOnly()
+    phone.draft.add(A.hash)
+    await phone.sync(store)
+    expect([...store.blobs.keys()].sort()).toEqual(FILES)
+    expect(phone.originals[A.hash]).toBeDefined()
+    phone.draft.clear() // dropped
+    await phone.sync(store)
+    expect(store.blobs.size).toBe(0)
+    expect(phone.originals).toEqual({})
   })
 })

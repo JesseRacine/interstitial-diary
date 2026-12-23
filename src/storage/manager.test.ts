@@ -393,6 +393,19 @@ describe('manager: delete permanently', () => {
     expect(store.blobs.size).toBe(0)
   })
 
+  it('erased on another device: this one drops the photo from its database and from storage', async () => {
+    const store = await connectedWith([makeEntry('secret', DAY, 'e1', [PHOTO])])
+    store.blobs.set('2026/images/aaaaaaaaaaaaaaaa.jpg', new Blob(['a']))
+    await dbm.db.blobs.put({ hash: PHOTO.hash, blob: new Blob(['a']), mime: 'image/jpeg', size: 1, onRemote: 1, addedAt: 1 })
+    await dbm.db.thumbs.put({ hash: PHOTO.hash, blob: new Blob(['t']), w: 4, h: 4 })
+    store.files.set('.meta/purged.json', { content: '["e1"]', rev: 'other-device' })
+    await m.syncNow({ force: true })
+    expect(await row('e1')).toMatchObject({ text: '', purged: 1 })
+    expect(store.blobs.size).toBe(0)
+    expect(await dbm.db.blobs.count()).toBe(0)
+    expect(await dbm.db.thumbs.count()).toBe(0)
+  })
+
   it('erases nothing when the storage can’t be reached or a photo can’t be removed', async () => {
     const store = await connectedWith([makeEntry('secret', DAY, 'e1', [PHOTO])])
     store.blobs.set('2026/images/aaaaaaaaaaaaaaaa.jpg', new Blob(['a']))

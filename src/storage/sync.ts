@@ -46,12 +46,16 @@ function stableJson(t: Tombstones): string {
 /**
  * `onLostDay` is called (and awaited) before anything is written when a day file this device had synced is gone from
  * storage although its entries are still live, so it is about to be written back: other files may be gone with it.
+ *
+ * `onErased` is called (and awaited) before anything is written or saved, with the entries erased for good that still have
+ * photos, here or in a day file: afterwards nothing names those photos. If it throws, so does the sync.
  */
 export async function syncOnce(
   local: LocalStore,
   store: FileStore,
   prev: SyncState,
   onLostDay?: () => Promise<void>,
+  onErased?: (entries: Entry[]) => Promise<void>,
 ): Promise<{ state: SyncState; report: SyncReport }> {
   const report: SyncReport = { read: 0, written: 0, removed: 0, updatedLocally: 0 }
   const files = await store.list()
@@ -112,7 +116,10 @@ export async function syncOnce(
 
   // 2. Merge. Entries erased for good (here or on another device) end up scrubbed, whatever version turns up.
   const purged = purgedIds(snapshot, remotePurged)
-  const { entries: mergedById, tombstones } = merge(snapshot, remoteEntries, remoteTombs, new Set(purged))
+  const purgedSet = new Set(purged)
+  const { entries: mergedById, tombstones } = merge(snapshot, remoteEntries, remoteTombs, purgedSet)
+  const erased = [...snapshot, ...remoteEntries.map((r) => ({ ...r, fileDay: seenIn.get(r.id) }))]
+    .filter((e) => purgedSet.has(e.id) && e.images?.length)
 
   // Which day file each live entry belongs in. An entry's `day` is worked out in this device's time zone, so one written
   // late in the evening in another time zone is on another day here: it stays in the file it was read from (`fileDay`),
@@ -152,6 +159,7 @@ export async function syncOnce(
     if (prev.revs[path]) lostDay = true
   }
   if (lostDay) await onLostDay?.()
+  if (erased.length) await onErased?.(erased)
 
   for (const day of [...days].sort()) {
     const path = dayFilePath(day)

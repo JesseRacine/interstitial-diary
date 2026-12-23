@@ -48,3 +48,8 @@
   Chosen by the user. Why: "Sign in to Dropbox again" leaves the page, and Android clears apps from memory. Accepted: the
   unsaved text stays readable on that device until it is saved or removed. Open edits of existing entries are left for
   finding R1, because a kept edit makes a clash with a newer version from another device more likely.
+- 2026-12-23: "Delete permanently" on one device also removes the entry's photos on the others and from storage, when they
+  hear of it at their next sync. Chosen by the user. Why: the warning promises it, and a photo that a device uploaded before
+  it heard of the erase had nothing left pointing to it. This loosens "image files in storage are never deleted
+  automatically": the user confirmed the erase, but on another device. Rejected: removing them only on the device (a
+  photo could stay in Dropbox), and only stopping the upload with a changed warning.

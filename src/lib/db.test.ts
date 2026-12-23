@@ -469,6 +469,15 @@ describe('cached originals', () => {
       expect(await m.db.thumbs.get('shared')).toBeDefined()
     })
 
+    it('can also keep the photos of deleted entries that can still be restored', async () => {
+      await seedPhoto('waiting')
+      await seedPhoto('erased')
+      const e = await m.addEntry('restorable', [photoRef('waiting')])
+      await m.deleteEntry(e!.id)
+      expect(await m.removeLocalImagesUnlessUsed(['waiting', 'erased'], { keepRestorable: true })).toEqual(['erased'])
+      expect(await m.db.blobs.get('waiting')).toBeDefined()
+    })
+
     it('never removes a photo that the unsaved new entry uses', async () => {
       const { clearDraft, writeDraft } = await import('./draft')
       await seedPhoto(IMG_A.hash)

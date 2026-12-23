@@ -12,7 +12,7 @@ import { isDisplayable, typeForExt } from '../lib/images'
 import { type ImageLocal, imagesWaiting } from './attachments'
 import { backendById } from './backends'
 import { RequestTimeoutError } from './backends/timeout'
-import { type CleanupLocal, type CleanupPlan, type CleanupResult, planCleanup, removeUnusedImages } from './cleanup'
+import { type CleanupLocal, type CleanupPlan, type CleanupResult, type UnusedImage, planCleanup, removeUnusedImages } from './cleanup'
 import { metaPending } from './oauthPending'
 import { fetchOriginal, isStored, limitMode } from './originals'
 import { resumeFromRedirect } from './resume'
@@ -31,8 +31,8 @@ export const dexieLocal: LocalStore = {
     }),
 }
 
-/** The image side of the Dexie database, for the image passes (`forgetStored` depends on the storage: see syncNow). */
-export const dexieImages: Omit<ImageLocal, 'forgetStored'> = {
+/** The image side of the Dexie database, for the image passes (`forgetStored` and `erase` depend on the storage: see imagesFor). */
+export const dexieImages: Omit<ImageLocal, 'forgetStored' | 'erase'> = {
   snapshot: () => db.entries.toArray(),
   original: async (hash) => (await db.blobs.get(hash))?.blob ?? null,
   thumb: async (hash) => (await db.thumbs.get(hash))?.blob ?? null,
@@ -116,6 +116,18 @@ let bookmark: string | null = null // the storage's state when the last full syn
 let timer: ReturnType<typeof setTimeout> | undefined
 const syncKey = (id: string) => `sync:${id}`
 const imagesKey = (id: string) => `images:${id}` // image paths confirmed to exist in that storage
+const eraseKey = (id: string) => `erase:${id}` // photos of entries erased for good, still to be removed there and here
+
+const imagesFor = (id: string): ImageLocal => ({
+  ...dexieImages,
+  forgetStored: () => forgetStoredPhotos(id),
+  erase: {
+    pending: () => getMeta<UnusedImage[]>(eraseKey(id), []),
+    savePending: (list) => (list.length ? setMeta(eraseKey(id), list) : db.meta.delete(eraseKey(id))),
+    draft: draftPhotoHashes,
+    removeLocal: (hashes) => removeLocalImagesUnlessUsed(hashes, { keepRestorable: true }),
+  },
+})
 
 function schedule(ms: number) {
   clearTimeout(timer)
@@ -166,8 +178,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         await followStartOver(id, current) // before reading the sync state: clearing resets it
         const prev = await getMeta<SyncState>(syncKey(id), emptySyncState())
         const confirmed = new Set(await getMeta<string[]>(imagesKey(id), []))
-        const images: ImageLocal = { ...dexieImages, forgetStored: () => forgetStoredPhotos(id) }
-        const r = await syncAll(dexieLocal, images, current, prev, confirmed, (activity) => set({ activity }))
+        const r = await syncAll(dexieLocal, imagesFor(id), current, prev, confirmed, (activity) => set({ activity }))
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: its result is nobody's
         await setMeta(imagesKey(id), [...r.confirmed])
         await setMeta(syncKey(id), r.state)
@@ -175,7 +186,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         set({
           status: 'ok', message: null, activity: null, lastSync: Date.now(), lastReport: r.report,
           imagesFailed: r.pulled?.failed ?? 0, // failed writes stay unsaved, so imagesWaiting already counts them
-          imageError: r.images?.errors[0] ?? r.pulled?.errors[0] ?? null,
+          imageError: r.images?.errors[0] ?? r.pulled?.errors[0] ?? r.erased.errors[0] ?? null,
         })
         missingImages.replace(r.pulled?.missing ?? [])
         if (r.images?.stalled) schedule(20_000) // photos stopped mid-way: try the rest soon, not in 5 minutes

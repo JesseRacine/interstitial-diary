@@ -305,6 +305,7 @@ describe('two devices syncing through the fake Dropbox (sync engine + photos)', 
       unsaved: async () => Object.keys(originals).filter((h) => !onRemote.has(h)),
       saveThumb: async (h, b) => { thumbs[h] = b },
       thumbnail: async () => null,
+      erase: { pending: async () => [], savePending: async () => {}, draft: () => new Set(), removeLocal: async () => [] },
     }
     const store: FileStore = dropboxStore({
       token: refreshingToken(async () => ({ accessToken: fake.token, expiresAt: Number.MAX_SAFE_INTEGER, data: {} })),

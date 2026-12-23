@@ -17,8 +17,9 @@ Sync and merge code can lose people's journal entries. A data-loss bug already h
 2. **Photos too** (`storage/attachments.ts`, `syncAll.ts`, `originals.ts`, `cleanup.ts`, the blob helpers in `lib/db.ts`):
    - Local originals are only dropped when `onRemote: 1` (storage confirmed every copy), never with an `insideBrowser` module,
      never the photo on screen, and only after storage was asked once more (isStored); no answer means no drop.
-   - Image files in storage are **never deleted automatically**. The only deletion is the user-confirmed cleanup of photos of
-     deleted entries (`storage/cleanup.ts`); keep every rule and test there (live-entry check, name validation, sync first,
+   - Image files in storage are **never deleted automatically**. The only deletions are in `storage/cleanup.ts`: the
+     user-confirmed cleanup of photos of deleted entries, and photos of entries the user erased for good on any device
+     (`erasePhotos`, after the text sync; the user's choice, docs/DECISIONS.md 2026-12-23); keep every rule and test there (live-entry check, name validation, sync first,
      exclusive run, atomic local removal, forget removed paths from `images:<id>`).
    - Bytes are saved to Dexie when a photo is attached, so a lost draft never loses a photo.
 3. **Storage is modular.** New storage = a new `StorageBackend` in `storage/backends/` plus one line in `backends/index.ts`. No

@@ -1,10 +1,14 @@
-import { type Entry, entryImages } from '../lib/entry'
+import { type Entry, type ImageRef, entryImages } from '../lib/entry'
 import { imagePath, thumbPath } from '../lib/images'
+import { RequestTimeoutError } from './backends/timeout'
 import { type FileStore, supportsBlobRemoval } from './types'
 
 /*
- * "Remove photos of deleted entries": the only place image files are ever deleted, and only when the user asks and
- * confirms. Backend-agnostic, like attachments.ts. The rules, every one of them there to avoid losing a photo:
+ * The only place image files are ever deleted. Backend-agnostic, like attachments.ts. Two ways in:
+ * 1. "Remove photos of deleted entries" and "Delete permanently", on the device where the user asks and confirms.
+ * 2. On every other device, for entries that were erased for good ("Delete permanently") there: `erasePhotos`, below.
+ *
+ * The rules for the first, every one of them there to avoid losing a photo:
  *
  * - A photo is a candidate only if a DELETED entry this device knows about uses it and NO live entry uses it (anywhere,
  *   in any year). An image the app has never seen referenced (e.g. uploaded by another device whose day file hasn't
@@ -153,4 +157,86 @@ export async function removeUnusedImages(
     result.removed = removed.length
   }
   return result
+}
+
+/*
+ * Photos of entries erased for good on ANOTHER device. This one may hold photos the erasing device never heard of (added
+ * offline, or uploaded by a sync that broke off). Once the entry is scrubbed here nothing names them, so sync first
+ * writes them down (`noteErased`, before the scrubbed entry is saved) and removes them after the text sync
+ * (`erasePhotos`), when every entry that just arrived is known. What fails stays on the list for the next sync.
+ */
+
+/** What erasing needs from this device. The list belongs to one storage module (its paths are there). */
+export interface EraseLocal {
+  pending(): Promise<UnusedImage[]>
+  savePending(list: UnusedImage[]): Promise<void>
+  draft(): ReadonlySet<string> // photos on the unsaved new entry
+  /** Like CleanupLocal.removeLocal, but also skips photos of deleted entries that can still be restored, and the draft's. */
+  removeLocal(hashes: string[]): Promise<string[]>
+}
+
+/** Remember the photos of these entries (as they were before they were scrubbed) for `erasePhotos`. */
+export async function noteErased(local: EraseLocal, entries: readonly Entry[]): Promise<void> {
+  const found = new Map((await local.pending()).map((p) => [p.hash, new Set(p.paths)]))
+  const add = (day: string, i: ImageRef) => {
+    if (!SAFE_HASH.test(i.hash) || !SAFE_EXT.test(i.ext) || !SAFE_YEAR.test(day.slice(0, 4))) return // can't be a file we wrote
+    const paths = found.get(i.hash) ?? new Set([thumbPath(i.hash)])
+    found.set(i.hash, paths.add(imagePath(day, i)))
+  }
+  for (const e of entries) {
+    for (const i of entryImages(e)) for (const day of [e.day, e.fileDay, e.prevDay]) if (day) add(day, i)
+  }
+  await local.savePending([...found].map(([hash, paths]) => ({ hash, paths: [...paths] })))
+}
+
+export interface EraseReport {
+  removed: number // photos taken off this device
+  errors: string[] // left for the next sync (and why)
+}
+
+/**
+ * Remove the photos on the list from storage and from this device. One that an entry uses now (live, or deleted but
+ * restorable) stays and leaves the list; one on the unsaved new entry stays on the list until that is saved or dropped.
+ * `entries`: all entries after the text sync. Never throws for a single file. Returns the updated confirmed paths.
+ */
+export async function erasePhotos(
+  local: EraseLocal,
+  entries: () => Promise<readonly Entry[]>,
+  store: FileStore,
+  confirmed: ReadonlySet<string>,
+): Promise<{ confirmed: Set<string>; report: EraseReport }> {
+  const next = new Set(confirmed)
+  const report: EraseReport = { removed: 0, errors: [] }
+  const pending = await local.pending()
+  if (!pending.length) return { confirmed: next, report }
+
+  const used = new Set<string>()
+  for (const e of await entries()) if (!e.purged) for (const i of entryImages(e)) used.add(i.hash)
+  const draft = local.draft()
+  const storage = supportsBlobRemoval(store) ? store : null
+  const wait: UnusedImage[] = []
+  const gone: UnusedImage[] = [] // out of storage: safe to drop here
+  let stalled = false
+  for (const p of pending) {
+    if (used.has(p.hash)) continue
+    if (stalled || draft.has(p.hash)) { wait.push(p); continue }
+    try {
+      for (const path of storage ? p.paths : []) {
+        if (await storage!.hasBlob(path)) await storage!.removeBlob(path)
+        next.delete(path)
+      }
+      gone.push(p)
+    } catch (e) {
+      wait.push(p)
+      report.errors.push(`${p.paths[0]}: ${e instanceof Error ? e.message : String(e)}`)
+      stalled = e instanceof RequestTimeoutError // trying the rest would only wait for each of them
+    }
+  }
+  if (gone.length) {
+    const removed = new Set(await local.removeLocal(gone.map((p) => p.hash)))
+    report.removed = removed.size
+    wait.push(...gone.filter((p) => !removed.has(p.hash))) // picked up by an entry or the draft just now: looked at again next time
+  }
+  await local.savePending(wait)
+  return { confirmed: next, report }
 }
