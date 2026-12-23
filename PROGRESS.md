@@ -61,7 +61,40 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
-- **Next steps, in order** (561 tests):
+- **Dropbox sync interview, 2026-12-23** (build 26; nothing fixed, no code changed): two agents playing users asked
+  "what happens if" for three rounds, one with the code answered, the moderator checked. 4 problems confirmed (3 by a
+  failing test, 1 tried on localhost:5173), 7 read in the code without a test, 4 open. What goes wrong, the evidence, fix
+  ideas and the three proof tests: [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) (the ids below are its
+  headings). Known before and not found by the interview: the tag rename that skips deleted entries, "Choose again"
+  waiting for a hung sync.
+- **Next steps, in order** (561 tests). **The Dropbox sync findings queue comes first**, one item per turn (read its
+  section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
+  before writing code):
+  - **F1 Photos not sent again after their files vanish from storage** (can end with the last full copy dropped).
+    Decide when to look again. Start: proof test B; `storage/attachments.ts` `pushImages`, `manager.ts` `trimOriginals`.
+  - **F2 Unsaved draft lost when the entry box leaves the screen** (Settings, tabs, search, a tag, the warning
+    badges). Decide: keep it in `App` state or also across a restart. Start: `App.tsx` 242-253, `Capture.tsx` 56.
+  - **F3 "Delete permanently" can leave a photo in storage that nothing names** (a device uploads it late). Start:
+    proof test A; `syncAll.ts`, `attachments.ts` `wantedFiles`. With it: the warning in `DeletedEntriesCard.tsx` says
+    photos are erased on other devices, but their bytes stay there.
+  - **F4 Time zone change plus a text edit leaves the entry in two day files.** Start: proof test C; `lib/entry.ts`
+    `withDerived`, `sync.ts` 112-138. Correct DESIGN.md "Time zones" with it.
+  - **R1 The edit box saves over a newer version that arrived while it was open** (`EntryItem.tsx`, `updateEntry`).
+    Decide: warn, refuse or refresh.
+  - **R2 A device that could not sync shows old text, and editing it wins; the loser is kept nowhere.** A design
+    question for the user (keep replaced versions? show "not synced since"?), not a small fix.
+  - **R3 Trouble with saving is easy to miss:** pill hidden while the phone keyboard is up, no "since when", no
+    retries after a refused sign-in, no backup reminder with Dropbox.
+  - **R4 A wrong clock picks the winner** (and equal stamps count as a hand edit). At least a written limit.
+  - **R5 A different Dropbox account is not noticed** (`accountId` saved, never compared). Decide: ask first.
+  - **R6 A device that must sign in again undoes Start over** and revives entries whose deletion it never heard of.
+  - **R7 A damaged day file is taken for a hand edit** (no damage check). Decide whether a guard is wanted.
+  - **Investigate:** O1 can Dropbox show a half-written upload (read its docs); O2 Android Back twice while typing
+    (the user's one-minute check on the Pixel); O3 a slow photo holding back text for days (a test); O4 restoring
+    from Dropbox's "Deleted files" after Start over (a test).
+  - Smaller things seen are listed in the findings doc ("Smaller, also seen").
+
+  Then the older list:
   1. **Ask the user** (once, not pressing): whether they copied the build 26 `.exe` to their real copy. Export on the
      Pixel: "Saves with right name" (2026-12-17).
   2. **Fix 10:** on hold: the user chose "leave it for later" (2026-12-17). Their app id edits stay uncommitted in the
@@ -129,6 +162,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 | [docs/HISTORY.md](docs/HISTORY.md) | The commit table and how each finished piece was built and checked |
 | [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md) | The old long PROGRESS.md (builds 1 to 20, every check's full wording) |
 | [docs/CLOUD-STORAGE.md](docs/CLOUD-STORAGE.md), [docs/LIMITS-AND-IDEAS.md](docs/LIMITS-AND-IDEAS.md) | Dropbox (built) and pCloud (stopped); known limits and the ideas backlog |
+| [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) | The 2026-12-23 interview: each queued Dropbox sync problem with evidence, fix ideas and proof tests |
 | Plan files at the root | `images-plan`, `tracking-plan`, `person-notes-plan`, `catch-up-plan`, `restaurants-plan`, `pcloud-plan`, `android-capture-plan`, `heic-plan` |
 | The app repo's `README.md` | The native apps: how the build works, releasing, the signing key, the Windows folder |
 
@@ -164,3 +198,5 @@ _Append only, newest at the bottom, one or two lines each._
   50207510918, all green); APK and `.exe` copied to `builds\`, the `.exe` started from a scratch copy.
 - 2026-12-17: build 26 installed on the Pixel (adb, data kept); the user: Export "saves with right name".
 - 2026-12-17: app id change put on hold by the user. New backup `Interstitial-Diary-archive-2026-12-17.zip` (restore tested).
+- 2026-12-23: interview on Dropbox sync (no code changed): 4 problems confirmed, 7 read in the code, 4 open; written up
+  in docs/DROPBOX-SYNC-FINDINGS.md and queued in Current state on the user's request.
