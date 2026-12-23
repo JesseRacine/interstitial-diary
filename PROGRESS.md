@@ -61,7 +61,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
-- **Dropbox sync interview, 2026-12-23** (build 26; nothing fixed, no code changed): two agents playing users asked
+- **Dropbox sync interview, 2026-12-23** (build 26; F1 to F3 fixed since, see below): two agents playing users asked
   "what happens if" for three rounds, one with the code answered, the moderator checked. 4 problems confirmed (3 by a
   failing test, 1 tried on localhost:5173), 7 read in the code without a test, 4 open. What goes wrong, the evidence, fix
   ideas and the three proof tests: [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) (the ids below are its
@@ -88,8 +88,18 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **F4 Time zone change plus a text edit leaves the entry in two day files.** **Next up; not started.** Start: proof test C; `lib/entry.ts`
-    `withDerived`, `sync.ts` 112-138. Correct DESIGN.md "Time zones" with it.
+  - **F4 Time zone change plus a text edit leaves the entry in two day files.** **Next up; not started; no decision
+    needed.** Idea: when an edit changes `day` without a time edit, keep the old `homeDay` as `fileDay`, so the entry stays in
+    its file. Read in the code on 2026-12-23, not tried:
+    - `withDerived` (`lib/entry.ts` 204) recomputes `day` and does not get the old one. The edits that call it are in
+      `lib/db.ts` (lines 90, 108, 116, 156, 172, 187: text, text and photos, photos, tag rename, event rename, tracking), so
+      one shared helper there may fit. `purge.ts`, `markdown.ts` and `retimeEntry` (`retime.ts`) call it too and must
+      keep working as they do.
+    - Proof test C sets `day` by hand and calls no edit function, so a fix in the edits does not make it pass as written:
+      let its edit go through the fixed code (and test the real `db.ts` functions in `db.test.ts`).
+    - Check too: a time edit after a zone change (`retimeEntry` compares with the old `day`), and an entry not synced yet.
+    - `storage/sync.ts` 124-138 picks the file. Correct DESIGN.md "Time zones" (it says only old versions leave two
+      files); the New Year photo case is under F4 in the findings doc.
   - **R1 The edit box saves over a newer version that arrived while it was open** (`EntryItem.tsx`, `updateEntry`).
     Decide: warn, refuse or refresh. With it: should an open edit survive leaving the journal (left over from F2)?
   - **R2 A device that could not sync shows old text, and editing it wins; the loser is kept nowhere.** A design
@@ -222,3 +232,4 @@ _Append only, newest at the bottom, one or two lines each._
   Next in the queue: F3 (a photo left in storage after "Delete permanently").
 - 2026-12-23: F3 fixed and committed locally: "Delete permanently" removes the photos on the other devices and in storage too
   (`erasePhotos`). Next in the queue: F4 (time zone change plus a text edit).
+- 2026-12-23: wrapped up for a new session: F4 is queued with where to start. Nothing pushed (F1 to F3 wait for build 27).
