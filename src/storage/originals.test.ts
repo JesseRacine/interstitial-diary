@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { type Entry, type ImageRef, makeEntry } from '../lib/entry'
 import { hashBytes } from '../lib/images'
 import { memoryStore } from './memory'
 import {
-  type CachedOriginal, ORIGINALS_CACHE_BYTES, ORIGINALS_LIMIT_CHOICES, chooseEvictions, fetchOriginal, limitBytes, limitMode,
+  type CachedOriginal, ORIGINALS_CACHE_BYTES, ORIGINALS_LIMIT_CHOICES, chooseEvictions, fetchOriginal, isStored, limitBytes, limitMode,
   normalizeLimit,
 } from './originals'
 
@@ -49,6 +50,33 @@ describe('fetchOriginal', () => {
     const store = memoryStore()
     store.readBlob = async () => { throw new Error('offline') }
     await expect(fetchOriginal(store, ref, ['2026'])).rejects.toThrow('offline')
+  })
+})
+
+describe('isStored (asked right before this device’s copy is dropped)', () => {
+  const IMG: ImageRef = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 3 }
+  const on = (year: number, deleted = false): Entry =>
+    ({ ...makeEntry('photo', new Date(year, 5, 1, 9).getTime(), `${year}`, [IMG]), deleted: deleted ? 1 : 0 })
+  const file = (year: number) => `${year}/images/${IMG.hash}.jpg`
+
+  it.each<[string, Entry[], string[], boolean]>([
+    ['the one copy is there', [on(2026)], [file(2026)], true],
+    ['the one copy is gone', [on(2026)], [], false],
+    ['one of two year copies is gone', [on(2025), on(2026)], [file(2025)], false],
+    ['a deleted entry’s year does not count while a live one uses it', [on(2025, true), on(2026)], [file(2026)], true],
+    ['only deleted entries use it: one copy is enough to restore them', [on(2025, true), on(2026, true)], [file(2026)], true],
+    ['only deleted entries use it and no copy is left', [on(2025, true)], [], false],
+    ['no entry names it: nothing could show it', [], [], true],
+  ])('%s', async (_what, entries, files, expected) => {
+    const store = memoryStore()
+    for (const f of files) store.blobs.set(f, new Blob([new Uint8Array(10)]))
+    expect(await isStored(store, entries, IMG.hash, 10)).toBe(expected)
+  })
+
+  it('a file of another size is not the photo', async () => {
+    const store = memoryStore()
+    store.blobs.set(file(2026), new Blob([new Uint8Array(3)]))
+    expect(await isStored(store, [on(2026)], IMG.hash, 10)).toBe(false)
   })
 })
 

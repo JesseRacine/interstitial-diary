@@ -4,7 +4,7 @@ import {
   db, eraseLocalJournal, evictOriginalsToLimit, getMeta, localImageSizes, purgeLocal, removeLocalImagesUnlessUsed, saveFetchedOriginal,
   setMeta, touchOriginal,
 } from '../lib/db'
-import { type ImageRef, entryImages, homeDay } from '../lib/entry'
+import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
 import { makeThumbnail } from '../lib/imageClient'
 import { KeySet } from '../lib/keySet'
 import { isDisplayable, typeForExt } from '../lib/images'
@@ -13,7 +13,7 @@ import { backendById } from './backends'
 import { RequestTimeoutError } from './backends/timeout'
 import { type CleanupLocal, type CleanupPlan, type CleanupResult, planCleanup, removeUnusedImages } from './cleanup'
 import { metaPending } from './oauthPending'
-import { fetchOriginal, limitMode } from './originals'
+import { fetchOriginal, isStored, limitMode } from './originals'
 import { resumeFromRedirect } from './resume'
 import { eraseStorage, newResetId, readMarker, resetAction, resetKey, seenValue } from './startOver'
 import { emptySyncState } from './sync'
@@ -30,8 +30,8 @@ export const dexieLocal: LocalStore = {
     }),
 }
 
-/** The image side of the Dexie database, for the image passes. */
-export const dexieImages: ImageLocal = {
+/** The image side of the Dexie database, for the image passes (`forgetStored` depends on the storage: see syncNow). */
+export const dexieImages: Omit<ImageLocal, 'forgetStored'> = {
   snapshot: () => db.entries.toArray(),
   original: async (hash) => (await db.blobs.get(hash))?.blob ?? null,
   thumb: async (hash) => (await db.thumbs.get(hash))?.blob ?? null,
@@ -165,7 +165,8 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         await followStartOver(id, current) // before reading the sync state: clearing resets it
         const prev = await getMeta<SyncState>(syncKey(id), emptySyncState())
         const confirmed = new Set(await getMeta<string[]>(imagesKey(id), []))
-        const r = await syncAll(dexieLocal, dexieImages, current, prev, confirmed, (activity) => set({ activity }))
+        const images: ImageLocal = { ...dexieImages, forgetStored: () => forgetStoredPhotos(id) }
+        const r = await syncAll(dexieLocal, images, current, prev, confirmed, (activity) => set({ activity }))
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: its result is nobody's
         await setMeta(imagesKey(id), [...r.confirmed])
         await setMeta(syncKey(id), r.state)
@@ -190,6 +191,14 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
     } while (again)
   })().finally(() => { running = null })
   return running
+}
+
+/** Take nothing about photos in this storage for granted any more: each is looked for, and sent again if it is gone. */
+async function forgetStoredPhotos(id: string) {
+  await db.transaction('rw', db.meta, db.blobs, async () => {
+    await setMeta(imagesKey(id), [])
+    await db.blobs.toCollection().modify({ onRemote: 0 })
+  })
 }
 
 /**
@@ -332,15 +341,32 @@ export function holdOriginal(hash: string): () => void {
   }
 }
 
+/** Each photo costs a request or two, and a sync waits for them; the rest is done after the next syncs. */
+const TRIM_AT_ONCE = 50
+
 /**
  * Keep local originals within the cache limit (the saved setting, 1 GB unless changed in Settings), but only while the
  * active storage is a separate copy that has confirmed them (never with "Files inside this browser", never without
- * storage). Never throws.
+ * storage). Storage is asked about each photo right before it is dropped; one that is gone there stays here and is sent
+ * again soon. `max`: how many to look at in one go, so a sync isn't held up. Never throws.
  */
-async function trimOriginals(backendId: string, keep: ReadonlySet<string> = new Set()) {
-  if (!store || state.backendId !== backendId || backendById(backendId)?.insideBrowser) return
+async function trimOriginals(backendId: string, keep: ReadonlySet<string> = new Set(), max = TRIM_AT_ONCE) {
+  const s = store
+  if (!s || !supportsBlobs(s) || state.backendId !== backendId || backendById(backendId)?.insideBrowser) return
+  let entries: Entry[] | null = null
+  let gone = false
   try {
-    await evictOriginalsToLimit(new Set([...keep, ...held.keys()]))
+    await evictOriginalsToLimit(async (hash, size) => {
+      if (store !== s) throw new Error('the storage was changed meanwhile')
+      entries ??= await db.entries.toArray()
+      const there = await isStored(s, entries, hash, size)
+      if (!there) gone = true
+      return there
+    }, new Set([...keep, ...held.keys()]), max)
+    if (gone) {
+      forceNext = true // the storage itself has nothing new to report, so the cheap check would skip it
+      schedule(1500)
+    }
   } catch (e) {
     console.warn('Could not trim cached photos:', e)
   }
@@ -348,7 +374,7 @@ async function trimOriginals(backendId: string, keep: ReadonlySet<string> = new 
 
 /** Trim now, e.g. after the limit was lowered in Settings. Does nothing unless the limit applies (see `trimOriginals`). */
 export async function applyOriginalsLimit(): Promise<void> {
-  if (state.backendId) await trimOriginals(state.backendId)
+  if (state.backendId) await trimOriginals(state.backendId, new Set(), Infinity)
 }
 
 /** Whether the cache limit does anything right now, for Settings. */
@@ -395,7 +421,7 @@ export function loadOriginal(ref: Pick<ImageRef, 'hash' | 'ext'>, day: string): 
         const t = await makeThumbnail(kept)
         if (t) await db.thumbs.put({ hash: ref.hash, blob: t.thumb, w: t.w, h: t.h })
       }
-      await trimOriginals(id, new Set([ref.hash]))
+      void trimOriginals(id, new Set([ref.hash])) // asks the storage, so the viewer doesn't wait for it
       return { kind: 'ok', blob: kept }
     } catch (e) {
       return { kind: 'error', message: describe(e) }
@@ -463,9 +489,8 @@ async function adopt(backendId: string, config: unknown, s: FileStore, label: st
     const at = Date.now()
     await setMeta('storage', { backendId, config, connectedAt: at } satisfies SavedStorage)
     await setMeta(syncKey(backendId), emptySyncState()) // new location: compare everything afresh
-    await setMeta(imagesKey(backendId), []) // ...and check every image again
+    await forgetStoredPhotos(backendId) // ...and it doesn't have the photos yet
     await db.meta.delete(resetKey(backendId)) // a newly connected device keeps its entries: it only notes the marker
-    await db.blobs.toCollection().modify({ onRemote: 0 }) // the new location doesn't have them yet
     store = s
     bookmark = null
     connectedAt = at

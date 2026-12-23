@@ -40,3 +40,7 @@
   a file was saved. Why: it fixes the empty file name, the Markdown export and fix 7 together. Rejected: a web-only
   stopgap (Markdown through the browser save dialog: saves, but still as `invalid.zip`) and patching Tauri's file
   chooser (wraps Tauri's own web view code; fragile across Tauri updates).
+- 2026-12-23: The app looks again for photos in storage at two moments only: right before a full copy is dropped from
+  the device, and (all photos) when a synced day file is gone from storage. Chosen by the user. Why: it protects the last
+  full copy and costs nothing on a normal sync. Rejected: also checking every photo on "Save now" (about two requests per
+  photo, minutes with 1,000 photos), and checking only before a drop (a deleted app folder would come back without photos).

@@ -301,6 +301,7 @@ describe('two devices syncing through the fake Dropbox (sync engine + photos)', 
       original: async (h) => originals[h] ?? null,
       thumb: async (h) => thumbs[h] ?? null,
       markOnRemote: async (h) => { onRemote.add(h) },
+      forgetStored: async () => { onRemote.clear() },
       unsaved: async () => Object.keys(originals).filter((h) => !onRemote.has(h)),
       saveThumb: async (h, b) => { thumbs[h] = b },
       thumbnail: async () => null,
@@ -361,5 +362,12 @@ describe('two devices syncing through the fake Dropbox (sync engine + photos)', 
     // Nothing changed: a further sync writes nothing.
     const quiet = await windows.sync()
     expect(quiet.report).toEqual({ read: 0, written: 0, removed: 0, updatedLocally: 0 })
+
+    // The app folder is emptied on dropbox.com: the text and the photo both come back.
+    fake.files.clear()
+    await windows.sync()
+    expect(fake.text('/2026/2026-11-08.md')).toContain('photo from windows')
+    expect(fake.files.has(`/2026/images/${A.hash}.jpg`)).toBe(true)
+    expect(fake.files.has(`/.thumbs/${A.hash}.webp`)).toBe(true)
   })
 })

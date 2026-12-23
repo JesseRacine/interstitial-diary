@@ -22,7 +22,8 @@ export interface ImageLocal {
   original(hash: string): Promise<Blob | null> // the full original, if this device has it
   thumb(hash: string): Promise<Blob | null>
   markOnRemote(hash: string): Promise<void> // the storage module now has the original
-  unsaved(): Promise<string[]> // hashes of local originals not marked as in storage yet
+  unsaved(): Promise<string[]> // hashes of local originals not marked as in storage (yet, or any more)
+  forgetStored(): Promise<void> // files vanished from storage: clear the saved list of confirmed paths and every mark
   saveThumb(hash: string, blob: Blob, w: number, h: number): Promise<void> // w/h: the original's size, 0 if unknown
   thumbnail: Thumbnailer // makes a thumbnail from an original (the worker in the app)
 }
@@ -65,6 +66,9 @@ async function wantedFiles(local: ImageLocal): Promise<Job[]> {
 /**
  * Write missing images to storage, one file at a time. A failure is counted and retried on the next sync; it never
  * throws for a single file. Returns the updated set of confirmed paths (save it per storage module).
+ *
+ * An original without the "in storage" mark is always looked for, also when its paths were confirmed before: the mark is
+ * taken away when its file turned out to be gone (see `isStored` in originals.ts).
  */
 export async function pushImages(
   local: ImageLocal,
@@ -74,7 +78,9 @@ export async function pushImages(
 ): Promise<{ confirmed: Set<string>; report: PushReport }> {
   const done = new Set(confirmed)
   const report: PushReport = { written: 0, pending: 0, errors: [] }
+  const unsaved = new Set(await local.unsaved()) // read once: a mark taken away during this run is for the next one
   const wanted = await wantedFiles(local)
+  for (const j of wanted) if (unsaved.has(j.hash)) done.delete(j.path)
   const jobs = wanted.filter((j) => !done.has(j.path))
   const originalFailed = new Set<string>()
 
@@ -105,12 +111,11 @@ export async function pushImages(
     }
   }
 
-  // An original counts as safely stored once every year copy it needs is there. Check the ones written now, and any
-  // local original not yet marked although its files were confirmed earlier (e.g. attached again after the cache
-  // dropped it), so the "waiting" count always gets back to 0.
+  // An original counts as safely stored once every year copy it needs is there. Every unmarked one was looked for above
+  // (also one attached again after the cache dropped it), so the "waiting" count always gets back to 0.
   const paths = new Map<string, string[]>() // hash -> its original paths
   for (const j of wanted) if (j.kind === 'original') paths.set(j.hash, [...(paths.get(j.hash) ?? []), j.path])
-  const check = new Set([...jobs.filter((j) => j.kind === 'original').map((j) => j.hash), ...(await local.unsaved())])
+  const check = new Set(jobs.filter((j) => j.kind === 'original').map((j) => j.hash))
   for (const hash of check) {
     const need = paths.get(hash)
     if (!need || originalFailed.has(hash) || !need.every((p) => done.has(p))) continue

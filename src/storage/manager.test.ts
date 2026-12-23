@@ -591,6 +591,59 @@ describe('manager: connect and reconnect', () => {
   })
 })
 
+describe('manager: making room for photos', () => {
+  const MB = 1024 * 1024
+  const PHOTO = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }
+  const PATH = '2026/images/aaaaaaaaaaaaaaaa.jpg'
+  const original = () => dbm.db.blobs.get(PHOTO.hash)
+
+  /** A photo over the cache limit (300 MB on paper) that this device believes is in storage; `inStorage` is the truth. */
+  async function overTheLimit(inStorage: boolean) {
+    const { memoryStore } = await import('./memory')
+    await load()
+    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
+    await dbm.setMeta('images:local', [PATH])
+    await dbm.setOriginalsLimit(256 * MB)
+    await dbm.db.entries.put({ ...makeEntry('photo', DAY, 'e1', [PHOTO]), dirty: 0 as const })
+    await dbm.db.blobs.put({ hash: PHOTO.hash, blob: new Blob([new Uint8Array(4)]), mime: 'image/jpeg', size: 300 * MB, onRemote: 1, addedAt: 1 })
+    const store = (h.stores['local:L'] = memoryStore())
+    if (inStorage) store.blobs.set(PATH, { size: 300 * MB } as Blob)
+    await load()
+    return store
+  }
+
+  it('drops the full copy of a photo that storage really has', async () => {
+    await overTheLimit(true)
+    await m.initStorage()
+    expect(await original()).toBeUndefined()
+  })
+
+  it('keeps the full copy when its file vanished from storage, and sends it again', async () => {
+    const store = await overTheLimit(false)
+    await m.initStorage()
+    expect(await original()).toMatchObject({ onRemote: 0 })
+    await m.syncNow()
+    expect(store.blobs.has(PATH)).toBe(true)
+    expect(await original()).toBeDefined()
+  })
+
+  it('keeps the full copy when the file in storage has another size (damaged or replaced)', async () => {
+    const store = await overTheLimit(false)
+    store.blobs.set(PATH, new Blob(['cut off']))
+    await m.initStorage()
+    expect(await original()).toBeDefined()
+  })
+
+  it('keeps the full copy when storage cannot answer', async () => {
+    const store = await overTheLimit(true)
+    store.hasBlob = async () => { throw new Error('offline') }
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await m.initStorage()
+    expect(await original()).toMatchObject({ onRemote: 1 }) // unknown is not "gone"
+    expect(m.storageState().status).toBe('ok')
+  })
+})
+
 describe('manager: choosing another storage while a sync is running', () => {
   const PHOTO = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }
   const PATH = '2026/images/aaaaaaaaaaaaaaaa.jpg'

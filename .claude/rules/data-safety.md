@@ -16,7 +16,7 @@ Sync and merge code can lose people's journal entries. A data-loss bug already h
    that no marker is left behind).
 2. **Photos too** (`storage/attachments.ts`, `syncAll.ts`, `originals.ts`, `cleanup.ts`, the blob helpers in `lib/db.ts`):
    - Local originals are only dropped when `onRemote: 1` (storage confirmed every copy), never with an `insideBrowser` module,
-     never the photo on screen.
+     never the photo on screen, and only after storage was asked once more (isStored); no answer means no drop.
    - Image files in storage are **never deleted automatically**. The only deletion is the user-confirmed cleanup of photos of
      deleted entries (`storage/cleanup.ts`); keep every rule and test there (live-entry check, name validation, sync first,
      exclusive run, atomic local removal, forget removed paths from `images:<id>`).

@@ -299,10 +299,14 @@ entry using them is deleted, and `list()` never returns them (it runs every sync
    original this device holds is written to each `<year>/images/` folder whose live entries use it, plus
    `.thumbs/<hash>.webp`. `writeBlob` never overwrites: the same size is accepted, a different file with that name is
    an error. Paths confirmed in storage are remembered per module (`images:<backendId>` in `meta`), so a quiet sync
-   touches no image files. An original is marked `onRemote: 1` once every year copy it needs is confirmed, including
-   a local copy whose files were confirmed earlier (a photo attached again after the cache dropped it:
-   `ImageLocal.unsaved`). Choosing a new storage resets that list and every `blobs.onRemote`.
-2. **Text sync** (the rules above).
+   touches no image files. An original is marked `onRemote: 1` once every year copy it needs is confirmed. One without
+   the mark (`ImageLocal.unsaved`) is always looked for, even if its paths were confirmed earlier (attached again after
+   the cache dropped it, or found missing before a drop). Choosing a new storage resets that list and every
+   `blobs.onRemote`.
+2. **Text sync** (the rules above). If a day file this device had synced is gone from storage while its entries are
+   live, photos may be gone too: before the file is written back, the list and every `onRemote` are reset
+   (`ImageLocal.forgetStored`), and after the text the push runs again. Only the device that finds the file missing
+   notices: once it is written back, other devices see nothing unusual.
 3. **Pull** (`pullImages`): every image a live entry uses gets a thumbnail on this device. It downloads
    `.thumbs/<hash>.webp` (small, so eagerly; the original's size comes from the image line); if storage has none but
    this device has the original, it makes one in the worker and writes it back. An image that is nowhere yet (the
@@ -642,7 +646,9 @@ search bar. Results are sorted by relevance when there are keywords, otherwise n
   a bad value can never make it drop photos): beyond it, the least recently
   viewed are dropped from the browser, but only ones the active storage has confirmed (`blobs.onRemote`), only while
   that storage is a separate copy (not "Files inside this browser": `StorageBackend.insideBrowser`), and never the
-  photo on screen. Choosing another storage resets every `onRemote`, so nothing is dropped until the new one has the
+  photo on screen. Right before each drop the storage is asked whether it still has the file, with the same size
+  (`isStored` in `storage/originals.ts`); if not, the photo stays, loses its mark and is sent again; with no answer,
+  nothing is dropped. A sync looks at 50 photos at most. Choosing another storage resets every `onRemote`, so nothing is dropped until the new one has the
   files. A dropped original is downloaded again when opened. Thumbnails are never dropped. Export with photos only
   includes originals that are on the device at the time (it says how many are left out).
 - **Removing photos of deleted entries** (Settings, "Photos of deleted entries"; `storage/cleanup.ts`) is the only way

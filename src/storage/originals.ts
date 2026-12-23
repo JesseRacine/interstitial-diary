@@ -1,4 +1,4 @@
-import type { ImageRef } from '../lib/entry'
+import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
 import { hashBytes, imagePath } from '../lib/images'
 import type { BlobStore } from './types'
 
@@ -8,6 +8,7 @@ import type { BlobStore } from './types'
  * - Originals kept on this device form a bounded cache (chooseEvictions). The rule: a local original may be dropped
  *   only when storage has confirmed it (onRemote 1), a storage module is active, and that module is a separate copy
  *   (not "Files inside this browser", which lives in the same browser storage). The caller checks the last two.
+ *   Storage is also asked once more right before the drop (isStored).
  */
 
 /** The default for how much space local originals may take before the least recently used safe ones are dropped. */
@@ -78,6 +79,29 @@ export async function fetchOriginal(
   }
   if (problem) throw problem
   return null
+}
+
+/**
+ * Whether storage really has this original right now, asked just before this device's copy is dropped (its file may have
+ * been deleted or moved there since it was confirmed). Every year copy a live entry needs must be there with the same
+ * size; for a photo only deleted entries name (they can be restored), one copy is enough. A photo no entry names has no
+ * path to look at and nothing that could show it, so it counts as stored. Throws when storage can't answer.
+ */
+export async function isStored(store: BlobStore, entries: readonly Entry[], hash: string, size: number): Promise<boolean> {
+  const live = new Set<string>()
+  const gone = new Set<string>()
+  for (const e of entries) {
+    for (const img of entryImages(e)) {
+      if (img.hash === hash) (e.deleted ? gone : live).add(imagePath(`${homeDay(e).slice(0, 4)}-01-01`, img))
+    }
+  }
+  const there = async (path: string) => (await store.hasBlob(path))?.size === size
+  if (live.size) {
+    for (const p of live) if (!(await there(p))) return false
+    return true
+  }
+  for (const p of gone) if (await there(p)) return true
+  return gone.size === 0
 }
 
 export interface CachedOriginal {

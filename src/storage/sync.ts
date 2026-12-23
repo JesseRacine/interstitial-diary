@@ -43,7 +43,16 @@ function stableJson(t: Tombstones): string {
   return `${JSON.stringify(sorted, null, 1)}\n`
 }
 
-export async function syncOnce(local: LocalStore, store: FileStore, prev: SyncState): Promise<{ state: SyncState; report: SyncReport }> {
+/**
+ * `onLostDay` is called (and awaited) before anything is written when a day file this device had synced is gone from
+ * storage although its entries are still live, so it is about to be written back: other files may be gone with it.
+ */
+export async function syncOnce(
+  local: LocalStore,
+  store: FileStore,
+  prev: SyncState,
+  onLostDay?: () => Promise<void>,
+): Promise<{ state: SyncState; report: SyncReport }> {
   const report: SyncReport = { read: 0, written: 0, removed: 0, updatedLocally: 0 }
   const files = await store.list()
   const remote = new Map(files.map((f) => [f.path, f.rev]))
@@ -135,7 +144,14 @@ export async function syncOnce(local: LocalStore, store: FileStore, prev: SyncSt
     // An entry given another time still sits in the day file it was last synced to: rewrite that file without it.
     if (e.prevDay) days.add(e.prevDay)
   }
-  for (const d of liveByDay.keys()) if (!remote.has(dayFilePath(d))) days.add(d)
+  let lostDay = false
+  for (const d of liveByDay.keys()) {
+    const path = dayFilePath(d)
+    if (remote.has(path)) continue
+    days.add(d)
+    if (prev.revs[path]) lostDay = true
+  }
+  if (lostDay) await onLostDay?.()
 
   for (const day of [...days].sort()) {
     const path = dayFilePath(day)

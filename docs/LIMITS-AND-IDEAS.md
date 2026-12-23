@@ -28,7 +28,11 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - No import of existing notes from other apps yet (export only).
 - Export with photos only includes originals currently on the device; on a computer with the folder module, photos
   dropped from the browser cache (over the cache limit, 1 GB by default) are left out of the zip (they are still in the folder).
-- A photo file deleted by hand from the storage folder after it was saved there is not written back.
+- Photo files deleted by hand from storage are written back only when a device notices: when a day file is gone too (that
+  device then checks all its photos), or when it is about to drop its own full copy. If only photo files are deleted,
+  or another device wrote the day files back first, they stay missing until then. "Choose again" (or signing in again)
+  on a device with the full copies checks them all. Chosen by the user on 2026-12-23 over a full check on "Save now",
+  which costs about two requests per photo.
 - An unsaved edit's photo references can be lost like its text (see the first point), but the photo bytes are already
   saved in the browser and are never lost.
 - Photo files are only ever deleted by "Photos of deleted entries". A photo removed from a *live* entry (lightbox

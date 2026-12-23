@@ -26,6 +26,7 @@ function device(entries: Entry[], originals: Record<string, Blob> = {}, thumbs: 
     original: async (h) => originals[h] ?? null,
     thumb: async (h) => thumbs[h] ?? null,
     markOnRemote: async (h) => { onRemote.add(h) },
+    forgetStored: async () => { onRemote.clear(); confirmed = new Set() },
     unsaved: async () => Object.keys(originals).filter((h) => !onRemote.has(h)),
     saveThumb: async (h, b, w, hh) => { thumbs[h] = b; sizes[h] = [w, hh] },
     thumbnail: async (b) => { thumbnailCalls++; return { w: 40, h: 30, thumb: bytes(Math.max(1, b.size >> 1)), tw: 4, th: 3 } },
@@ -236,6 +237,95 @@ describe('pushing images to storage', () => {
     const d = device([], {})
     const r = await pushImages(d.images, store, new Set(['2020/images/old.jpg']))
     expect([...r.confirmed]).toEqual(['2020/images/old.jpg'])
+  })
+})
+
+describe('photos whose files vanished from storage', () => {
+  const ORIGINAL = '2026/images/aaaaaaaaaaaaaaaa.jpg'
+  const THUMB = '.thumbs/aaaaaaaaaaaaaaaa.webp'
+  const DAY = '2026/2026-11-08.md'
+  const withPhoto = () =>
+    device([makeEntry('photo', at(2026, 8, 9), 'x', [A])], { [A.hash]: bytes(10) }, { [A.hash]: bytes(3) })
+  const wipe = (store: ReturnType<typeof memoryStore>) => { store.files.clear(); store.blobs.clear() } // the app folder was deleted
+
+  it('are sent again in the sync that writes the vanished day file back', async () => {
+    const store = memoryStore()
+    const d = withPhoto()
+    await d.sync(store)
+    wipe(store)
+    const r = await d.sync(store)
+    expect(store.files.has(DAY)).toBe(true)
+    expect([...store.blobs.keys()].sort()).toEqual([THUMB, ORIGINAL])
+    expect(r.images).toEqual({ written: 2, pending: 0, errors: [] })
+    expect(d.onRemote.has(A.hash)).toBe(true)
+  })
+
+  it('are forgotten before the day file is written back, so closing the app half-way does not lose track of them', async () => {
+    const store = memoryStore()
+    const d = withPhoto()
+    await d.sync(store)
+    wipe(store)
+    const write = store.write.bind(store)
+    let markedAtWrite: boolean | null = null
+    store.write = async (p, c) => { markedAtWrite ??= d.onRemote.has(A.hash); return write(p, c) }
+    await d.sync(store)
+    expect(markedAtWrite).toBe(false)
+  })
+
+  it('stay counted as waiting while sending them again fails, and go through later', async () => {
+    const store = memoryStore()
+    const d = withPhoto()
+    await d.sync(store)
+    wipe(store)
+    const writeBlob = store.writeBlob.bind(store)
+    store.writeBlob = async () => { throw new Error('disk full') }
+    const r = await d.sync(store)
+    expect(r.images).toMatchObject({ written: 0, pending: 2 })
+    expect(store.files.has(DAY)).toBe(true)
+    expect(d.onRemote.size).toBe(0)
+    store.writeBlob = writeBlob
+    await d.sync(store) // the day file is there again now: nothing but the list says that the photo is not
+    expect(store.blobs.size).toBe(2)
+    expect(d.onRemote.has(A.hash)).toBe(true)
+  })
+
+  it('a device that only has the thumbnail sends that again', async () => {
+    const store = memoryStore()
+    await withPhoto().sync(store)
+    const two = device([])
+    await two.sync(store)
+    wipe(store)
+    await two.sync(store)
+    expect([...store.blobs.keys()]).toEqual([THUMB])
+  })
+
+  it('a day file another device removed because its entry was deleted is no reason to check photos', async () => {
+    const store = memoryStore()
+    const d = withPhoto()
+    d.local.entries.set('y', makeEntry('other day', at(2026, 9, 9), 'y'))
+    await d.sync(store)
+    const two = device([])
+    await two.sync(store)
+    const e = two.local.entries.get('y')!
+    two.local.entries.set('y', { ...e, deleted: 1, dirty: 1, updatedAt: e.updatedAt + 1 })
+    await two.sync(store)
+    let calls = 0
+    const has = store.hasBlob.bind(store)
+    store.hasBlob = async (p) => { calls++; return has(p) }
+    await d.sync(store)
+    expect(d.local.entries.get('y')?.deleted).toBe(1)
+    expect(calls).toBe(0)
+  })
+
+  it('an original marked as not stored is looked for again even though its path was confirmed', async () => {
+    const store = memoryStore()
+    const d = withPhoto()
+    await d.sync(store)
+    store.blobs.clear() // only the photos are gone; the check before a drop found out and took the mark away
+    d.onRemote.delete(A.hash)
+    await d.sync(store)
+    expect([...store.blobs.keys()].sort()).toEqual([THUMB, ORIGINAL])
+    expect(d.onRemote.has(A.hash)).toBe(true)
   })
 })
 

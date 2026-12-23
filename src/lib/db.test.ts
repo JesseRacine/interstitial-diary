@@ -356,6 +356,8 @@ describe('cached originals', () => {
   const row = (hash: string, size: number, onRemote: 0 | 1, addedAt: number) =>
     ({ hash, blob: new Blob([new Uint8Array(size)]), mime: 'image/jpeg', size, onRemote, addedAt })
 
+  const stored = async () => true // the storage has every photo it is asked about
+
   beforeEach(async () => { await m.db.blobs.clear() })
 
   it('a downloaded original is kept as confirmed by storage, and never replaces one already there', async () => {
@@ -370,9 +372,31 @@ describe('cached originals', () => {
   it('drops the least recently used confirmed originals beyond the limit, never unconfirmed or held ones', async () => {
     await m.db.blobs.bulkPut([row('old', 10, 1, 1), row('only-copy', 10, 0, 0), row('held', 10, 1, 2), row('new', 10, 1, 3)])
     await m.touchOriginal('old') // just viewed: now the most recent
-    expect(await m.evictOriginals(30, new Set(['held']))).toEqual(['new']) // 40 bytes in total
-    expect(await m.evictOriginals(5, new Set(['held']))).toEqual(['old'])
+    expect(await m.evictOriginals(30, stored, new Set(['held']))).toEqual(['new']) // 40 bytes in total
+    expect(await m.evictOriginals(5, stored, new Set(['held']))).toEqual(['old'])
     expect((await m.db.blobs.toCollection().primaryKeys()).sort()).toEqual(['held', 'only-copy'])
+  })
+
+  it('a photo the storage turns out not to have stays and loses its mark; the others are still dropped', async () => {
+    await m.db.blobs.bulkPut([row('gone', 10, 1, 1), row('there', 10, 1, 2)])
+    expect(await m.evictOriginals(0, async (hash, size) => hash === 'there' && size === 10)).toEqual(['there'])
+    expect((await m.db.blobs.get('gone'))?.onRemote).toBe(0)
+  })
+
+  it('a photo opened, or unmarked, while the storage is being asked is not dropped', async () => {
+    await m.db.blobs.bulkPut([row('opened', 10, 1, 1), row('unmarked', 10, 1, 2)])
+    const dropped = await m.evictOriginals(0, async (hash) => {
+      if (hash === 'opened') await m.touchOriginal(hash)
+      else await m.db.blobs.update(hash, { onRemote: 0 })
+      return true
+    })
+    expect(dropped).toEqual([])
+    expect(await m.db.blobs.count()).toBe(2)
+  })
+
+  it('looks at no more photos than asked in one go', async () => {
+    await m.db.blobs.bulkPut([row('a', 10, 1, 1), row('b', 10, 1, 2), row('c', 10, 1, 3)])
+    expect(await m.evictOriginals(0, stored, new Set(), 2)).toEqual(['a', 'b'])
   })
 
   const MB = 1024 * 1024
@@ -397,16 +421,16 @@ describe('cached originals', () => {
   it('trimming follows the saved limit: a lower one drops more, no limit drops nothing, unconfirmed ones always stay', async () => {
     await m.db.blobs.bulkPut([big('a', 200, 1, 1), big('b', 200, 1, 2), big('c', 200, 0, 3), big('d', 200, 1, 4)])
     await m.setOriginalsLimit(1024 * MB)
-    expect(await m.evictOriginalsToLimit()).toEqual([]) // 800 MB fits in 1 GB
+    expect(await m.evictOriginalsToLimit(stored)).toEqual([]) // 800 MB fits in 1 GB
     await m.setOriginalsLimit(512 * MB)
-    expect(await m.evictOriginalsToLimit()).toEqual(['a', 'b']) // 800 -> 400 MB, oldest confirmed first
+    expect(await m.evictOriginalsToLimit(stored)).toEqual(['a', 'b']) // 800 -> 400 MB, oldest confirmed first
     await m.setOriginalsLimit(256 * MB)
-    expect(await m.evictOriginalsToLimit(new Set(['d']))).toEqual([]) // 'd' is on screen, 'c' is the only copy
+    expect(await m.evictOriginalsToLimit(stored, new Set(['d']))).toEqual([]) // 'd' is on screen, 'c' is the only copy
     await m.setOriginalsLimit(256 * MB)
-    expect(await m.evictOriginalsToLimit()).toEqual(['d']) // still over; 'c' is never dropped
+    expect(await m.evictOriginalsToLimit(stored)).toEqual(['d']) // still over; 'c' is never dropped
     await m.db.blobs.bulkPut([big('e', 5000, 1, 5)])
     await m.setOriginalsLimit(0)
-    expect(await m.evictOriginalsToLimit()).toEqual([]) // no limit
+    expect(await m.evictOriginalsToLimit(stored)).toEqual([]) // no limit
     expect((await m.db.blobs.toCollection().primaryKeys()).sort()).toEqual(['c', 'e'])
   })
 

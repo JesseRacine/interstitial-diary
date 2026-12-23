@@ -1,7 +1,7 @@
 # Dropbox sync: interview findings (2026-12-23)
 
 _Read this when working on an item of the "Dropbox sync findings" queue in [../PROGRESS.md](../PROGRESS.md). It is the
-detail behind that queue: what goes wrong, the evidence, and where a fix could start. Nothing here is fixed yet._
+detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1._
 
 **How it was found:** an interview at build 26. Two agents without the code played users (an everyday user, an unlucky
 one) and asked "what happens if" questions for three rounds; one agent with the code answered with file and line; the
@@ -16,6 +16,8 @@ Several items need a decision from the user before any code (marked **Decide**).
 ## Confirmed
 
 ### F1. Photos are not sent again after their files vanish from storage
+- **Fixed 2026-12-23** (the user chose: check before a drop, and check all photos when a day file is gone). What is left
+  is in `docs/LIMITS-AND-IDEAS.md`. The text below is how it was at build 26; proof test B now passes.
 - **What:** each storage has a list of photo paths "confirmed there" (`images:<id>` in `meta`). A normal sync never
   checks it again. If the app folder (or a photo file) is deleted or moved in Dropbox, the day files are written back
   but the photos are not, and `blobs.onRemote` stays 1, so `trimOriginals` may later drop the last full copy on a device

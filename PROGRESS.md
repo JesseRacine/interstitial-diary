@@ -67,11 +67,15 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   ideas and the three proof tests: [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) (the ids below are its
   headings). Known before and not found by the interview: the tag rename that skips deleted entries, "Choose again"
   waiting for a hung sync.
-- **Next steps, in order** (561 tests). **The Dropbox sync findings queue comes first**, one item per turn (read its
+- **F1 fixed, 2026-12-23, committed locally, not pushed** (582 tests; the build number is still 26, bump it before the
+  push). When a synced day file is gone from storage, that device checks all its photos and sends the missing ones again;
+  and before a full copy is dropped to stay under the cache limit, storage is asked whether it still has the file
+  (DESIGN.md "Images in a sync run"). Tried in the pane with "Files inside this browser" (storage emptied: day file,
+  photo and thumbnail came back) and in tests with the fake Dropbox; not on real Dropbox or in the native apps. What
+  it does not cover: docs/LIMITS-AND-IDEAS.md (only photo files deleted; another device wrote the day files back first).
+- **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **F1 Photos not sent again after their files vanish from storage** (can end with the last full copy dropped).
-    Decide when to look again. Start: proof test B; `storage/attachments.ts` `pushImages`, `manager.ts` `trimOriginals`.
   - **F2 Unsaved draft lost when the entry box leaves the screen** (Settings, tabs, search, a tag, the warning
     badges). Decide: keep it in `App` state or also across a restart. Start: `App.tsx` 242-253, `Capture.tsx` 56.
   - **F3 "Delete permanently" can leave a photo in storage that nothing names** (a device uploads it late). Start:
@@ -200,3 +204,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-17: app id change put on hold by the user. New backup `Interstitial-Diary-archive-2026-12-17.zip` (restore tested).
 - 2026-12-23: interview on Dropbox sync (no code changed): 4 problems confirmed, 7 read in the code, 4 open; written up
   in docs/DROPBOX-SYNC-FINDINGS.md and queued in Current state on the user's request.
+- 2026-12-23: F1 fixed and committed locally: photos are sent again when a day file vanished from storage, and storage is
+  asked before a full copy is dropped (`forgetStored`, `isStored`). Next in the queue: F2 (unsaved draft).

@@ -209,16 +209,34 @@ export async function saveFetchedOriginal(hash: string, blob: Blob, mime: string
 /**
  * Drop cached originals beyond `limit` bytes (see chooseEvictions: only ones storage confirmed, least recently used
  * first, never those in `keep`). The CALLER must only call this when the active storage is a separate copy.
- * Returns the hashes dropped.
+ *
+ * `isStored` asks the storage whether it really has the photo, one by one right before each drop. If not, the photo stays
+ * and loses its "in storage" mark, so the next sync sends it again. If it throws (offline), this throws and drops no
+ * more. At most `max` photos are looked at. Returns the hashes dropped.
  */
-export async function evictOriginals(limit: number, keep: ReadonlySet<string> = new Set()): Promise<string[]> {
-  return db.transaction('rw', db.blobs, async () => {
-    const rows: CachedOriginal[] = []
-    await db.blobs.each((r) => { rows.push({ hash: r.hash, size: r.size, onRemote: r.onRemote, addedAt: r.addedAt, usedAt: r.usedAt }) })
-    const drop = chooseEvictions(rows, limit, keep)
-    await db.blobs.bulkDelete(drop)
-    return drop
-  })
+export async function evictOriginals(
+  limit: number,
+  isStored: (hash: string, size: number) => Promise<boolean>,
+  keep: ReadonlySet<string> = new Set(),
+  max = Infinity,
+): Promise<string[]> {
+  const rows = new Map<string, CachedOriginal>()
+  await db.blobs.each((r) => { rows.set(r.hash, { hash: r.hash, size: r.size, onRemote: r.onRemote, addedAt: r.addedAt, usedAt: r.usedAt }) })
+  const dropped: string[] = []
+  for (const hash of chooseEvictions([...rows.values()], limit, keep).slice(0, max)) {
+    const seen = rows.get(hash)!
+    if (!(await isStored(hash, seen.size))) {
+      await db.blobs.update(hash, { onRemote: 0 })
+      continue
+    }
+    await db.transaction('rw', db.blobs, async () => {
+      const now = await db.blobs.get(hash)
+      if (!now || now.onRemote !== 1 || now.usedAt !== seen.usedAt) return // unmarked or opened while storage was asked
+      await db.blobs.delete(hash)
+      dropped.push(hash)
+    })
+  }
+  return dropped
 }
 
 /** Sizes of this device's copies of a photo (0 when absent). */
@@ -254,8 +272,12 @@ export async function setOriginalsLimit(bytes: number): Promise<void> {
 }
 
 /** evictOriginals with the saved limit. The same rule applies: the CALLER must only call it when storage is a separate copy. */
-export async function evictOriginalsToLimit(keep: ReadonlySet<string> = new Set()): Promise<string[]> {
-  return evictOriginals(limitBytes(await getOriginalsLimit()), keep)
+export async function evictOriginalsToLimit(
+  isStored: (hash: string, size: number) => Promise<boolean>,
+  keep: ReadonlySet<string> = new Set(),
+  max = Infinity,
+): Promise<string[]> {
+  return evictOriginals(limitBytes(await getOriginalsLimit()), isStored, keep, max)
 }
 
 /** What this device holds for photos, for Settings. Sizes are the stored files' sizes. */

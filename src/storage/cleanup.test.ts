@@ -24,6 +24,7 @@ function device(entries: Entry[], originals: Record<string, Blob> = {}, thumbs: 
     original: async (h) => originals[h] ?? null,
     thumb: async (h) => thumbs[h] ?? null,
     markOnRemote: async (h) => { onRemote.add(h) },
+    forgetStored: async () => { onRemote.clear() },
     unsaved: async () => Object.keys(originals).filter((h) => !onRemote.has(h)),
     saveThumb: async (h, b) => { thumbs[h] = b },
     thumbnail: async (b) => ({ w: 40, h: 30, thumb: bytes(Math.max(1, b.size >> 1)), tw: 4, th: 3 }),
