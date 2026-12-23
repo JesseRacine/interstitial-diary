@@ -11,7 +11,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are rebuilt with build 26 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 659 tests (local, with F1 to F4, R1 and R1b), `npx tsc -b` clean, lint 0 errors (5 old warnings).
+  "Write for this day"). 672 tests (local, with F1 to F4, R1, R1b and R2's first half), `npx tsc -b` clean, lint 0 errors (5 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -101,11 +101,17 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   `UnfinishedEdits.tsx`; DESIGN.md "Unfinished edits"). Tried in the pane on 127.0.0.1:5173 (Settings, reload, a newer version
   or a deletion written into the database by hand, a photo still being prepared, a note, phone width); not with two real
   devices or in the native apps. Left: a new note typed with "+ Add note" is not kept (docs/LIMITS-AND-IDEAS.md).
+- **R2, first half, 2026-12-23, committed locally as `c0951b6`, not pushed** (672 tests). When a sync replaces an entry's text
+  or photos, the old version is kept on that device for 30 days: Settings > Replaced versions, and "Older version" on the
+  entry (`lib/versions.ts`, `applySynced` in `lib/db.ts`, `OldVersions.tsx`; DESIGN.md "Replaced versions"). The database
+  goes to version 4 (a new table, nothing converted). Tried in the pane on 127.0.0.1:5173 with the replacement made by
+  calling `applySynced` by hand (show, bring back, delete, phone width, light and dark), and in tests with the real sync on
+  a store in memory; not with two real devices, real Dropbox or in the native apps.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **R2 A device that could not sync shows old text, and editing it wins; the loser is kept nowhere.** **Next up; not started.** A design
-    question for the user (keep replaced versions? show "not synced since"?), not a small fix.
+  - **R2, second half: a hint that this device has not synced since a given time**, so nobody edits old text without knowing.
+    **Next up; not started.** Told to the user as a later step; ask before building. R3's "no since when" is close to it.
   - **R3 Trouble with saving is easy to miss:** pill hidden while the phone keyboard is up, no "since when", no
     retries after a refused sign-in, no backup reminder with Dropbox.
   - **R4 A wrong clock picks the winner** (and equal stamps count as a hand edit). At least a written limit.
@@ -127,6 +133,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **48 Replaced version** (after the next push, build 27, on both devices): change an entry's text on the PC and let it sync,
+    then open the phone. On the phone the entry should have "Older version" with the old text; "Bring back" should bring the old
+    text back on both. Settings > Replaced versions should list it too.
   - **47 Unfinished edit is kept** (after the next push, build 27): press Edit on an entry, type something, open Settings, then
     close the app (Android: swipe it away) and open it again. A notice at the top should lead back to it, and "Continue
     editing" should show what you typed. Also: delete that entry on the other device and sync; the text should be offered back.
@@ -175,7 +184,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
 - **Git:** web repo `main` is pushed up to build 26 (`41beb1e`, 2026-12-17); after it, local only: notes commits and
-  the F1 (`58f01c2`), F2 (`36b89e9`), F3 (`4717c42`), F4 (`54ab4ed`), R1 (`efb0187`) and R1b (`06bb0a6`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+  the F1 (`58f01c2`), F2 (`36b89e9`), F3 (`4717c42`), F4 (`54ab4ed`), R1 (`efb0187`), R1b (`06bb0a6`) and R2 first half (`c0951b6`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -247,3 +256,5 @@ _Append only, newest at the bottom, one or two lines each._
   `saveNote`). Next in the queue: R1b (an open edit is lost; the user decides first).
 - 2026-12-23: R1b fixed and committed locally: unfinished edits are kept and offered back when the entry was deleted
   (`lib/openEdits.ts`). Next in the queue: R2 (a design question for the user first).
+- 2026-12-23: R2, first half, built and committed locally: replaced versions are kept for 30 days (`lib/versions.ts`; the
+  user chose the list, the places in the app and the 30 days). Next: the "not synced since" hint, after asking.
