@@ -11,7 +11,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   written until the edit is saved or canceled (Esc cancels).
 - Unsaved edits to an existing entry are lost if you scroll far enough that its row leaves the screen (the journal is virtualised).
 - Unsaved edits to an existing entry are also lost when the journal leaves the screen (Settings, a tab, a search) or the app
-  closes. An unsaved *new* entry is kept (DESIGN.md "The unsaved new entry"). To be settled with finding R1 (the user, 2026-12-23).
+  closes. An unsaved *new* entry is kept (DESIGN.md "The unsaved new entry"). Whether to keep them is an open question for the user.
+- Unsaved edits to an existing entry are lost without a word when another device deletes that entry while the box is open.
 - The unsaved new entry with two windows open: each window has its own, and the last one changed is the one kept for the next
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.
 - Removing an entry from a file by hand doesn't delete it (by design; see DESIGN.md).

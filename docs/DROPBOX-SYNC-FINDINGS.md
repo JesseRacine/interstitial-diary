@@ -1,7 +1,7 @@
 # Dropbox sync: interview findings (2026-12-23)
 
 _Read this when working on an item of the "Dropbox sync findings" queue in [../PROGRESS.md](../PROGRESS.md). It is the
-detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1 to F4._
+detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1 to F4, R1._
 
 **How it was found:** an interview at build 26. Two agents without the code played users (an everyday user, an unlucky
 one) and asked "what happens if" questions for three rounds; one agent with the code answered with file and line; the
@@ -79,6 +79,9 @@ Several items need a decision from the user before any code (marked **Decide**).
 ## Read in the code (write the failing test first)
 
 ### R1. The edit box saves over a newer version from another device
+- **Fixed 2026-12-23** (the user chose: warn; DESIGN.md "An edit box and a newer version"). The text below is how it was at
+  build 26. **Still open:** the next point, and an entry deleted elsewhere while its box is open (seen in the pane: the box
+  disappears with what was typed).
 - **With it (from F2, the user's choice 2026-12-23):** an open edit is lost when the journal leaves the screen; decide
   whether to keep it, together with what happens when the entry changed or was deleted meanwhile.
 `EntryItem` copies text, photos and time when Edit is pressed (31, 51-57) and nothing refreshes them. `updateEntry`

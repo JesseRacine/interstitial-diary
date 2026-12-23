@@ -37,6 +37,7 @@ src/
                         (+ eventGap) for "Merge into…"
     db.ts               Dexie schema (v3: entries, meta, thumbs, blobs; v3 recalculates tags) + add/update/delete/renameTag/renameEvent/setEntryImages;
                         addEntry(text, images, at?) saves at an earlier time for catch-up entries;
+                        saveEdit / saveNote: save an edit box, or return the newer version that stopped it;
                         cached originals (touchOriginal, saveFetchedOriginal, evictOriginals*, getOriginalsLimit),
                         photoUsage, localImageSizes, removeLocalImagesUnlessUsed
     draft.ts            the unsaved new entry: kept in memory and localStorage (readDraft, writeDraft, clearDraft, draftPhotoHashes)
@@ -117,6 +118,7 @@ src/
     DraftImages.tsx + useDraftImages.ts   photos on a draft (new or edited entry): paste/drop/pick; useImageInput;
                         useEntryDraftImages (the new entry's photos, held by App)
     EntryImages.tsx     photos in a bubble
+    NewerVersion.tsx    in an edit box: the newer version that stopped a save, and the choice (EntryItem, NotesSection)
     Thumb.tsx + useThumbUrl.ts   thumbnails via the shared URL cache; "Not synced yet" from manager's missingImages
     Lightbox.tsx        full-size viewer; opened/closed via history in App.tsx
     PhotosView.tsx      Photos tab: filter box + chips + year, then a virtualised grid of the photos, newest day first;

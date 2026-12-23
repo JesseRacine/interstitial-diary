@@ -53,3 +53,6 @@
   it heard of the erase had nothing left pointing to it. This loosens "image files in storage are never deleted
   automatically": the user confirmed the erase, but on another device. Rejected: removing them only on the device (a
   photo could stay in Dropbox), and only stopping the upload with a changed warning.
+- 2026-12-23: When an entry changed somewhere else while its edit box was open, Save stops, shows the newer version and lets
+  the person choose. Chosen by the user ("warn"). Why: neither text is lost without them knowing. Rejected: refusing the save
+  (they would have to copy their text out), and refreshing the box (could wipe out what they were typing).

@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react'
-import { deleteEntry, updateEntry } from '../lib/db'
+import { deleteEntry, saveEdit } from '../lib/db'
 import { clockLabel } from '../lib/clock'
 import { confirmDialog } from '../lib/dialog'
-import { type Entry, dayKey, entryImages, formatGap, shortDayLabel } from '../lib/entry'
+import { type Entry, dayKey, entryImages, formatGap, sameImages, shortDayLabel } from '../lib/entry'
 import { fromDateTimeInput, isAllowedTime, retimedCreatedAt, toDateTimeInput } from '../lib/retime'
 import { AttachButton, DraftChips } from './DraftImages'
 import { EntryImages } from './EntryImages'
 import { useOpenEvent, useOpenTracking } from './eventNav'
 import { useAutoGrow, useCoarsePointer } from '../lib/hooks'
 import { isNote } from '../lib/notes'
+import { NewerVersion } from './NewerVersion'
 import { EntryText } from './text'
 import { useDraftImages, useImageInput } from './useDraftImages'
 
@@ -37,18 +38,23 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
   const input = useImageInput(photos)
   const images = entryImages(entry)
 
+  // The entry as it was when Edit was pressed (`entry` follows every sync), and the newer version that stopped a save.
+  const [base, setBase] = useState(entry)
+  const [newer, setNewer] = useState<Entry | null>(null)
   const [when, setWhen] = useState(() => toDateTimeInput(entry.createdAt))
   const [clock, setClock] = useState(0) // "now" as of the last time the field changed (the time check must not read the clock while rendering)
   const picked = fromDateTimeInput(when)
-  const newCreatedAt = retimedCreatedAt(entry.createdAt, picked)
+  const newCreatedAt = retimedCreatedAt(base.createdAt, picked)
   const whenError = Number.isNaN(picked)
     ? 'Pick a date and a time'
-    : newCreatedAt !== entry.createdAt && !isAllowedTime(newCreatedAt, clock)
+    : newCreatedAt !== base.createdAt && !isAllowedTime(newCreatedAt, clock)
       ? 'That time is in the future'
       : null
-  const movesTo = !whenError && dayKey(newCreatedAt) !== entry.day ? shortDayLabel(dayKey(newCreatedAt)) : null
+  const movesTo = !whenError && dayKey(newCreatedAt) !== base.day ? shortDayLabel(dayKey(newCreatedAt)) : null
 
   const startEdit = () => {
+    setBase(entry)
+    setNewer(null)
     setDraft(entry.text)
     setWhen(toDateTimeInput(entry.createdAt))
     setClock(Date.now())
@@ -56,10 +62,12 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
     setEditing(true)
   }
   const canSave = !photos.busy && !!draft.trim() && !whenError
-  const save = async () => {
+  /** `over`: the version this may replace. A version the person has not seen stops the save and is shown. */
+  const save = async (over: Entry) => {
     if (!canSave) return
-    await updateEntry(entry.id, draft, photos.refs, picked)
-    setEditing(false)
+    const stoppedBy = await saveEdit(over, { text: draft, images: photos.refs, time: picked })
+    setNewer(stoppedBy)
+    if (!stoppedBy) setEditing(false)
   }
   const remove = async () => {
     if (await confirmDialog('Delete this entry?', { confirmLabel: 'Delete', danger: true })) await deleteEntry(entry.id)
@@ -109,7 +117,7 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
             onChange={(e) => setDraft(e.target.value)}
             onPaste={input.onPaste}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save()
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save(base)
               if (e.key === 'Escape') setEditing(false)
             }}
           />
@@ -121,11 +129,17 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
             {whenError && <span className="error">{whenError}</span>}
             {movesTo && <span className="muted">Moves to {movesTo}</span>}
           </div>}
+          {newer && (
+            <NewerVersion text={newer.text} canSave={canSave}
+              when={!note && newer.createdAt !== newCreatedAt ? `${shortDayLabel(newer.day)} ${clockLabel(newer.createdAt)}` : undefined}
+              images={sameImages(newer, { images: photos.refs }) ? undefined : entryImages(newer)}
+              onKeepNewer={() => setEditing(false)} onSaveMine={() => void save(newer)} />
+          )}
           <div className="row">
-            <button type="button" className="primary" onClick={save} disabled={!canSave}>Save</button>
-            <button type="button" onClick={() => setEditing(false)}>Cancel</button>
+            {!newer && <button type="button" className="primary" onClick={() => void save(base)} disabled={!canSave}>Save</button>}
+            {!newer && <button type="button" onClick={() => setEditing(false)}>Cancel</button>}
             <AttachButton draft={photos} />
-            <span className="muted">{photos.busy ? 'Preparing photos…' : coarse ? 'Enter for a new line' : 'Ctrl+Enter to save · Esc to cancel'}</span>
+            <span className="muted">{photos.busy ? 'Preparing photos…' : newer ? '' : coarse ? 'Enter for a new line' : 'Ctrl+Enter to save · Esc to cancel'}</span>
           </div>
         </div>
       ) : (

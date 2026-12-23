@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { addEntry, deleteEntry, updateEntryText } from '../lib/db'
+import { addEntry, deleteEntry, saveNote } from '../lib/db'
 import { confirmDialog } from '../lib/dialog'
 import { useCoarsePointer } from '../lib/hooks'
 import { type Note, noteText } from '../lib/notes'
 import { displayName } from '../lib/tagKinds'
 import { EntryImages } from './EntryImages'
+import { NewerVersion } from './NewerVersion'
 import { EntryText } from './text'
 
 /**
@@ -29,7 +30,7 @@ export function NotesSection({ tag, notes, onTag, onOpenImage }: {
       </div>
       {adding && (
         <NoteEditor initial="" label={`New note about ${name}`} saveLabel="Save note"
-          onSave={async (text) => { await addEntry(noteText(tag, text)); setAdding(false) }}
+          onSave={async (text) => { await addEntry(noteText(tag, text)); setAdding(false); return null }}
           onCancel={() => setAdding(false)} />
       )}
       {notes.length === 0 && !adding ? (
@@ -49,7 +50,11 @@ function NoteItem({ note, onTag, onOpenImage }: { note: Note; onTag: (key: strin
     return (
       <li className="note-item editing">
         <NoteEditor initial={note.note} label="Edit note" saveLabel="Save"
-          onSave={async (text) => { await updateEntryText(note.id, noteText(note.key, text)); setEditing(false) }}
+          onSave={async (text, over) => {
+            const stoppedBy = await saveNote(note.id, over, text)
+            if (stoppedBy === null) setEditing(false)
+            return stoppedBy
+          }}
           onCancel={() => setEditing(false)} />
       </li>
     )
@@ -73,31 +78,38 @@ function NoteEditor({ initial, label, saveLabel, onSave, onCancel }: {
   initial: string
   label: string
   saveLabel: string
-  onSave: (text: string) => Promise<void>
+  /** `over`: the fact this may replace. Returns a newer fact that stopped the save, or null when it is done. */
+  onSave: (text: string, over: string) => Promise<string | null>
   onCancel: () => void
 }) {
   const [text, setText] = useState(initial)
+  const [base] = useState(initial) // the fact when the box opened (`initial` follows every sync)
+  const [newer, setNewer] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const coarse = useCoarsePointer()
   const canSave = !busy && !!text.trim()
-  const save = async () => {
+  const save = async (over: string) => {
     if (!canSave) return
     setBusy(true)
-    try { await onSave(text) } finally { setBusy(false) }
+    try { setNewer(await onSave(text, over)) } finally { setBusy(false) }
   }
   return (
     <div className="note-editor">
       <textarea value={text} autoFocus autoComplete="off" aria-label={label}placeholder="For example: allergic to shellfish" rows={Math.max(2, text.split('\n').length)}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save()
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save(base)
           if (e.key === 'Escape') onCancel()
         }} />
-      <div className="row">
-        <button type="button" className="primary" onClick={save} disabled={!canSave}>{saveLabel}</button>
-        <button type="button" onClick={onCancel}>Cancel</button>
-        {!coarse && <span className="muted small">Ctrl+Enter to save · Esc to cancel</span>}
-      </div>
+      {newer !== null ? (
+        <NewerVersion text={newer || '(empty note)'} canSave={canSave} onKeepNewer={onCancel} onSaveMine={() => void save(newer)} />
+      ) : (
+        <div className="row">
+          <button type="button" className="primary" onClick={() => void save(base)} disabled={!canSave}>{saveLabel}</button>
+          <button type="button" onClick={onCancel}>Cancel</button>
+          {!coarse && <span className="muted small">Ctrl+Enter to save · Esc to cancel</span>}
+        </div>
+      )}
     </div>
   )
 }

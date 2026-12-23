@@ -187,6 +187,15 @@ between never reached a file) and `syncOnce` rewrites that day's file too (remov
 follows to the new day. The usual last-write-wins applies: a time edit on one device and a text edit of the same entry on
 another before they sync keep only the newer of the two.
 
+**An edit box and a newer version** (`saveEdit`, `saveNote` in `db.ts`, `NewerVersion.tsx`; 2026-12-23): the box remembers the
+entry as it was when Edit was pressed. If the text, photos or time in the database differ from that at Save (a sync, or
+another window), nothing is written: the box shows the newer version with **Keep the newer one** and **Save mine instead**,
+and what was typed stays in it. "Mine" replaces the version shown as a whole (time and photos too); if yet another one arrived
+since, it stops again. No question when nothing was changed in the box (it closes, the newer version stays) or when both
+say the same. The check and the save are one transaction. A note's box does the same for its fact. Not covered: an entry
+deleted elsewhere while its box is open (the box goes, with what was typed), and two devices that both saved before they
+synced (last write wins, as always).
+
 **Catch-up entries** (`addEntry(text, images, at?)` in `db.ts`, `src/lib/catchUp.ts`, the "Writing for" switch in
 `Capture.tsx`; plan: catch-up-plan.md): an entry written for a past day is an ordinary entry whose `createdAt` is the
 picked day and time (to the minute; never in the future, a refused time saves nothing). The default time is noon for an

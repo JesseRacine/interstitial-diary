@@ -3,6 +3,7 @@ import { type CachedOriginal, ORIGINALS_CACHE_BYTES, chooseEvictions, limitBytes
 import { draftPhotoHashes } from './draft'
 import { type Entry, type ImageRef, dayKey, extractTags, homeDay, makeEntry, replaceTag, sameImages, withDerived } from './entry'
 import { renameEventInText } from './events'
+import { noteOf, noteText } from './notes'
 import { scrubEntry } from './purge'
 import { isAllowedTime, retimeEntry, retimedCreatedAt } from './retime'
 import { type TrackingState, setTrackingState } from './tracking'
@@ -117,6 +118,47 @@ export async function updateEntry(id: string, text: string, images: ImageRef[], 
   const changes = { text: t, images }
   await db.entries.put(retimed ? retimeEntry({ ...e, ...changes }, createdAt, nextStamp(e.updatedAt)) : editEntry(e, changes))
   return true
+}
+
+/**
+ * Save an edit box. `base` is the entry as it was when the box opened. If the entry was changed since (by a sync, or in
+ * another window), nothing is written and the newer version is returned, to show to the person. To save over it anyway,
+ * call this again with that version as `base`, so a version newer still stops it again. Null when the box can close:
+ * saved, nothing to save, or the entry was deleted meanwhile. A box in which nothing was changed never undoes the newer
+ * version. `time` is the picked time, as in updateEntry; leave it out to keep the time of `base`.
+ */
+export async function saveEdit(base: Entry, edit: { text: string; images: ImageRef[]; time?: number }): Promise<Entry | null> {
+  type Content = Pick<Entry, 'text' | 'images' | 'createdAt'>
+  const same = (a: Content, b: Content) => a.text === b.text && a.createdAt === b.createdAt && sameImages(a, b)
+  const mine: Content = {
+    text: edit.text.trim(),
+    images: edit.images,
+    createdAt: edit.time === undefined ? base.createdAt : retimedCreatedAt(base.createdAt, edit.time),
+  }
+  // One transaction: a sync cannot put a newer version in between the check and the save.
+  return db.transaction('rw', db.entries, async () => {
+    const now = await db.entries.get(base.id)
+    if (!now || now.deleted || same(mine, base) || same(mine, now)) return null
+    if (!same(now, base)) return now
+    await updateEntry(base.id, mine.text, edit.images, mine.createdAt)
+    return null
+  })
+}
+
+/**
+ * saveEdit for a note's box (lib/notes.ts), which holds only the fact: `base` is the fact as it was when the box opened,
+ * and a newer fact is returned. The note stays with the person or place it is about now, also when that was renamed.
+ */
+export async function saveNote(id: string, base: string, note: string): Promise<string | null> {
+  const mine = note.trim()
+  return db.transaction('rw', db.entries, async () => {
+    const e = await db.entries.get(id)
+    const now = e && !e.deleted ? noteOf(e.text) : null
+    if (!now || mine === base || mine === now.note) return null
+    if (now.note !== base) return now.note
+    await updateEntryText(id, noteText(now.key, mine))
+    return null
+  })
 }
 
 /** Replace an entry's images (add, remove or reorder). */
