@@ -112,7 +112,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   rules); the time of the last sync now survives a restart, and Settings shows it next to a problem. Tried in the pane on
   127.0.0.1:5173 with the folder module on a throwaway folder in the browser's private storage (missing folder, Try again
   failing and working, Hide, no flash on a good start, phone width light, desktop dark); not with real Dropbox or in the native apps.
-- **R3, first part (a, b, c), 2026-12-23, committed locally, not pushed** (700 tests). A failed sync says why in the pill and
+- **R3, first part (a, b, c), 2026-12-23, committed locally as `c39cf7d`, not pushed** (700 tests). A failed sync says why in the pill and
   keeps counting what waits ("No connection · 3 changes waiting", "Dropbox is full", "Dropbox isn't answering", else
   "Problem saving"); on a phone the typing bar shows a warning while the keyboard is up, only when there is trouble (a tap
   opens Settings, or signs in / reconnects) (`storage/statusText.ts`, `TypingTrouble` in `StorageCard.tsx`; DESIGN.md "The
@@ -128,7 +128,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     days**, the user's choice (2026-12-23), the same rhythm as with no storage. Where: `backupReminderDue` and
     `browserOnlyMode` in `lib/dataSafety.ts` (today `mode: null` means no reminder), `backupReminderText` (its words say
     "only in this browser", which is wrong with a storage), `BackupReminder.tsx`, `DataSafetyCard.tsx`, the Manual. Think
-    about the first reminder for someone who has used Dropbox for months and never exported.
+    about the first reminder for someone who has used Dropbox for months and never exported. The user starts it in a
+    new session (2026-12-23); the question "go ahead with the reminder?" was asked and answered with "wrap up", so
+    start it when they say so. To ask first: the reminder's wording with a storage connected (a short choice of two).
   - **Proposed, asked on 2026-12-23 and not answered: push build 27** (bump `BUILD_NUMBER` first; docs/PUSHING.md). F1 to F4,
     R1, R1b and R2 are only on this computer until then, and checks 46 to 49 below wait for it.
   - **R4 A wrong clock picks the winner** (and equal stamps count as a hand edit). At least a written limit.
@@ -206,7 +208,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
 - **Git:** web repo `main` is pushed up to build 26 (`41beb1e`, 2026-12-17); after it, local only: notes commits and
-  the F1 (`58f01c2`), F2 (`36b89e9`), F3 (`4717c42`), F4 (`54ab4ed`), R1 (`efb0187`), R1b (`06bb0a6`), R2 (`c0951b6`, `bd3fb0b`) and R3 first part ("Say why saving failed") fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+  the F1 (`58f01c2`), F2 (`36b89e9`), F3 (`4717c42`), F4 (`54ab4ed`), R1 (`efb0187`), R1b (`06bb0a6`), R2 (`c0951b6`, `bd3fb0b`) and R3 first part (`c39cf7d`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -284,3 +286,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: Session wrapped up (F4, R1, R1b, R2 done; nothing pushed). The user starts R3 in a new session.
 - 2026-12-23: R3, first part, built and committed locally: the pill says why a sync failed and counts what waits; a warning
   in the phone's typing bar (`storage/statusText.ts`). Next: the backup reminder with Dropbox (every 14 days, decided).
+- 2026-12-23: Session wrapped up (R3's first part done, `c39cf7d`; nothing pushed). The user starts R3 (d) in a new session.
