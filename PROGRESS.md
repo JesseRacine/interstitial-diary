@@ -6,12 +6,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 
 ## Current state
 
-- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 26** (pushed 2026-12-17 as `41beb1e`:
-  the Android export save and review fix 7; deploy run 50207328648 green; `BUILD_NUMBER` in `src/build.ts`). Build 25
-  (`0ffc376`) had seven review fixes. The native apps are rebuilt with build 26 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 27** (pushed 2026-12-23 as `baa3daa`:
+  the Dropbox sync fixes F1 to F4 and R1 to R3; deploy run 51465647034 green, the live script has the new reminder text;
+  `BUILD_NUMBER` in `src/build.ts`). Build 26 (`41beb1e`, 2026-12-17) had the Android export save. Build 25
+  (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 702 tests (local, with F1 to F4, R1, R1b, R2 and R3), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 702 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -67,52 +68,51 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   ideas and the three proof tests: [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) (the ids below are its
   headings). Known before and not found by the interview: the tag rename that skips deleted entries, "Choose again"
   waiting for a hung sync.
-- **F1 fixed, 2026-12-23, committed locally as `58f01c2`, not pushed** (582 tests; the build number is still 26, bump it before the
-  push). When a synced day file is gone from storage, that device checks all its photos and sends the missing ones again;
+- **F1 fixed, 2026-12-23, ``58f01c2``, pushed in build 27** (582 tests). When a synced day file is gone from storage, that device checks all its photos and sends the missing ones again;
   and before a full copy is dropped to stay under the cache limit, storage is asked whether it still has the file
   (DESIGN.md "Images in a sync run"). Tried in the pane with "Files inside this browser" (storage emptied: day file,
   photo and thumbnail came back) and in tests with the fake Dropbox; not on real Dropbox or in the native apps. What
   it does not cover: docs/LIMITS-AND-IDEAS.md (only photo files deleted; another device wrote the day files back first).
-- **F2 fixed, 2026-12-23, committed locally as `36b89e9`, not pushed** (606 tests). The unsaved new entry (text, Track, Note,
+- **F2 fixed, 2026-12-23, ``36b89e9``, pushed in build 27** (606 tests). The unsaved new entry (text, Track, Note,
   catch-up day, photos) survives Settings, tabs, search, a reload and a restart (`lib/draft.ts`; DESIGN.md "The unsaved new
   entry"). The user chose "also after a restart" and "new entries only": open edits go with R1. With it: the cleanup of
   deleted entries' photos leaves the draft's photos alone, and Start over forgets the draft (a device that follows keeps
   it). Tried in the pane on 127.0.0.1:5173: Settings, search, tabs, leaving while a photo was being prepared and while
   saving, reload with shared text, Track, Note, Start over. Not tried: a real Dropbox sign-in, the native apps, a phone.
-- **F3 fixed, 2026-12-23, committed locally as `4717c42`, not pushed** (616 tests). After "Delete permanently" on one device,
+- **F3 fixed, 2026-12-23, ``4717c42``, pushed in build 27** (616 tests). After "Delete permanently" on one device,
   the others no longer send that entry's photos, and remove them from themselves and from storage at their next sync, unless
   a live or restorable entry uses them; a failed removal is tried again (`erasePhotos` in `storage/cleanup.ts`; DESIGN.md
   "Delete permanently"). The user chose this over never deleting from storage; `.claude/rules/data-safety.md` says so now.
   Tried in the pane with "Files inside this browser" (`purged.json` written by hand as the other device), and in tests; not
   on real Dropbox or with two real devices. Photos left behind by earlier erases are not looked for.
-- **F4 fixed, 2026-12-23, committed locally as `54ab4ed`, not pushed** (627 tests). When this device changed time zone, an
+- **F4 fixed, 2026-12-23, ``54ab4ed``, pushed in build 27** (627 tests). When this device changed time zone, an
   edit (text, photos, tag or event rename, tracking) no longer writes the entry to a second day file: it stays in the
   file it was in (`editEntry` in `lib/db.ts`; DESIGN.md "Time zones"). Tested with the real edit functions, a real zone
   change and the sync on a store in memory (`storage/zoneChange.test.ts`); not in the pane, on real Dropbox or on a device.
   Second copies already left by builds up to 26 are not looked for; they go when that day's file is next rewritten.
-- **R1 fixed, 2026-12-23, committed locally as `efb0187`, not pushed** (638 tests). When an entry or note was changed
+- **R1 fixed, 2026-12-23, ``efb0187``, pushed in build 27** (638 tests). When an entry or note was changed
   somewhere else while its edit box was open, Save writes nothing and shows the newer version: "Keep the newer one" or
   "Save mine instead" (`saveEdit`, `saveNote` in `lib/db.ts`, `NewerVersion.tsx`; DESIGN.md "An edit box and a newer
   version"). The user chose "warn". Tried in the pane on 127.0.0.1:5173 with the other device's version written into the
   database by hand (journal and a note, both buttons, phone width, light and dark); not with a real sync between two devices.
-- **R1b fixed, 2026-12-23, committed locally as `06bb0a6`, not pushed** (659 tests). An unfinished edit of an entry or note
+- **R1b fixed, 2026-12-23, ``06bb0a6``, pushed in build 27** (659 tests). An unfinished edit of an entry or note
   is kept on the device (also after a restart): "Continue editing" on the entry, and a notice above the search with "Go to
   it" / "Discard"; if the entry was deleted meanwhile, its text can be saved as a new entry (`lib/openEdits.ts`,
   `UnfinishedEdits.tsx`; DESIGN.md "Unfinished edits"). Tried in the pane on 127.0.0.1:5173 (Settings, reload, a newer version
   or a deletion written into the database by hand, a photo still being prepared, a note, phone width); not with two real
   devices or in the native apps. Left: a new note typed with "+ Add note" is not kept (docs/LIMITS-AND-IDEAS.md).
-- **R2, first half, 2026-12-23, committed locally as `c0951b6`, not pushed** (672 tests). When a sync replaces an entry's text
+- **R2, first half, 2026-12-23, ``c0951b6``, pushed in build 27** (672 tests). When a sync replaces an entry's text
   or photos, the old version is kept on that device for 30 days: Settings > Replaced versions, and "Older version" on the
   entry (`lib/versions.ts`, `applySynced` in `lib/db.ts`, `OldVersions.tsx`; DESIGN.md "Replaced versions"). The database
   goes to version 4 (a new table, nothing converted). Tried in the pane on 127.0.0.1:5173 with the replacement made by
   calling `applySynced` by hand (show, bring back, delete, phone width, light and dark), and in tests with the real sync on
   a store in memory; not with two real devices, real Dropbox or in the native apps.
-- **R2, second half, 2026-12-23, committed locally as `bd3fb0b`, not pushed** (679 tests). "This device hasn't synced since …"
+- **R2, second half, 2026-12-23, ``bd3fb0b``, pushed in build 27** (679 tests). "This device hasn't synced since …"
   above the journal when no sync has worked for a day or more (`lib/behind.ts`, `BehindNotice.tsx`; DESIGN.md has the
   rules); the time of the last sync now survives a restart, and Settings shows it next to a problem. Tried in the pane on
   127.0.0.1:5173 with the folder module on a throwaway folder in the browser's private storage (missing folder, Try again
   failing and working, Hide, no flash on a good start, phone width light, desktop dark); not with real Dropbox or in the native apps.
-- **R3, first part (a, b, c), 2026-12-23, committed locally as `c39cf7d`, not pushed** (700 tests). A failed sync says why in the pill and
+- **R3, first part (a, b, c), 2026-12-23, ``c39cf7d``, pushed in build 27** (700 tests). A failed sync says why in the pill and
   keeps counting what waits ("No connection · 3 changes waiting", "Dropbox is full", "Dropbox isn't answering", else
   "Problem saving"); on a phone the typing bar shows a warning while the keyboard is up, only when there is trouble (a tap
   opens Settings, or signs in / reconnects) (`storage/statusText.ts`, `TypingTrouble` in `StorageCard.tsx`; DESIGN.md "The
@@ -121,7 +121,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   while typing, the tap to Settings, the count, "No connection" with the browser's online flag forced off, back to "Saved"
   when the folder returned. Not tried: "Sign in to Dropbox again" in the typing bar, a really full Dropbox, a real phone
   without signal, the native apps. "No connection" depends on what the browser reports; in the Android app's WebView that is untried.
-- **R3, last part (d), 2026-12-23, committed locally, not pushed** (702 tests; the hash is in `git log`). The backup reminder
+- **R3, last part (d), 2026-12-23, `0b45d23`, pushed in build 27** (702 tests). The backup reminder
   now shows with Dropbox or a folder too, every 14 days, with its own words: "Your last backup was … / You haven't made a
   backup yet. Export makes a copy that is separate from Dropbox / your folder." (`backupReminderDue`, `backupStorageWord`,
   `backupReminderText` in `lib/dataSafety.ts`; DESIGN.md "Backup reminder"). The user chose the short wording and "right
@@ -132,8 +132,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **Proposed, asked on 2026-12-23 and not answered: push build 27** (bump `BUILD_NUMBER` first; docs/PUSHING.md). F1 to F4,
-    R1, R1b, R2 and R3 are only on this computer until then, and checks 44 to 51 below wait for it.
+  - **Build 27 is pushed (2026-12-23).** The native apps are not rebuilt with it: offer it (app repo, `gh workflow run`,
+    about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 51 below can be done on the website now; in the
+    Android app and the `.exe` only after that rebuild.
   - **R4 A wrong clock picks the winner** (and equal stamps count as a hand edit). At least a written limit.
   - **R5 A different Dropbox account is not noticed** (`accountId` saved, never compared). Decide: ask first.
   - **R6 A device that must sign in again undoes Start over** and revives entries whose deletion it never heard of.
@@ -153,27 +154,27 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
-  - **51 Backup reminder with Dropbox** (after the next push, build 27): on a device that hasn't exported for 14 days (or
+  - **51 Backup reminder with Dropbox** (build 27): on a device that hasn't exported for 14 days (or
     never), a notice above the journal should say "Export makes a copy that is separate from Dropbox". "Back up now" opens
     Settings; after an Export it should be gone for 14 days; "Later" hides it for 7.
-  - **50 Trouble with saving** (after the next push, build 27, on the phone): airplane mode on, write and save an entry. While
+  - **50 Trouble with saving** (build 27, on the phone): airplane mode on, write and save an entry. While
     the keyboard is up a red "No connection" should show at the top; after "Done typing" the pill should say "No connection ·
     1 change waiting". Airplane mode off: it should go back to "Saved".
-  - **49 Not synced notice** (after the next push, build 27): sync once, put the phone in airplane mode and open the app a day
+  - **49 Not synced notice** (build 27): sync once, put the phone in airplane mode and open the app a day
     or more later. The notice should name the day; back online, "Try again" should make it go away.
-  - **48 Replaced version** (after the next push, build 27, on both devices): change an entry's text on the PC and let it sync,
+  - **48 Replaced version** (build 27, on both devices): change an entry's text on the PC and let it sync,
     then open the phone. On the phone the entry should have "Older version" with the old text; "Bring back" should bring the old
     text back on both. Settings > Replaced versions should list it too.
-  - **47 Unfinished edit is kept** (after the next push, build 27): press Edit on an entry, type something, open Settings, then
+  - **47 Unfinished edit is kept** (build 27): press Edit on an entry, type something, open Settings, then
     close the app (Android: swipe it away) and open it again. A notice at the top should lead back to it, and "Continue
     editing" should show what you typed. Also: delete that entry on the other device and sync; the text should be offered back.
-  - **46 Edited in two places** (after the next push, build 27, on both devices): open an entry with Edit on the PC and type
+  - **46 Edited in two places** (build 27, on both devices): open an entry with Edit on the PC and type
     something; on the phone change the same entry and let it sync; wait until the PC has synced, then press Save there. It
     should show the phone's version and ask which one to keep.
-  - **45 Erased photos** (after the next push, build 27, on both devices): phone in airplane mode, add a photo to a test entry;
+  - **45 Erased photos** (build 27, on both devices): phone in airplane mode, add a photo to a test entry;
     on the PC delete that entry and "Delete permanently"; phone online again. The photo should be in neither
     `<year>/images` nor `.thumbs` in Dropbox, and other photos should still open.
-  - **44 Unsaved entry is kept** (after the next push, build 27): type without saving, then open Settings and come back; close
+  - **44 Unsaved entry is kept** (build 27): type without saving, then open Settings and come back; close
     the app (Android: swipe it away) and open it again; "Sign in to Dropbox again". The text and photos should still be there.
   - **Build 26 (2026-12-17), pushed both repos:**
      - **Fix 9 (read-only `journal-data`):** app repo `3d258c8`: `portable_data_dir` writes and deletes a probe file
@@ -211,8 +212,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 26 (`41beb1e`, 2026-12-17); after it, local only: notes commits and
-  the F1 (`58f01c2`), F2 (`36b89e9`), F3 (`4717c42`), F4 (`54ab4ed`), R1 (`efb0187`), R1b (`06bb0a6`), R2 (`c0951b6`, `bd3fb0b`) and R3 first part (`c39cf7d`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 27 (`baa3daa`, 2026-12-23); only notes commits may be newer. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -293,3 +293,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: Session wrapped up (R3's first part done, `c39cf7d`; nothing pushed). The user starts R3 (d) in a new session.
 - 2026-12-23: R3 (d) built and committed locally: the backup reminder shows with Dropbox or a folder too, every 14 days
   (short wording and "right away", the user's choices). R3 is done. Next in the queue: R4 (a wrong clock).
+- 2026-12-23: pushed as build 27 on the user's request (`baa3daa`, deploy run 51465647034 green, the live script has the
+  new reminder text). The native apps are still build 26.
