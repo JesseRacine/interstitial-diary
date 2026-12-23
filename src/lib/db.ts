@@ -4,6 +4,7 @@ import { draftPhotoHashes } from './draft'
 import { type Entry, type ImageRef, dayKey, extractTags, homeDay, makeEntry, replaceTag, sameImages, withDerived } from './entry'
 import { renameEventInText } from './events'
 import { noteOf, noteText } from './notes'
+import type { EditBase, OpenEdit } from './openEdits'
 import { scrubEntry } from './purge'
 import { isAllowedTime, retimeEntry, retimedCreatedAt } from './retime'
 import { type TrackingState, setTrackingState } from './tracking'
@@ -120,14 +121,18 @@ export async function updateEntry(id: string, text: string, images: ImageRef[], 
   return true
 }
 
+/** The entry that an edit box was for is not there any more (saveEdit, saveNote). */
+export const GONE = Symbol('gone')
+
 /**
  * Save an edit box. `base` is the entry as it was when the box opened. If the entry was changed since (by a sync, or in
  * another window), nothing is written and the newer version is returned, to show to the person. To save over it anyway,
- * call this again with that version as `base`, so a version newer still stops it again. Null when the box can close:
- * saved, nothing to save, or the entry was deleted meanwhile. A box in which nothing was changed never undoes the newer
- * version. `time` is the picked time, as in updateEntry; leave it out to keep the time of `base`.
+ * call this again with that version as `base`, so a version newer still stops it again. Null when it is done: saved, or
+ * nothing to save. GONE when the entry was deleted meanwhile: nothing is written, so the caller must keep the text. A box
+ * in which nothing was changed never undoes the newer version. `time` is the picked time, as in updateEntry; leave it out
+ * to keep the time of `base`.
  */
-export async function saveEdit(base: Entry, edit: { text: string; images: ImageRef[]; time?: number }): Promise<Entry | null> {
+export async function saveEdit(base: EditBase, edit: { text: string; images: ImageRef[]; time?: number }): Promise<Entry | typeof GONE | null> {
   type Content = Pick<Entry, 'text' | 'images' | 'createdAt'>
   const same = (a: Content, b: Content) => a.text === b.text && a.createdAt === b.createdAt && sameImages(a, b)
   const mine: Content = {
@@ -138,7 +143,9 @@ export async function saveEdit(base: Entry, edit: { text: string; images: ImageR
   // One transaction: a sync cannot put a newer version in between the check and the save.
   return db.transaction('rw', db.entries, async () => {
     const now = await db.entries.get(base.id)
-    if (!now || now.deleted || same(mine, base) || same(mine, now)) return null
+    if (same(mine, base)) return null
+    if (!now || now.deleted) return GONE
+    if (same(mine, now)) return null
     if (!same(now, base)) return now
     await updateEntry(base.id, mine.text, edit.images, mine.createdAt)
     return null
@@ -147,18 +154,30 @@ export async function saveEdit(base: Entry, edit: { text: string; images: ImageR
 
 /**
  * saveEdit for a note's box (lib/notes.ts), which holds only the fact: `base` is the fact as it was when the box opened,
- * and a newer fact is returned. The note stays with the person or place it is about now, also when that was renamed.
+ * and a newer fact is returned. The note stays with the person or place it is about now, also when that was renamed. GONE
+ * also when the entry is no longer a note.
  */
-export async function saveNote(id: string, base: string, note: string): Promise<string | null> {
+export async function saveNote(id: string, base: string, note: string): Promise<string | typeof GONE | null> {
   const mine = note.trim()
   return db.transaction('rw', db.entries, async () => {
     const e = await db.entries.get(id)
     const now = e && !e.deleted ? noteOf(e.text) : null
-    if (!now || mine === base || mine === now.note) return null
+    if (mine === base) return null
+    if (!now) return GONE
+    if (mine === now.note) return null
     if (now.note !== base) return now.note
     await updateEntryText(id, noteText(now.key, mine))
     return null
   })
+}
+
+/**
+ * An unfinished edit whose entry is gone, as a new entry with its photos, at the time that was picked or else the time of
+ * the old entry. Null (nothing written) when the text is empty.
+ */
+export async function saveEditAsNew(edit: OpenEdit): Promise<Entry | null> {
+  const at = edit.time !== null && isAllowedTime(edit.time, Date.now()) ? edit.time : edit.base.createdAt
+  return addEntry(edit.text, edit.photos, Math.min(at, Date.now()))
 }
 
 /** Replace an entry's images (add, remove or reorder). */

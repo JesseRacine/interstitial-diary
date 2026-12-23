@@ -9,6 +9,7 @@ import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
 import { makeThumbnail } from '../lib/imageClient'
 import { KeySet } from '../lib/keySet'
 import { isDisplayable, typeForExt } from '../lib/images'
+import { dropEdit } from '../lib/openEdits'
 import { type ImageLocal, imagesWaiting } from './attachments'
 import { backendById } from './backends'
 import { RequestTimeoutError } from './backends/timeout'
@@ -327,6 +328,7 @@ export async function purgeDeleted(ids: string[]): Promise<number> {
     const wanted = new Set(ids)
     const target = all.filter((e) => wanted.has(e.id) && e.deleted && !e.purged && !(synced && e.dirty))
     if (!target.length) return 0
+    for (const e of target) dropEdit(e.id) // an unfinished edit holds the same text, and would keep its photos here
     const keep = new Set<string>() // photos a restorable deleted entry (not in this purge) still uses
     for (const e of all) if (e.deleted && !e.purged && !wanted.has(e.id)) for (const i of entryImages(e)) keep.add(i.hash)
     const approved = new Set(target.flatMap((e) => entryImages(e).map((i) => i.hash)).filter((h) => !keep.has(h)))

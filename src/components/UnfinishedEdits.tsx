@@ -1,0 +1,77 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { db, saveEditAsNew } from '../lib/db'
+import { confirmDialog } from '../lib/dialog'
+import { type Entry, shortDayLabel } from '../lib/entry'
+import { useLive } from '../lib/hooks'
+import { noteOf } from '../lib/notes'
+import { oneAtATime } from '../lib/oneAtATime'
+import { type OpenEdit, dropEdit, subscribe, waitingEdits } from '../lib/openEdits'
+import { tagLabel } from '../lib/tagKinds'
+
+/** The start of a text on one line, for the notice. */
+const snippet = (text: string) => {
+  const line = text.trim().replace(/\s+/g, ' ')
+  return line.length > 60 ? `${line.slice(0, 60)}…` : line
+}
+
+/**
+ * Edits that were left unfinished (lib/openEdits.ts): where to go on with each. When the entry was deleted meanwhile, its
+ * text is offered back as a new entry. One whose entry was erased for good is forgotten: that text should be gone.
+ */
+export function UnfinishedEdits({ onGoTo }: { onGoTo: (e: Entry) => void }) {
+  const waiting = useSyncExternalStore(subscribe, waitingEdits)
+  const [once] = useState(oneAtATime)
+  const ids = waiting.map((e) => e.base.id)
+  // The entries as they are now, by id; an id that is not in the map has not been looked up yet.
+  const rows = useLive<Map<string, Entry | undefined>>(async () => {
+    const found = await db.entries.bulkGet(ids)
+    return new Map(ids.map((id, i) => [id, found[i]]))
+  }, [ids.join()], new Map())
+
+  useEffect(() => {
+    for (const { base, text } of waiting) {
+      const row = rows.get(base.id)
+      if (row?.purged || (rows.has(base.id) && (!row || row.deleted) && !text.trim())) dropEdit(base.id)
+    }
+  }, [waiting, rows])
+
+  const discard = async (edit: OpenEdit) => {
+    if (await confirmDialog('Discard this unfinished edit?', { confirmLabel: 'Discard', danger: true })) dropEdit(edit.base.id)
+  }
+  const saveAsNew = (edit: OpenEdit) => once(async () => {
+    if (await saveEditAsNew(edit)) dropEdit(edit.base.id)
+  })
+
+  const shown = waiting.filter((e) => rows.has(e.base.id) && !rows.get(e.base.id)?.purged)
+  if (!shown.length) return null
+  return (
+    <div className="unfinished-edits">
+      {shown.map((edit) => {
+        const row = rows.get(edit.base.id)
+        const note = noteOf(edit.text)
+        const discardButton = <button type="button" className="ghost" onClick={() => void discard(edit)}>Discard</button>
+        if (!row || row.deleted) {
+          return (
+            <div key={edit.base.id} className="notice warn" role="alert">
+              The {note ? 'note' : 'entry'} you were editing was deleted. Your text is still here:
+              <blockquote>{note ? note.note : edit.text}</blockquote>
+              <div className="row">
+                <button type="button" className="primary" onClick={() => void saveAsNew(edit)}>Save as a new {note ? 'note' : 'entry'}</button>
+                {discardButton}
+              </div>
+            </div>
+          )
+        }
+        return (
+          <div key={edit.base.id} className="notice row" role="note">
+            <span className="grow">Unfinished edit, {note ? tagLabel(note.key) : shortDayLabel(row.day)}: “{snippet(note ? note.note : edit.text)}”</span>
+            <span className="actions">
+              <button type="button" onClick={() => onGoTo(row)}>Go to it</button>
+              {discardButton}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}

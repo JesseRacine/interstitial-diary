@@ -21,8 +21,16 @@ const fromRefs = (refs: ImageRef[]): DraftImage[] =>
  * The photos on a draft. Each new file is saved to the database as soon as it is added (attachImage), so only the
  * references live here; losing the draft never loses a photo. Thumbnails are shown through the shared cache (Thumb).
  * `max` is how many photos fit (10 for an entry, 1 while a tracked item is being written).
+ * `onLate` gets photos that were ready only after the component left the screen.
  */
-export function useDraftImages(initial: ImageRef[] = [], max = MAX_IMAGES_PER_ENTRY) {
+export function useDraftImages(initial: ImageRef[] = [], max = MAX_IMAGES_PER_ENTRY, onLate?: (refs: ImageRef[]) => void) {
+  const mounted = useRef(true)
+  const late = useRef(onLate)
+  useEffect(() => { late.current = onLate })
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
   const [images, setImages] = useState<DraftImage[]>(() => fromRefs(initial))
   const [notice, setNotice] = useState<string | null>(null)
   // The current list, kept outside React so async attach callbacks never work on a stale copy.
@@ -68,6 +76,7 @@ export function useDraftImages(initial: ImageRef[] = [], max = MAX_IMAGES_PER_EN
     const total = out.reduce((n, i) => n + i.size, 0)
     if (total > WARN_BYTES_PER_ENTRY) notes.push(`These photos add up to ${formatBytes(total)}, which is a lot for one entry.`)
     commit(out)
+    if (!mounted.current) late.current?.(out.flatMap((i) => (done.has(i.key) && i.ref ? [i.ref] : [])))
     setNotice(notes.length ? notes.join(' ') : null)
   }, [commit, max])
 

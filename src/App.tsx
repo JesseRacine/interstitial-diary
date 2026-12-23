@@ -14,6 +14,7 @@ import { StorageBadge } from './components/StorageCard'
 import { initStorage } from './storage/manager'
 import { TagsView } from './components/TagsView'
 import { TrackingView } from './components/TrackingView'
+import { UnfinishedEdits } from './components/UnfinishedEdits'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { useEntryDraftImages } from './components/useDraftImages'
 import { db, getMeta, setMeta } from './lib/db'
@@ -25,7 +26,7 @@ import { cleanLaunchUrl, parseLaunch } from './lib/launch'
 import { computeEvents, eventOfMarker, lastEventTitle } from './lib/events'
 import { SHOW_GAPS_KEY, TEXT_SIZE_KEY, type TextSize, applyTextSize, showGapsFromStored, showGapsToStored, textSizeFromStored } from './lib/prefs'
 import { type CalMode, type View, viewFromAddress } from './lib/startView'
-import { computeNotes, journalEntries } from './lib/notes'
+import { computeNotes, journalEntries, noteOf } from './lib/notes'
 import { computeTracking } from './lib/tracking'
 import { tagToken } from './lib/tagKinds'
 import { buildIndex, computeTagStats } from './search/engine'
@@ -146,6 +147,15 @@ export default function App() {
     setJump((j) => ({ day: d, id, n: (j?.n ?? 0) + 1 }))
     setView('journal')
   }
+  /** Where an entry can be edited: the journal, or for a note the page of its person or place. */
+  const goToEntry = (e: Entry) => {
+    setQuery('')
+    setBackQuery(null)
+    const note = noteOf(e.text)
+    if (!note) return openDay(e.day, e.id)
+    setTagPage(note.key)
+    setView('tags')
+  }
   // "Write for this day": the entry box switches to that past day (Capture reads it; `n` makes a repeat fire again).
   const [writeFor, setWriteFor] = useState<{ day: string; n: number } | null>(null)
   const requestWriteFor = (d: string) => {
@@ -237,6 +247,7 @@ export default function App() {
       </header>
 
       <BackupReminder entries={entries} onBackUp={() => { setView('settings'); setQuery('') }} />
+      <UnfinishedEdits onGoTo={goToEntry} />
 
       <SearchBar query={query} setQuery={changeQuery} inputRef={searchRef} tagStats={tagStats}
         saved={saved} recent={recent} onCommit={commitSearch} />

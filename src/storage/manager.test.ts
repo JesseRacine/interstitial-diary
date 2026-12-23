@@ -393,6 +393,19 @@ describe('manager: delete permanently', () => {
     expect(store.blobs.size).toBe(0)
   })
 
+  it('forgets an unfinished edit of the entry, so neither its text nor its photo stays behind', async () => {
+    const store = await connectedWith([makeEntry('secret', DAY, 'e1', [PHOTO]), makeEntry('other', DAY + 1, 'e2')])
+    store.blobs.set('2026/images/aaaaaaaaaaaaaaaa.jpg', new Blob(['a']))
+    await dbm.db.blobs.put({ hash: PHOTO.hash, blob: new Blob(['a']), mime: 'image/jpeg', size: 1, onRemote: 1, addedAt: 1 })
+    const edits = await import('../lib/openEdits') // the copy that this app start uses
+    for (const id of ['e1', 'e2']) edits.keepEdit({ base: (await row(id))!, text: 'secret, changed', photos: id === 'e1' ? [PHOTO] : [], time: null })
+    await dbm.deleteEntry('e1')
+    await m.purgeDeleted(['e1'])
+    expect([edits.hasEdit('e1'), edits.hasEdit('e2')]).toEqual([false, true])
+    expect(await dbm.db.blobs.count()).toBe(0)
+    expect(store.blobs.size).toBe(0)
+  })
+
   it('erased on another device: this one drops the photo from its database and from storage', async () => {
     const store = await connectedWith([makeEntry('secret', DAY, 'e1', [PHOTO])])
     store.blobs.set('2026/images/aaaaaaaaaaaaaaaa.jpg', new Blob(['a']))

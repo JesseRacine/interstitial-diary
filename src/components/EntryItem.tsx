@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { deleteEntry, saveEdit } from '../lib/db'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { GONE, deleteEntry, saveEdit } from '../lib/db'
 import { clockLabel } from '../lib/clock'
 import { confirmDialog } from '../lib/dialog'
 import { type Entry, dayKey, entryImages, formatGap, sameImages, shortDayLabel } from '../lib/entry'
@@ -9,6 +9,7 @@ import { EntryImages } from './EntryImages'
 import { useOpenEvent, useOpenTracking } from './eventNav'
 import { useAutoGrow, useCoarsePointer } from '../lib/hooks'
 import { isNote } from '../lib/notes'
+import { type EditBase, addLatePhotos, dropEdit, hasEdit, keepEdit, markOpen, readEdit, subscribe } from '../lib/openEdits'
 import { NewerVersion } from './NewerVersion'
 import { EntryText } from './text'
 import { useDraftImages, useImageInput } from './useDraftImages'
@@ -34,12 +35,12 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
   // The edit box is large (index.css) and grows with the text, wrapped lines included. The key changes when editing
   // starts, so the box is measured as soon as it appears.
   useAutoGrow(editRef, `${editing}:${draft}`)
-  const photos = useDraftImages(entryImages(entry))
+  // The entry as it was when Edit was pressed (`entry` follows every sync), and the newer version that stopped a save.
+  const [base, setBase] = useState<EditBase>(entry)
+  const photos = useDraftImages(entryImages(entry), undefined, (refs) => { if (editing) addLatePhotos(base, refs) })
   const input = useImageInput(photos)
   const images = entryImages(entry)
-
-  // The entry as it was when Edit was pressed (`entry` follows every sync), and the newer version that stopped a save.
-  const [base, setBase] = useState(entry)
+  const unfinished = useSyncExternalStore(subscribe, () => hasEdit(entry.id)) // kept in openEdits.ts
   const [newer, setNewer] = useState<Entry | null>(null)
   const [when, setWhen] = useState(() => toDateTimeInput(entry.createdAt))
   const [clock, setClock] = useState(0) // "now" as of the last time the field changed (the time check must not read the clock while rendering)
@@ -50,24 +51,38 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
     : newCreatedAt !== base.createdAt && !isAllowedTime(newCreatedAt, clock)
       ? 'That time is in the future'
       : null
-  const movesTo = !whenError && dayKey(newCreatedAt) !== base.day ? shortDayLabel(dayKey(newCreatedAt)) : null
+  const movesTo = !whenError && dayKey(newCreatedAt) !== dayKey(base.createdAt) ? shortDayLabel(dayKey(newCreatedAt)) : null
 
+  /** Opens the box, with the unfinished edit of this entry when there is one. */
   const startEdit = () => {
-    setBase(entry)
+    const kept = readEdit(entry.id)
+    const from = kept?.base ?? entry
+    setBase(from)
     setNewer(null)
-    setDraft(entry.text)
-    setWhen(toDateTimeInput(entry.createdAt))
+    setDraft(kept?.text ?? entry.text)
+    setWhen(toDateTimeInput(kept?.time ?? from.createdAt))
     setClock(Date.now())
-    photos.reset(images)
+    photos.reset(kept?.photos ?? images)
     setEditing(true)
   }
+  /** Closes the box for good: saved or canceled, so nothing is kept. */
+  const endEdit = () => {
+    dropEdit(entry.id)
+    setEditing(false)
+  }
+  useEffect(() => (editing ? markOpen(entry.id) : undefined), [editing, entry.id])
+  const time = Number.isNaN(newCreatedAt) || newCreatedAt === base.createdAt ? null : newCreatedAt
+  useEffect(() => {
+    if (editing) keepEdit({ base, text: draft, photos: photos.images.flatMap((i) => (i.ref ? [i.ref] : [])), time })
+  }, [editing, base, draft, photos.images, time])
   const canSave = !photos.busy && !!draft.trim() && !whenError
   /** `over`: the version this may replace. A version the person has not seen stops the save and is shown. */
-  const save = async (over: Entry) => {
+  const save = async (over: EditBase) => {
     if (!canSave) return
     const stoppedBy = await saveEdit(over, { text: draft, images: photos.refs, time: picked })
-    setNewer(stoppedBy)
-    if (!stoppedBy) setEditing(false)
+    if (stoppedBy === null) endEdit()
+    else if (stoppedBy === GONE) setEditing(false) // the edit is kept: UnfinishedEdits offers it back
+    else setNewer(stoppedBy)
   }
   const remove = async () => {
     if (await confirmDialog('Delete this entry?', { confirmLabel: 'Delete', danger: true })) await deleteEntry(entry.id)
@@ -95,7 +110,7 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
       <span className="spacer" />
       {!editing && (
         <span className="entry-actions">
-          <button type="button" className="ghost" onClick={startEdit}>Edit</button>
+          <button type="button" className="ghost" onClick={startEdit}>{unfinished ? 'Continue editing' : 'Edit'}</button>
           <button type="button" className="ghost danger" onClick={remove}>Delete</button>
         </span>
       )}
@@ -118,7 +133,7 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
             onPaste={input.onPaste}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save(base)
-              if (e.key === 'Escape') setEditing(false)
+              if (e.key === 'Escape') endEdit()
             }}
           />
           <DraftChips draft={photos} />
@@ -133,11 +148,11 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
             <NewerVersion text={newer.text} canSave={canSave}
               when={!note && newer.createdAt !== newCreatedAt ? `${shortDayLabel(newer.day)} ${clockLabel(newer.createdAt)}` : undefined}
               images={sameImages(newer, { images: photos.refs }) ? undefined : entryImages(newer)}
-              onKeepNewer={() => setEditing(false)} onSaveMine={() => void save(newer)} />
+              onKeepNewer={endEdit} onSaveMine={() => void save(newer)} />
           )}
           <div className="row">
             {!newer && <button type="button" className="primary" onClick={() => void save(base)} disabled={!canSave}>Save</button>}
-            {!newer && <button type="button" onClick={() => setEditing(false)}>Cancel</button>}
+            {!newer && <button type="button" onClick={endEdit}>Cancel</button>}
             <AttachButton draft={photos} />
             <span className="muted">{photos.busy ? 'Preparing photos…' : newer ? '' : coarse ? 'Enter for a new line' : 'Ctrl+Enter to save · Esc to cancel'}</span>
           </div>

@@ -80,8 +80,7 @@ Several items need a decision from the user before any code (marked **Decide**).
 
 ### R1. The edit box saves over a newer version from another device
 - **Fixed 2026-12-23** (the user chose: warn; DESIGN.md "An edit box and a newer version"). The text below is how it was at
-  build 26. **Still open:** the next point, and an entry deleted elsewhere while its box is open (seen in the pane: the box
-  disappears with what was typed).
+  build 26. The next point is fixed too (DESIGN.md "Unfinished edits"), also for an entry deleted while its box is open.
 - **With it (from F2, the user's choice 2026-12-23):** an open edit is lost when the journal leaves the screen; decide
   whether to keep it, together with what happens when the entry changed or was deleted meanwhile.
 `EntryItem` copies text, photos and time when Edit is pressed (31, 51-57) and nothing refreshes them. `updateEntry`

@@ -1,4 +1,5 @@
 import type { ImageRef } from './entry'
+import { clearEdits, editPhotoHashes, parsePhotos } from './openEdits'
 
 /*
  * The unsaved new entry: what is in the entry box (components/Capture.tsx) and its photos. Kept here so it survives the
@@ -30,15 +31,6 @@ const hasContent = (d: Draft) =>
   !!d.text.trim() || d.photos.length > 0 || (d.mode === 'track' && !!d.name.trim()) || (d.mode === 'note' && !!d.who.trim())
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
-const size = (v: unknown) => (typeof v === 'number' && v >= 0 ? v : 0)
-
-function parsePhotos(v: unknown): ImageRef[] {
-  if (!Array.isArray(v)) return []
-  return (v as (Partial<ImageRef> | null)[]).flatMap((p) =>
-    p && /^[0-9a-f]{8,64}$/.test(str(p.hash)) && /^[a-z0-9]{1,5}$/.test(str(p.ext))
-      ? [{ hash: p.hash!, ext: p.ext!, w: size(p.w), h: size(p.h) }]
-      : [])
-}
 
 /** What was saved, or an empty draft. Anything that is not what this app writes is left out. */
 function load(): Draft {
@@ -82,15 +74,19 @@ export function writeDraft(patch: Partial<Draft>): void {
   } catch { /* blocked or full: kept while the app is open */ }
 }
 
-/** The photos an unsaved entry uses, in this window or in the saved copy: they must not be deleted as unused. */
+/**
+ * The photos that the unsaved entry and unfinished edits (openEdits.ts) use, in this window or in the saved copy: they
+ * must not be deleted as unused.
+ */
 export function draftPhotoHashes(): Set<string> {
-  return new Set([...now().photos, ...load().photos].map((p) => p.hash))
+  return new Set([...[...now().photos, ...load().photos].map((p) => p.hash), ...editPhotoHashes()])
 }
 
 const cleared = new Set<() => void>()
 
-/** Forget the draft ("Start over"). */
+/** Forget the draft and the unfinished edits ("Start over"). */
 export function clearDraft(): void {
+  clearEdits()
   current = EMPTY_DRAFT
   try { localStorage.removeItem(KEY) } catch { /* blocked: nothing was saved */ }
   cleared.forEach((l) => l())

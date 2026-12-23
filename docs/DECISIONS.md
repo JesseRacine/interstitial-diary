@@ -56,3 +56,6 @@
 - 2026-12-23: When an entry changed somewhere else while its edit box was open, Save stops, shows the newer version and lets
   the person choose. Chosen by the user ("warn"). Why: neither text is lost without them knowing. Rejected: refusing the save
   (they would have to copy their text out), and refreshing the box (could wipe out what they were typing).
+- 2026-12-23: Unfinished edits of existing entries are kept on the device too, and offered back as a new entry when the entry
+  was deleted meanwhile. Chosen by the user. Claude's choices while building it: a box does not reopen by itself (it would
+  hide the new-entry box when the app starts), and an edit of an entry that is erased for good is forgotten with it.

@@ -38,7 +38,8 @@ export function ManualCard() {
             <li><strong>Photos:</strong> paste, drop, or use the Photo button (up to 10 per entry). An entry needs some text.</li>
             <li><strong>Edit</strong> an entry to change its text, its photos or its <strong>When</strong> (date and time, never in the
               future; changing the day moves the entry there). <kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves the edit, <kbd>Esc</kbd> cancels.
-              If the entry was changed on another device meanwhile, saving stops and shows you the newer version, so you can choose.</li>
+              If the entry was changed on another device meanwhile, saving stops and shows you the newer version, so you can choose.
+              An edit you leave unfinished is kept on this device: a notice at the top takes you back to it, or tap <strong>Continue editing</strong>.</li>
             <li><strong>Catching up on missed days:</strong> above the entry box, tap <strong>Yesterday</strong> or pick an earlier date.
               A bar says <em>Writing for …</em> and stays until you tap <strong>Back to today</strong>, so you can write several entries
               in a row. They get a time field: noon for an empty day, a minute after the day&apos;s last entry otherwise, then a minute

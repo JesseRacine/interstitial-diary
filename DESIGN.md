@@ -192,9 +192,22 @@ entry as it was when Edit was pressed. If the text, photos or time in the databa
 another window), nothing is written: the box shows the newer version with **Keep the newer one** and **Save mine instead**,
 and what was typed stays in it. "Mine" replaces the version shown as a whole (time and photos too); if yet another one arrived
 since, it stops again. No question when nothing was changed in the box (it closes, the newer version stays) or when both
-say the same. The check and the save are one transaction. A note's box does the same for its fact. Not covered: an entry
-deleted elsewhere while its box is open (the box goes, with what was typed), and two devices that both saved before they
-synced (last write wins, as always).
+say the same. The check and the save are one transaction. A note's box does the same for its fact. Not covered: two
+devices that both saved before they synced (last write wins, as always).
+
+**Unfinished edits** (`src/lib/openEdits.ts`, `UnfinishedEdits.tsx`; 2026-12-23): what is in an edit box (text, photo
+references, picked time, and the version it started from) is kept as it changes, in memory and in `localStorage`
+(`openEdits`), one per entry, notes included. So it survives the box leaving the screen (Settings, a tab, a search,
+scrolling away) and a restart. It never syncs. Save, Cancel, Esc, "Keep the newer one" and typing back what was there forget it.
+- A box does not reopen by itself (an open box hides the new-entry box): the entry's button says **Continue editing**, and a
+  notice above the search lists the edits whose box is not on screen, with **Go to it** and **Discard** (which asks).
+- It goes on from the version it started from, so a newer version that arrived since still stops the save (above).
+- Entry deleted meanwhile (`GONE` from `saveEdit`, or the box disappeared): the notice shows the text with **Save as a new
+  entry** (`saveEditAsNew`: with its photos, at the picked or the old entry's time).
+- Entry erased for good, here or on another device: the edit is forgotten too, because it holds the same text.
+- Its photos count as in use (`draftPhotoHashes`); one still being prepared when the box went is added (`addLatePhotos`).
+  Start over forgets the edits on the device that starts over; a device that follows keeps them.
+- Not covered: the box of a note that was never saved (**+ Add note**).
 
 **Catch-up entries** (`addEntry(text, images, at?)` in `db.ts`, `src/lib/catchUp.ts`, the "Writing for" switch in
 `Capture.tsx`; plan: catch-up-plan.md): an entry written for a past day is an ordinary entry whose `createdAt` is the
@@ -208,8 +221,8 @@ catch-up day and time, photo references) is kept as it changes, in memory and in
 the box leaving the screen and a restart. It never syncs, and it is removed when the entry is saved or the box is empty (a
 picked day alone is not kept). `App` holds its photo list (`useEntryDraftImages`), so a photo still being prepared is not lost
 either. Text shared from another app goes below it. Its photos are never removed as unused (`removeLocalImagesUnlessUsed`).
-Start over forgets it on the device that starts over; a device that follows keeps it, photos included. Not covered: an open
-edit of an existing entry.
+Start over forgets it on the device that starts over; a device that follows keeps it, photos included. Edits of
+existing entries: "Unfinished edits" above.
 
 Other local data lives in the Dexie `meta` table: `savedSearches`, `recentSearches`, `storage` (active backend id +
 config, e.g. a folder handle), `sync:<backendId>` (file revisions from the last sync), `images:<backendId>` (image

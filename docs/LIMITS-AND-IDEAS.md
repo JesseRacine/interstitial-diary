@@ -9,10 +9,9 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   or that the virtualised journal re-measures after the first tap.
 - While an entry is being edited the new-entry box is hidden (build 10); a draft in it is kept, but a new entry cannot be
   written until the edit is saved or canceled (Esc cancels).
-- Unsaved edits to an existing entry are lost if you scroll far enough that its row leaves the screen (the journal is virtualised).
-- Unsaved edits to an existing entry are also lost when the journal leaves the screen (Settings, a tab, a search) or the app
-  closes. An unsaved *new* entry is kept (DESIGN.md "The unsaved new entry"). Whether to keep them is an open question for the user.
-- Unsaved edits to an existing entry are lost without a word when another device deletes that entry while the box is open.
+- An edit box closes when its row leaves the screen (scrolling far away, Settings, a tab, a search). What was typed is kept
+  (DESIGN.md "Unfinished edits"), but it takes "Continue editing" to go on.
+- A new note typed on a person's or place's page (+ Add note) is lost when that page leaves the screen before Save.
 - The unsaved new entry with two windows open: each window has its own, and the last one changed is the one kept for the next
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.
 - Removing an entry from a file by hand doesn't delete it (by design; see DESIGN.md).
@@ -38,7 +37,7 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   or another device wrote the day files back first, they stay missing until then. "Choose again" (or signing in again)
   on a device with the full copies checks them all. Chosen by the user on 2026-12-23 over a full check on "Save now",
   which costs about two requests per photo.
-- An unsaved edit's photo references can be lost like its text (see the first point), but the photo bytes are already
+- A canceled or discarded edit loses its new photo references, but the photo bytes are already
   saved in the browser and are never lost.
 - "Delete permanently" removes the entry's photos on every device that syncs afterwards. If a device that is offline has the
   same photo on another entry that has not synced yet, and had sent that photo before, it does not notice that the file is

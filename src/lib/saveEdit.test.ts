@@ -43,7 +43,7 @@ describe('saveEdit', () => {
 
   it('"save mine" (the version shown becomes the base) replaces it, time and photos included', async () => {
     await otherDevice({ text: 'theirs', images: [IMG_B], createdAt: EARLIER })
-    const shown = (await m.saveEdit(opened, { text: 'mine', images: [IMG_A], time: CREATED }))!
+    const shown = (await m.saveEdit(opened, { text: 'mine', images: [IMG_A], time: CREATED })) as Entry
     expect(await m.saveEdit(shown, { text: 'mine', images: [IMG_A], time: CREATED })).toBeNull()
     const got = await get()
     expect(got).toMatchObject({ text: 'mine', images: [IMG_A], day: '2020-06-10', hour: 14, minute: 14 * 60 + 30, dirty: 1 })
@@ -52,7 +52,7 @@ describe('saveEdit', () => {
 
   it('"save mine" stops again when yet another version arrived after the one shown', async () => {
     await otherDevice({ text: 'theirs' })
-    const shown = (await m.saveEdit(opened, { text: 'mine', images: [IMG_A] }))!
+    const shown = (await m.saveEdit(opened, { text: 'mine', images: [IMG_A] })) as Entry
     const third = await otherDevice({ text: 'theirs again' })
     expect(await m.saveEdit(shown, { text: 'mine', images: [IMG_A] })).toEqual(third)
     expect((await get()).text).toBe('theirs again')
@@ -80,8 +80,19 @@ describe('saveEdit', () => {
     expect(await m.saveEdit(opened, { text: 'mine', images: [], time: Date.now() + 3_600_000 })).toBeNull()
     expect(await get()).toEqual(opened)
     const deleted = await otherDevice({ deleted: 1 })
-    expect(await m.saveEdit(opened, { text: 'mine', images: [IMG_A] })).toBeNull()
+    expect(await m.saveEdit(opened, { text: 'mine', images: [IMG_A] })).toBe(m.GONE)
+    expect(await m.saveEdit(opened, { text: 'first', images: [IMG_A] })).toBeNull() // nothing was changed: nothing to keep
     expect(await get()).toEqual(deleted)
+  })
+
+  it.each([
+    ['the old entry’s time', null, CREATED],
+    ['the picked time', EARLIER, EARLIER],
+    ['the old entry’s time when the picked one is in the future', Date.now() + 3_600_000, CREATED],
+  ])('an edit whose entry is gone can be saved as a new entry, at %s', async (_, time, createdAt) => {
+    const added = (await m.saveEditAsNew({ base: opened, text: ' rescued #work ', photos: [IMG_B], time }))!
+    expect(added.id).not.toBe('e')
+    expect(await m.db.entries.get(added.id)).toMatchObject({ text: 'rescued #work', tags: ['work'], images: [IMG_B], createdAt, deleted: 0, dirty: 1 })
   })
 })
 

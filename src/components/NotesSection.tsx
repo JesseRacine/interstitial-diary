@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import { addEntry, deleteEntry, saveNote } from '../lib/db'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { GONE, addEntry, deleteEntry, saveNote } from '../lib/db'
 import { confirmDialog } from '../lib/dialog'
 import { useCoarsePointer } from '../lib/hooks'
-import { type Note, noteText } from '../lib/notes'
+import { type Note, noteOf, noteText } from '../lib/notes'
+import { dropEdit, hasEdit, keepEdit, markOpen, readEdit, subscribe } from '../lib/openEdits'
 import { displayName } from '../lib/tagKinds'
 import { EntryImages } from './EntryImages'
 import { NewerVersion } from './NewerVersion'
@@ -45,17 +46,39 @@ export function NotesSection({ tag, notes, onTag, onOpenImage }: {
 }
 
 function NoteItem({ note, onTag, onOpenImage }: { note: Note; onTag: (key: string) => void; onOpenImage?: (entryId: string, index: number) => void }) {
-  const [editing, setEditing] = useState(false)
+  /** While editing: the fact the edit started from, and the text the box opened with. */
+  const [editing, setEditing] = useState<{ base: string; text: string } | null>(null)
+  const unfinished = useSyncExternalStore(subscribe, () => hasEdit(note.id)) // kept in openEdits.ts, with the marker
+  const open = editing !== null
+  useEffect(() => (open ? markOpen(note.id) : undefined), [open, note.id])
+
+  const startEdit = () => {
+    const kept = readEdit(note.id)
+    const fact = (text: string) => noteOf(text)?.note ?? text
+    setEditing(kept ? { base: fact(kept.base.text), text: fact(kept.text) } : { base: note.note, text: note.note })
+  }
+  const endEdit = () => {
+    dropEdit(note.id)
+    setEditing(null)
+  }
   if (editing) {
+    const keep = (text: string) => keepEdit({
+      base: { id: note.id, text: noteText(note.key, editing.base), createdAt: note.createdAt, images: note.images },
+      text: noteText(note.key, text), photos: note.images ?? [], time: null,
+    })
     return (
       <li className="note-item editing">
-        <NoteEditor initial={note.note} label="Edit note" saveLabel="Save"
+        <NoteEditor initial={editing.text} base={editing.base} label="Edit note" saveLabel="Save" onText={keep}
           onSave={async (text, over) => {
             const stoppedBy = await saveNote(note.id, over, text)
-            if (stoppedBy === null) setEditing(false)
+            if (stoppedBy === GONE) {
+              setEditing(null) // the edit is kept: UnfinishedEdits offers it back
+              return null
+            }
+            if (stoppedBy === null) endEdit()
             return stoppedBy
           }}
-          onCancel={() => setEditing(false)} />
+          onCancel={endEdit} />
       </li>
     )
   }
@@ -66,7 +89,7 @@ function NoteItem({ note, onTag, onOpenImage }: { note: Note; onTag: (key: strin
         {note.images && <EntryImages images={note.images} onOpen={onOpenImage ? (i) => onOpenImage(note.id, i) : undefined} />}
       </div>
       <span className="entry-actions">
-        <button type="button" className="ghost" onClick={() => setEditing(true)}>Edit</button>
+        <button type="button" className="ghost" onClick={startEdit}>{unfinished ? 'Continue editing' : 'Edit'}</button>
         <button type="button" className="ghost danger" onClick={async () => { if (await confirmDialog('Delete this note?', { confirmLabel: 'Delete', danger: true })) await deleteEntry(note.id) }}>Delete</button>
       </span>
     </li>
@@ -74,8 +97,10 @@ function NoteItem({ note, onTag, onOpenImage }: { note: Note; onTag: (key: strin
 }
 
 /** The text box for a new or edited note. Saving needs some text; Esc cancels; Ctrl+Enter saves (Enter is a new line). */
-function NoteEditor({ initial, label, saveLabel, onSave, onCancel }: {
+function NoteEditor({ initial, base = initial, label, saveLabel, onText, onSave, onCancel }: {
   initial: string
+  base?: string // the fact the edit started from, when the box opens with an unfinished edit
+  onText?: (text: string) => void
   label: string
   saveLabel: string
   /** `over`: the fact this may replace. Returns a newer fact that stopped the save, or null when it is done. */
@@ -83,7 +108,6 @@ function NoteEditor({ initial, label, saveLabel, onSave, onCancel }: {
   onCancel: () => void
 }) {
   const [text, setText] = useState(initial)
-  const [base] = useState(initial) // the fact when the box opened (`initial` follows every sync)
   const [newer, setNewer] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const coarse = useCoarsePointer()
@@ -96,7 +120,7 @@ function NoteEditor({ initial, label, saveLabel, onSave, onCancel }: {
   return (
     <div className="note-editor">
       <textarea value={text} autoFocus autoComplete="off" aria-label={label}placeholder="For example: allergic to shellfish" rows={Math.max(2, text.split('\n').length)}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => { setText(e.target.value); onText?.(e.target.value) }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save(base)
           if (e.key === 'Escape') onCancel()
