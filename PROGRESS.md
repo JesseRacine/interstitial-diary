@@ -11,7 +11,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are rebuilt with build 26 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 549 tests, `npx tsc -b` clean, lint 0 errors (5 old warnings).
+  "Write for this day"). 606 tests (local, with F1 and F2), `npx tsc -b` clean, lint 0 errors (5 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -67,24 +67,29 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   ideas and the three proof tests: [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) (the ids below are its
   headings). Known before and not found by the interview: the tag rename that skips deleted entries, "Choose again"
   waiting for a hung sync.
-- **F1 fixed, 2026-12-23, committed locally, not pushed** (582 tests; the build number is still 26, bump it before the
+- **F1 fixed, 2026-12-23, committed locally as `58f01c2`, not pushed** (582 tests; the build number is still 26, bump it before the
   push). When a synced day file is gone from storage, that device checks all its photos and sends the missing ones again;
   and before a full copy is dropped to stay under the cache limit, storage is asked whether it still has the file
   (DESIGN.md "Images in a sync run"). Tried in the pane with "Files inside this browser" (storage emptied: day file,
   photo and thumbnail came back) and in tests with the fake Dropbox; not on real Dropbox or in the native apps. What
   it does not cover: docs/LIMITS-AND-IDEAS.md (only photo files deleted; another device wrote the day files back first).
+- **F2 fixed, 2026-12-23, committed locally as `36b89e9`, not pushed** (606 tests). The unsaved new entry (text, Track, Note,
+  catch-up day, photos) survives Settings, tabs, search, a reload and a restart (`lib/draft.ts`; DESIGN.md "The unsaved new
+  entry"). The user chose "also after a restart" and "new entries only": open edits go with R1. With it: the cleanup of
+  deleted entries' photos leaves the draft's photos alone, and Start over forgets the draft (a device that follows keeps
+  it). Tried in the pane on 127.0.0.1:5173: Settings, search, tabs, leaving while a photo was being prepared and while
+  saving, reload with shared text, Track, Note, Start over. Not tried: a real Dropbox sign-in, the native apps, a phone.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **F2 Unsaved draft lost when the entry box leaves the screen** (Settings, tabs, search, a tag, the warning
-    badges). Decide: keep it in `App` state or also across a restart. Start: `App.tsx` 242-253, `Capture.tsx` 56.
-  - **F3 "Delete permanently" can leave a photo in storage that nothing names** (a device uploads it late). Start:
+  - **F3 "Delete permanently" can leave a photo in storage that nothing names** (a device uploads it late). **Next up; not
+    started.** Start:
     proof test A; `syncAll.ts`, `attachments.ts` `wantedFiles`. With it: the warning in `DeletedEntriesCard.tsx` says
     photos are erased on other devices, but their bytes stay there.
   - **F4 Time zone change plus a text edit leaves the entry in two day files.** Start: proof test C; `lib/entry.ts`
     `withDerived`, `sync.ts` 112-138. Correct DESIGN.md "Time zones" with it.
   - **R1 The edit box saves over a newer version that arrived while it was open** (`EntryItem.tsx`, `updateEntry`).
-    Decide: warn, refuse or refresh.
+    Decide: warn, refuse or refresh. With it: should an open edit survive leaving the journal (left over from F2)?
   - **R2 A device that could not sync shows old text, and editing it wins; the loser is kept nowhere.** A design
     question for the user (keep replaced versions? show "not synced since"?), not a small fix.
   - **R3 Trouble with saving is easy to miss:** pill hidden while the phone keyboard is up, no "since when", no
@@ -108,6 +113,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **44 Unsaved entry is kept** (after the next push, build 27): type without saving, then open Settings and come back; close
+    the app (Android: swipe it away) and open it again; "Sign in to Dropbox again". The text and photos should still be there.
   - **Build 26 (2026-12-17), pushed both repos:**
      - **Fix 9 (read-only `journal-data`):** app repo `3d258c8`: `portable_data_dir` writes and deletes a probe file
        (`.write-test`). Compiles; a normal start leaves no probe file. The read-only case itself is untried.
@@ -144,8 +151,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 26 (`41beb1e`, 2026-12-17); notes-only commits after it are local only
-  (push them with the next build). App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 26 (`41beb1e`, 2026-12-17); after it, local only: notes commits and
+  the F1 (`58f01c2`) and F2 (`36b89e9`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -206,3 +213,5 @@ _Append only, newest at the bottom, one or two lines each._
   in docs/DROPBOX-SYNC-FINDINGS.md and queued in Current state on the user's request.
 - 2026-12-23: F1 fixed and committed locally: photos are sent again when a day file vanished from storage, and storage is
   asked before a full copy is dropped (`forgetStored`, `isStored`). Next in the queue: F2 (unsaved draft).
+- 2026-12-23: F2 fixed and committed locally: the unsaved new entry survives leaving the journal and a restart (`lib/draft.ts`).
+  Next in the queue: F3 (a photo left in storage after "Delete permanently").
