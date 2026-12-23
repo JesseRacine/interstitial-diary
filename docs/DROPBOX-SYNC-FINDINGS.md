@@ -1,7 +1,7 @@
 # Dropbox sync: interview findings (2026-12-23)
 
 _Read this when working on an item of the "Dropbox sync findings" queue in [../PROGRESS.md](../PROGRESS.md). It is the
-detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1, F2, F3._
+detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1 to F4._
 
 **How it was found:** an interview at build 26. Two agents without the code played users (an everyday user, an unlucky
 one) and asked "what happens if" questions for three rounds; one agent with the code answered with file and line; the
@@ -58,6 +58,10 @@ Several items need a decision from the user before any code (marked **Decide**).
   them there too or change the words.
 
 ### F4. A time zone change plus a text edit leaves the entry in two day files
+- **Fixed 2026-12-23** (`editEntry` in `lib/db.ts`; DESIGN.md "Time zones"). The text below is how it was at build 26. The
+  tests are in `src/storage/zoneChange.test.ts` (real edits, a real zone change); proof test C sets `day` by hand, so it
+  still fails as written. The New Year photo case goes with it: the entry keeps its file's year. Copies that builds up to
+  26 already left behind are not looked for; they go when that file is next rewritten.
 - **What:** an entry is written and synced, the device changes time zone so that moment falls on another date, and the
   text is edited. `withDerived` recomputes `day`, there is no `fileDay` (the entry was never read from a file that was
   not its day's) and no `prevDay` (only a time edit sets it), so the entry is written to the new day's file and the

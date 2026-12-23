@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import { type CachedOriginal, ORIGINALS_CACHE_BYTES, chooseEvictions, limitBytes, normalizeLimit } from '../storage/originals'
 import { draftPhotoHashes } from './draft'
-import { type Entry, type ImageRef, dayKey, extractTags, makeEntry, replaceTag, sameImages, withDerived } from './entry'
+import { type Entry, type ImageRef, dayKey, extractTags, homeDay, makeEntry, replaceTag, sameImages, withDerived } from './entry'
 import { renameEventInText } from './events'
 import { scrubEntry } from './purge'
 import { isAllowedTime, retimeEntry, retimedCreatedAt } from './retime'
@@ -71,6 +71,16 @@ export const db = new DiaryDB()
 const nextStamp = (prev: number) => Math.max(Date.now(), prev + 1)
 
 /**
+ * An entry with new text and/or images, marked for sync: every edit that does not change the time goes through here (a
+ * time edit: retimeEntry). `day` is recalculated in the time zone this device is in now, which can be another day than
+ * when it was saved, so the day file it is in is kept as `fileDay` (withDerived drops it when it is just `day`); else the
+ * old file would keep a stale copy. Not after a time edit that has not synced: that entry goes to the file of its `day`,
+ * and `prevDay` already names the old file (storage/sync.ts).
+ */
+const editEntry = (e: Entry, changes: Partial<Pick<Entry, 'text' | 'images'>>): Entry =>
+  withDerived({ ...e, ...changes, fileDay: e.prevDay ? undefined : homeDay(e), updatedAt: nextStamp(e.updatedAt), dirty: 1 })
+
+/**
  * Text is required; images are optional. `at` (catch-up, see catchUp.ts) writes the entry at an earlier time instead of
  * now; a time in the future (or not a time) saves nothing. Such an entry's `updatedAt` is still now: it was written now.
  */
@@ -87,7 +97,7 @@ export async function addEntry(text: string, images: ImageRef[] = [], at?: numbe
 export async function updateEntryText(id: string, text: string): Promise<void> {
   const e = await db.entries.get(id)
   if (!e) return
-  await db.entries.put(withDerived({ ...e, text: text.trim(), updatedAt: nextStamp(e.updatedAt), dirty: 1 }))
+  await db.entries.put(editEntry(e, { text: text.trim() }))
 }
 
 /**
@@ -104,8 +114,8 @@ export async function updateEntry(id: string, text: string, images: ImageRef[], 
   const retimed = createdAt !== e.createdAt
   if (retimed && !isAllowedTime(createdAt, Date.now())) return false
   if (!retimed && t === e.text && sameImages(e, { images })) return false
-  const next: Entry = { ...e, text: t, images, updatedAt: nextStamp(e.updatedAt), dirty: 1 }
-  await db.entries.put(retimed ? retimeEntry(next, createdAt, next.updatedAt) : withDerived(next))
+  const changes = { text: t, images }
+  await db.entries.put(retimed ? retimeEntry({ ...e, ...changes }, createdAt, nextStamp(e.updatedAt)) : editEntry(e, changes))
   return true
 }
 
@@ -113,7 +123,7 @@ export async function updateEntry(id: string, text: string, images: ImageRef[], 
 export async function setEntryImages(id: string, images: ImageRef[]): Promise<void> {
   const e = await db.entries.get(id)
   if (!e) return
-  await db.entries.put(withDerived({ ...e, images, updatedAt: nextStamp(e.updatedAt), dirty: 1 }))
+  await db.entries.put(editEntry(e, { images }))
 }
 
 /** Soft delete: kept as a tombstone so the deletion can sync to other devices. Its images are kept too. */
@@ -152,9 +162,7 @@ export async function purgeLocal(ids: string[], requireSynced: boolean): Promise
 /** Rename (or merge into an existing) tag across all entries. Returns how many entries changed. */
 export async function renameTag(from: string, to: string): Promise<number> {
   const affected = (await db.entries.where('tags').equals(from).toArray()).filter((e) => !e.deleted)
-  const updated = affected.map((e) =>
-    withDerived({ ...e, text: replaceTag(e.text, from, to), updatedAt: nextStamp(e.updatedAt), dirty: 1 }),
-  )
+  const updated = affected.map((e) => editEntry(e, { text: replaceTag(e.text, from, to) }))
   await db.entries.bulkPut(updated)
   return updated.length
 }
@@ -169,7 +177,7 @@ export async function renameEvent(entryIds: string[], key: string, newTitle: str
   const updated = rows
     .map((e) => ({ e, text: renameEventInText(e.text, key, newTitle) }))
     .filter(({ e, text }) => text !== e.text)
-    .map(({ e, text }) => withDerived({ ...e, text, updatedAt: nextStamp(e.updatedAt), dirty: 1 }))
+    .map(({ e, text }) => editEntry(e, { text }))
   await db.entries.bulkPut(updated)
   return updated.length
 }
@@ -184,7 +192,7 @@ export async function setTracking(id: string, state: TrackingState): Promise<boo
   if (!e || e.deleted) return false
   const text = setTrackingState(e.text, state, dayKey(new Date()))
   if (text === e.text) return false
-  await db.entries.put(withDerived({ ...e, text, updatedAt: nextStamp(e.updatedAt), dirty: 1 }))
+  await db.entries.put(editEntry(e, { text }))
   return true
 }
 

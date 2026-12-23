@@ -264,12 +264,14 @@ If anything throws, nothing is marked synced and the next run retries.
 **Time zones** (added 2026-12-17; `homeDay` in `lib/entry.ts`): `day` is worked out from `createdAt` in the device's own time
 zone, so an entry written at 11:30 PM where the PC is can be on the next day on a phone two hours ahead. The entry
 still **stays in the day file it was written to**. Sync remembers that file in the local-only `fileDay` (set when an entry
-is read from a file that is not its `day`'s; kept through text edits; dropped by `withDerived` once it equals `day`), and
+is read from a file that is not its `day`'s; kept through text edits; dropped by `withDerived` once it equals `day`). It is
+also set when this device itself changed time zone and an edit (`editEntry` in `lib/db.ts`) recalculates `day` to another
+day: the entry stays in the file of its old `day` (not when a time edit has yet to sync: `prevDay` covers that). And
 everything that builds a file path uses `homeDay(e)` = `fileDay ?? day`: the day files (`serializeDay`), the exports and
 the year folder of a photo (`attachments.ts`, the viewer's download). The screens keep showing `day`, each device in its
 own time. Giving the entry a new time on another day moves it to that day's file as usual (`prevDay` is then its old
-file). An entry found in two day files (versions before this could leave that) is kept in the earlier one. Before
-this, two devices in different zones moved such an entry between two files on every sync. Not changed: the photo
+file). An entry found in two day files (builds up to 26 could leave that) is kept in the earlier one; a stale copy in a
+file that has not changed since this device last read it stays there until that file is next rewritten. Before build 25, two devices in different zones moved such an entry between two files on every sync. Not changed: the photo
 cleanup (`cleanup.ts`) still builds paths from `day`, so across a New Year in two zones it can leave one photo file
 behind; it never removes a wrong one.
 
