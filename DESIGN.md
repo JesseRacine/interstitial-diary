@@ -215,6 +215,15 @@ is running (usually that catches up), but not when the sync failed or access is 
 with the next sync that works. **Try again** / **Sign in again** / **Allow access**, and **Hide** (until the app restarts or
 has synced). Not with "Files inside this browser": no other device writes there. Settings shows "last synced" next to a problem.
 
+**The status pill when a sync fails** (`src/storage/statusText.ts`; 2026-12-23): it says why in a few words and keeps
+counting what waits: "No connection · 3 changes waiting", "Dropbox is full", "Dropbox isn't answering" (a request timed
+out), else "Problem saving". The reason is worked out when the sync fails (`problemKind`: the browser says it is offline
+or a request never got out; Dropbox's `insufficient_space` or the browser's `QuotaExceededError`; a timeout) and kept in
+`StorageState.problem` until the next status; the full message stays in Settings and in the pill's tooltip. On a phone the
+header is hidden while the keyboard is up, so the thin typing bar then shows a warning, and only when there is trouble
+(`typingTrouble`): the short reason (a tap opens Settings), or "Sign in to Dropbox again" / "Reconnect folder" (a tap does
+it). After lost access nothing retries by itself: a refused sign-in can only be mended by signing in.
+
 **Unfinished edits** (`src/lib/openEdits.ts`, `UnfinishedEdits.tsx`; 2026-12-23): what is in an edit box (text, photo
 references, picked time, and the version it started from) is kept as it changes, in memory and in `localStorage`
 (`openEdits`), one per entry, notes included. So it survives the box leaving the screen (Settings, a tab, a search,

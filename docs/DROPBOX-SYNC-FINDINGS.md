@@ -101,13 +101,17 @@ not a small fix.
 
 ### R3. Trouble with saving is easy to miss
 _Line numbers below are from build 26; where to look now is in PROGRESS.md under R3._
-- The status pill is in the header, which is hidden on a phone while the keyboard is up (`index.css` 553-557).
-- "Problem saving" is the same for no signal and for a full Dropbox; the reason is only in Settings.
+- **Fixed, 2026-12-23** (a warning in the typing bar, only when there is trouble): The status pill is in the header,
+  which is hidden on a phone while the keyboard is up (`index.css` 553-557).
+- **Fixed, 2026-12-23** (`storage/statusText.ts`): "Problem saving" is the same for no signal and for a full Dropbox;
+  the reason is only in Settings.
 - **Fixed with R2, 2026-12-23:** No "since when": `lastSync` is only in memory, is not shown during a problem, and `ago()`
   drops the date after an hour (`StorageCard.tsx` 15-22, 32-45).
-- After a refused sign-in `store` is set to null, so nothing retries until the user signs in (`manager.ts` 184-186).
-- After any failed sync the pill no longer counts waiting changes and photos.
-- No backup reminder while Dropbox is chosen (`lib/dataSafety.ts`), though the Manual says Dropbox alone is no backup.
+- **Looked at, 2026-12-23, no retry added:** After a refused sign-in `store` is set to null, so nothing retries until
+  the user signs in (`manager.ts` 184-186). A retry cannot work: Dropbox refused the saved sign-in (`invalid_grant`, or
+  a 401 after a fresh token), so only a new sign-in helps. The typing bar now says "Sign in to Dropbox again" too.
+- **Fixed, 2026-12-23:** After any failed sync the pill no longer counts waiting changes and photos.
+- **Open, decided 2026-12-23 (every 14 days, the user's choice), not built yet:** No backup reminder while Dropbox is chosen (`lib/dataSafety.ts`), though the Manual says Dropbox alone is no backup.
 
 ### R4. A wrong clock picks the winner
 Stamps are `Date.now()` (world time, so zones and summer time are harmless). A fast clock beats a later edit made on

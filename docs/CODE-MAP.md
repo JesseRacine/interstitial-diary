@@ -100,6 +100,8 @@ src/
     manager.ts          runtime singleton: active backend, auto-sync, status for the UI, `exclusive` jobs,
                         loadOriginal (lightbox), trimOriginals, applyOriginalsLimit, missingImages,
                         planImageCleanup / removeImagesOfDeletedEntries
+    statusText.ts       the status pill's words: why a sync failed (problemKind), what waits, and the warning in the
+                        phone's typing bar (typingTrouble)
     memory.ts           in-memory FileStore/LocalStore for tests (and a template for new modules)
     fs-access.d.ts      File System Access API typings
     backends/           one file per storage module (folder.ts, browser.ts, dropbox.ts; fs-store.ts = shared directory
@@ -127,7 +129,7 @@ src/
     Lightbox.tsx        full-size viewer; opened/closed via history in App.tsx
     PhotosView.tsx      Photos tab: filter box + chips + year, then a virtualised grid of the photos, newest day first;
                         tile -> lightbox
-    StorageCard.tsx     storage choice + status badge + "only in this browser" warning
+    StorageCard.tsx     storage choice + status badge + "only in this browser" warning + TypingTrouble (typing bar)
     useBrowserOnlyMode.ts  hook: is the data only in this browser (null until the saved storage is read: `restored`)
     DataSafetyCard.tsx  Settings: persistent-storage state, last backup, backup-reminder switch
     BehindNotice.tsx    "This device hasn't synced since ..." above the search bar (rule and text: lib/behind.ts)

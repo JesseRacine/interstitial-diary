@@ -11,7 +11,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are rebuilt with build 26 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 679 tests (local, with F1 to F4, R1, R1b and R2), `npx tsc -b` clean, lint 0 errors (5 old warnings).
+  "Write for this day"). 700 tests (local, with F1 to F4, R1, R1b, R2 and R3's first part), `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -112,20 +112,23 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   rules); the time of the last sync now survives a restart, and Settings shows it next to a problem. Tried in the pane on
   127.0.0.1:5173 with the folder module on a throwaway folder in the browser's private storage (missing folder, Try again
   failing and working, Hide, no flash on a good start, phone width light, desktop dark); not with real Dropbox or in the native apps.
+- **R3, first part (a, b, c), 2026-12-23, committed locally, not pushed** (700 tests). A failed sync says why in the pill and
+  keeps counting what waits ("No connection · 3 changes waiting", "Dropbox is full", "Dropbox isn't answering", else
+  "Problem saving"); on a phone the typing bar shows a warning while the keyboard is up, only when there is trouble (a tap
+  opens Settings, or signs in / reconnects) (`storage/statusText.ts`, `TypingTrouble` in `StorageCard.tsx`; DESIGN.md "The
+  status pill when a sync fails"). The user chose "only trouble" and "reason + count". No retry after a refused sign-in: it
+  cannot work without signing in. Tried in the pane on 127.0.0.1:5173 at phone width with a folder that fails: the warning
+  while typing, the tap to Settings, the count, "No connection" with the browser's online flag forced off, back to "Saved"
+  when the folder returned. Not tried: "Sign in to Dropbox again" in the typing bar, a really full Dropbox, a real phone
+  without signal, the native apps. "No connection" depends on what the browser reports; in the Android app's WebView that is untried.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **R3 Trouble with saving is easy to miss: next up; not started.** The user said they will start it in a new session
-    (2026-12-23). R2 already covers "since when" (`BehindNotice.tsx`, only after a day or more). Left, where to look, and
-    what to ask first:
-    a. The pill is hidden on a phone while typing: `App.tsx` `.typing-bar`, `index.css` (the `.app.typing` rules).
-    b. "Problem saving" never says why (no signal, a full Dropbox): `statusText` / `StorageBadge` in `StorageCard.tsx`;
-       the reason is in `StorageState.message`. After a failed sync the pill also stops counting waiting changes and photos.
-    c. After a refused sign-in nothing retries (`syncNow` in `manager.ts` sets `store = null`). Check first whether a retry
-       can work at all without the person signing in; if not, it is about showing it clearly.
-    d. No backup reminder with Dropbox (`backupReminderDue` and `browserOnlyMode` in `lib/dataSafety.ts`). **Ask the user**
-       whether they want one, and how often.
-    To make syncs fail in the pane: docs/TESTING-IN-PANE.md, "A storage that fails".
+  - **R3, last part (d): next up; decided, not started.** A backup reminder with Dropbox (or a folder) too: **every 14
+    days**, the user's choice (2026-12-23), the same rhythm as with no storage. Where: `backupReminderDue` and
+    `browserOnlyMode` in `lib/dataSafety.ts` (today `mode: null` means no reminder), `backupReminderText` (its words say
+    "only in this browser", which is wrong with a storage), `BackupReminder.tsx`, `DataSafetyCard.tsx`, the Manual. Think
+    about the first reminder for someone who has used Dropbox for months and never exported.
   - **Proposed, asked on 2026-12-23 and not answered: push build 27** (bump `BUILD_NUMBER` first; docs/PUSHING.md). F1 to F4,
     R1, R1b and R2 are only on this computer until then, and checks 46 to 49 below wait for it.
   - **R4 A wrong clock picks the winner** (and equal stamps count as a hand edit). At least a written limit.
@@ -147,6 +150,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **50 Trouble with saving** (after the next push, build 27, on the phone): airplane mode on, write and save an entry. While
+    the keyboard is up a red "No connection" should show at the top; after "Done typing" the pill should say "No connection ·
+    1 change waiting". Airplane mode off: it should go back to "Saved".
   - **49 Not synced notice** (after the next push, build 27): sync once, put the phone in airplane mode and open the app a day
     or more later. The notice should name the day; back online, "Try again" should make it go away.
   - **48 Replaced version** (after the next push, build 27, on both devices): change an entry's text on the PC and let it sync,
@@ -200,7 +206,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
 - **Git:** web repo `main` is pushed up to build 26 (`41beb1e`, 2026-12-17); after it, local only: notes commits and
-  the F1 (`58f01c2`), F2 (`36b89e9`), F3 (`4717c42`), F4 (`54ab4ed`), R1 (`efb0187`), R1b (`06bb0a6`) and R2 (`c0951b6`, `bd3fb0b`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+  the F1 (`58f01c2`), F2 (`36b89e9`), F3 (`4717c42`), F4 (`54ab4ed`), R1 (`efb0187`), R1b (`06bb0a6`), R2 (`c0951b6`, `bd3fb0b`) and R3 first part ("Say why saving failed") fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -276,3 +282,5 @@ _Append only, newest at the bottom, one or two lines each._
   user chose the list, the places in the app and the 30 days). Next: the "not synced since" hint, after asking.
 - 2026-12-23: R2, second half, built and committed locally: the "hasn't synced since" notice (`lib/behind.ts`). Next: R3.
 - 2026-12-23: Session wrapped up (F4, R1, R1b, R2 done; nothing pushed). The user starts R3 in a new session.
+- 2026-12-23: R3, first part, built and committed locally: the pill says why a sync failed and counts what waits; a warning
+  in the phone's typing bar (`storage/statusText.ts`). Next: the backup reminder with Dropbox (every 14 days, decided).

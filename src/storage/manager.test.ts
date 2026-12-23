@@ -610,19 +610,26 @@ describe('manager: connect and reconnect', () => {
     h.stores['local:L'] = stalled
     await m.initStorage()
     await m.connect('local')
-    expect(m.storageState()).toMatchObject({ status: 'error', message: 'Cloud did not answer within 45 seconds. It will try again.' })
+    expect(m.storageState()).toMatchObject({ status: 'error', problem: 'slow', message: 'Cloud did not answer within 45 seconds. It will try again.' })
     expect(retries).toEqual([20_000])
 
     // the connection is back: the next sync works and clears the error
     stalled.list = memoryStore().list
     await m.syncNow()
-    expect(m.storageState().status).toBe('ok')
+    expect(m.storageState()).toMatchObject({ status: 'ok', problem: null })
 
     // an ordinary error (not a timeout) does not schedule the quick retry
     stalled.list = async () => { throw new Error('boom') }
     await m.syncNow()
-    expect(m.storageState()).toMatchObject({ status: 'error', message: 'boom' })
+    expect(m.storageState()).toMatchObject({ status: 'error', problem: 'other', message: 'boom' })
     expect(retries).toEqual([20_000])
+
+    // no connection: the state says so, and what was written meanwhile is still counted as waiting
+    stalled.list = async () => { throw new TypeError('Failed to fetch') }
+    await dbm.db.entries.put({ ...makeEntry('written offline', DAY, 'off-1'), dirty: 1 })
+    await m.syncNow()
+    await until(() => m.storageState().pending === 1, 'the waiting change is counted')
+    expect(m.storageState()).toMatchObject({ status: 'error', problem: 'offline', pending: 1 })
   })
 
   it('photos that stop mid-way still let the text save, show what it was doing, and retry in 20 seconds', async () => {

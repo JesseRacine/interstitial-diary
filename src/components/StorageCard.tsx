@@ -2,26 +2,16 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { db } from '../lib/db'
 import { confirmDialog } from '../lib/dialog'
 import { browserOnlyWarning, showHeaderWarning } from '../lib/dataSafety'
-import { dayKey, shortDayLabel } from '../lib/entry'
 import { useLive } from '../lib/hooks'
 import { BACKENDS, PLANNED_BACKENDS, backendById } from '../storage/backends'
 import {
-  connect, disconnect, dismissSignInError, dismissStartedOver, imagesPending, missingImages, reconnect, type StorageState, syncNow, useStorage,
+  connect, disconnect, dismissSignInError, dismissStartedOver, missingImages, reconnect, syncNow, useStorage,
 } from '../storage/manager'
+import { ago, statusText, typingTrouble } from '../storage/statusText'
 
 /** Modules that sign in on another site (Dropbox) get access back by signing in again; a folder by allowing access. */
 const signsIn = (backendId: string | null) => !!(backendId && backendById(backendId)?.resumeSetup)
 import { useBrowserOnlyMode } from './useBrowserOnlyMode'
-
-export function ago(ts: number | null): string {
-  if (!ts) return 'never'
-  const s = Math.round((Date.now() - ts) / 1000)
-  if (s < 10) return 'just now'
-  if (s < 60) return `${s} s ago`
-  if (s < 3600) return `${Math.round(s / 60)} min ago`
-  const day = dayKey(ts)
-  return `${day === dayKey(Date.now()) ? '' : `${shortDayLabel(day)} `}${new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-}
 
 function useTick(ms: number) {
   const [, setN] = useState(0)
@@ -31,19 +21,20 @@ function useTick(ms: number) {
   }, [ms])
 }
 
-function statusText(s: StorageState): string {
-  switch (s.status) {
-    // With nothing waiting to be saved, a run is only a look at what the other devices did.
-    case 'syncing': return s.pending === 0 && imagesPending(s) === 0 ? 'Checking…' : 'Saving…'
-    case 'ok': {
-      const text = s.pending ? `${s.pending} change${s.pending === 1 ? '' : 's'} waiting` : `Saved ${ago(s.lastSync)}`
-      const photos = imagesPending(s)
-      return photos ? `${text} · ${photos} photo${photos === 1 ? '' : 's'} waiting` : text
-    }
-    case 'needs-permission': return 'Access needed'
-    case 'error': return 'Problem saving'
-    default: return 'Not saved to files'
-  }
+/**
+ * The warning in the thin bar that stands in for the header while the phone keyboard is up: nothing as long as saving
+ * works. `onMouseDown` keeps the cursor in the text, so the bar (and this button) is still there when the tap arrives.
+ */
+export function TypingTrouble({ onOpenSettings }: { onOpenSettings: () => void }) {
+  const s = useStorage()
+  const trouble = typingTrouble(s, signsIn(s.backendId))
+  if (!trouble) return null
+  return (
+    <button type="button" className="badge warn" title={s.message ?? ''} onMouseDown={(e) => e.preventDefault()}
+      onClick={() => (trouble.action === 'reconnect' ? void reconnect() : onOpenSettings())}>
+      ⚠ {trouble.text}
+    </button>
+  )
 }
 
 /** Photos this device holds (live, so the warning appears with the first photo). */
@@ -125,7 +116,7 @@ export function StorageCard() {
             <div className={`muted${s.status === 'error' ? ' error' : ''}`}>
               {statusText(s)}
               {s.status === 'syncing' && s.activity ? ` · ${s.activity}…` : ''}
-              {(s.status === 'error' || s.status === 'needs-permission') && s.message ? `: ${s.message}` : ''}
+              {(s.status === 'error' || s.status === 'needs-permission') && s.message && s.problem !== 'full' ? ` · ${s.message}` : ''}
               {(s.status === 'error' || s.status === 'needs-permission') && s.lastSync ? ` · last synced ${ago(s.lastSync)}` : ''}
               {s.lastReport && s.status === 'ok' && !s.pending
                 ? ` · last run read ${s.lastReport.read}, wrote ${s.lastReport.written} file${s.lastReport.written === 1 ? '' : 's'}`

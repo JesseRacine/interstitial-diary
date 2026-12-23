@@ -18,6 +18,7 @@ import { metaPending } from './oauthPending'
 import { fetchOriginal, isStored, limitMode } from './originals'
 import { resumeFromRedirect } from './resume'
 import { eraseStorage, newResetId, readMarker, resetAction, resetKey, seenValue } from './startOver'
+import { type ProblemKind, problemKind } from './statusText'
 import { emptySyncState } from './sync'
 import { syncAll } from './syncAll'
 import { type FileStore, type LocalStore, type SyncReport, type SyncState, supportsBlobs } from './types'
@@ -60,6 +61,7 @@ export interface StorageState {
   label: string | null
   status: StorageStatus
   message: string | null
+  problem: ProblemKind | null // why the last sync failed, in short (the pill); only with status 'error'
   lastSync: number | null
   lastReport: SyncReport | null
   pending: number // local changes not yet written to storage
@@ -76,12 +78,13 @@ export interface StorageState {
 export const imagesPending = (s: StorageState) => s.imagesWaiting + s.imagesFailed
 
 let state: StorageState = {
-  backendId: null, label: null, status: 'off', message: null, lastSync: null, lastReport: null, pending: 0,
+  backendId: null, label: null, status: 'off', message: null, problem: null, lastSync: null, lastReport: null, pending: 0,
   imagesWaiting: 0, imagesFailed: 0, imageError: null, restored: false, signInError: null, startedOverAt: null, activity: null,
 }
 const listeners = new Set<() => void>()
 function set(patch: Partial<StorageState>) {
-  state = { ...state, ...patch }
+  // A new status ends the last problem, unless it names one itself.
+  state = { ...state, ...(patch.status && patch.problem === undefined ? { problem: null } : {}), ...patch }
   listeners.forEach((l) => l())
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
@@ -136,6 +139,11 @@ function schedule(ms: number) {
 function describe(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
+
+/** The state after a failed sync or connect: the full message for Settings, the short reason for the pill. */
+const failed = (e: unknown): Partial<StorageState> => ({
+  status: 'error', message: describe(e), problem: problemKind(e, typeof navigator === 'undefined' || navigator.onLine !== false),
+})
 
 /**
  * Whether a check can end after one cheap question to the storage ("anything changed since the bookmark?"): only when the
@@ -198,7 +206,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: not this storage's error
         bookmark = null // after a failure the next check is a full one
         const lost = e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
-        set({ status: lost ? 'needs-permission' : 'error', message: describe(e), activity: null })
+        set(lost ? { status: 'needs-permission', message: describe(e), activity: null } : { ...failed(e), activity: null })
         if (lost) store = null
         else if (e instanceof RequestTimeoutError) schedule(20_000) // a stalled connection: try again soon, not in 5 minutes
         break
@@ -538,7 +546,7 @@ export async function connect(backendId: string) {
     await adopt(backendId, config, s, label)
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return // picker canceled
-    set({ status: 'error', message: describe(e) })
+    set(failed(e))
   }
 }
 

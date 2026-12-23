@@ -11,7 +11,7 @@ import { PhotosView } from './components/PhotosView'
 import { Results } from './components/Results'
 import { SearchBar } from './components/SearchBar'
 import { SettingsView, type Theme } from './components/SettingsView'
-import { StorageBadge } from './components/StorageCard'
+import { StorageBadge, TypingTrouble } from './components/StorageCard'
 import { initStorage } from './storage/manager'
 import { TagsView } from './components/TagsView'
 import { TrackingView } from './components/TrackingView'
@@ -225,6 +225,7 @@ export default function App() {
       {typing && (
         <div className="typing-bar">
           <span className="muted">Interstitial</span>
+          <TypingTrouble onOpenSettings={() => { setView('settings'); setQuery('') }} />
           <button type="button" className="ghost" onClick={() => (document.activeElement as HTMLElement | null)?.blur()}>Done typing</button>
         </div>
       )}
