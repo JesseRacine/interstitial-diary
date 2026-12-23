@@ -132,10 +132,17 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **Build 27 is pushed (2026-12-23).** The native apps are not rebuilt with it: offer it (app repo, `gh workflow run`,
-    about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 51 below can be done on the website now; in the
-    Android app and the `.exe` only after that rebuild.
-  - **R4 A wrong clock picks the winner** (and equal stamps count as a hand edit). At least a written limit.
+  - **Build 27 is pushed (2026-12-23).** The native apps are not rebuilt with it: offered once and declined for now
+    (2026-12-23, "proceed with more fixes"), so don't offer it again until the user asks or the next push (app repo,
+    `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 51 below can be done on the
+    website now; in the Android app and the `.exe` only after that rebuild.
+  - **R4 A wrong clock picks the winner: next up, not started** (and equal stamps count as a hand edit). The user starts
+    it in a new session (2026-12-23). Start: read R4 in the findings doc, then `src/storage/sync.ts` around the comment
+    "Same stamp + different text or images can only mean an outside edit" (line 106 in build 27) and the merge in
+    `lib/merge.ts`; stamps are `updatedAt` = `Date.now()` (DESIGN.md, data model). Tests go in `src/storage/sync.test.ts`
+    (`npx vitest run src/storage/sync.test.ts`). **Ask first** (a short choice, not decided): only write the limit down
+    in `docs/LIMITS-AND-IDEAS.md`, or also add a guard (proposed ideas, none agreed: never stamp an edit lower than the
+    version it replaces; treat a received stamp far in the future as suspect). The floor is the written limit.
   - **R5 A different Dropbox account is not noticed** (`accountId` saved, never compared). Decide: ask first.
   - **R6 A device that must sign in again undoes Start over** and revives entries whose deletion it never heard of.
   - **R7 A damaged day file is taken for a hand edit** (no damage check). Decide whether a guard is wanted.
@@ -295,3 +302,4 @@ _Append only, newest at the bottom, one or two lines each._
   (short wording and "right away", the user's choices). R3 is done. Next in the queue: R4 (a wrong clock).
 - 2026-12-23: pushed as build 27 on the user's request (`baa3daa`, deploy run 51465647034 green, the live script has the
   new reminder text). The native apps are still build 26.
+- 2026-12-23: Session wrapped up (R3 done, build 27 live; the app rebuild declined for now). The user starts R4 in a new session.
