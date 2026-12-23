@@ -11,7 +11,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are rebuilt with build 26 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 627 tests (local, with F1 to F4), `npx tsc -b` clean, lint 0 errors (5 old warnings).
+  "Write for this day"). 638 tests (local, with F1 to F4 and R1), `npx tsc -b` clean, lint 0 errors (5 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -61,7 +61,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Success, data kept). Copying the new `.exe` over their real Windows copy (keep `journal-data`) is the user's, not confirmed. The user's
   own uncommitted edits in the app repo change the app id to `net.alpacatech.interstitialdiary` (a different Android app with its own
   data): do not commit or build them without asking.
-- **Dropbox sync interview, 2026-12-23** (build 26; F1 to F4 fixed since, see below): two agents playing users asked
+- **Dropbox sync interview, 2026-12-23** (build 26; F1 to F4 and R1 fixed since, see below): two agents playing users asked
   "what happens if" for three rounds, one with the code answered, the moderator checked. 4 problems confirmed (3 by a
   failing test, 1 tried on localhost:5173), 7 read in the code without a test, 4 open. What goes wrong, the evidence, fix
   ideas and the three proof tests: [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) (the ids below are its
@@ -90,11 +90,17 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   file it was in (`editEntry` in `lib/db.ts`; DESIGN.md "Time zones"). Tested with the real edit functions, a real zone
   change and the sync on a store in memory (`storage/zoneChange.test.ts`); not in the pane, on real Dropbox or on a device.
   Second copies already left by builds up to 26 are not looked for; they go when that day's file is next rewritten.
+- **R1 fixed, 2026-12-23, committed locally as `efb0187`, not pushed** (638 tests). When an entry or note was changed
+  somewhere else while its edit box was open, Save writes nothing and shows the newer version: "Keep the newer one" or
+  "Save mine instead" (`saveEdit`, `saveNote` in `lib/db.ts`, `NewerVersion.tsx`; DESIGN.md "An edit box and a newer
+  version"). The user chose "warn". Tried in the pane on 127.0.0.1:5173 with the other device's version written into the
+  database by hand (journal and a note, both buttons, phone width, light and dark); not with a real sync between two devices.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **R1 The edit box saves over a newer version that arrived while it was open** (`EntryItem.tsx`, `updateEntry`).
-    **Next up; not started.** Decide: warn, refuse or refresh. With it: should an open edit survive leaving the journal (left over from F2)?
+  - **R1b An open edit of an existing entry is lost without a word** when the journal leaves the screen (Settings, a tab, a
+    search, scrolling far away, closing the app) or when another device deletes that entry (left over from F2 and R1).
+    **Next up; not started.** Decide: keep it like the unsaved new entry, or leave it as a known limit.
   - **R2 A device that could not sync shows old text, and editing it wins; the loser is kept nowhere.** A design
     question for the user (keep replaced versions? show "not synced since"?), not a small fix.
   - **R3 Trouble with saving is easy to miss:** pill hidden while the phone keyboard is up, no "since when", no
@@ -118,6 +124,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **46 Edited in two places** (after the next push, build 27, on both devices): open an entry with Edit on the PC and type
+    something; on the phone change the same entry and let it sync; wait until the PC has synced, then press Save there. It
+    should show the phone's version and ask which one to keep.
   - **45 Erased photos** (after the next push, build 27, on both devices): phone in airplane mode, add a photo to a test entry;
     on the PC delete that entry and "Delete permanently"; phone online again. The photo should be in neither
     `<year>/images` nor `.thumbs` in Dropbox, and other photos should still open.
@@ -160,7 +169,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
 - **Git:** web repo `main` is pushed up to build 26 (`41beb1e`, 2026-12-17); after it, local only: notes commits and
-  the F1 (`58f01c2`), F2 (`36b89e9`), F3 (`4717c42`) and F4 (`54ab4ed`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+  the F1 (`58f01c2`), F2 (`36b89e9`), F3 (`4717c42`), F4 (`54ab4ed`) and R1 (`efb0187`) fixes. They go out with the next build, on the user's OK, after bumping `BUILD_NUMBER`. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -228,3 +237,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: wrapped up for a new session: F4 is queued with where to start. Nothing pushed (F1 to F3 wait for build 27).
 - 2026-12-23: F4 fixed and committed locally: an edit after a time zone change keeps the entry in its one day file
   (`editEntry`). Next in the queue: R1 (the edit box saves over a newer version; the user decides how first).
+- 2026-12-23: R1 fixed and committed locally ("warn", the user's choice): Save stops and shows the newer version (`saveEdit`,
+  `saveNote`). Next in the queue: R1b (an open edit is lost; the user decides first).
