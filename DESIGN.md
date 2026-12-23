@@ -207,6 +207,14 @@ compares with the current text), and an entry that has one gets an **Older versi
 - Its photos count as the entry's own wherever photos are cleaned up (`withOldPhotos`). When a copy goes, photos nothing else
   uses leave this device; files in storage are not touched by that.
 
+**"This device hasn't synced since …"** (`src/lib/behind.ts`, `BehindNotice.tsx`; 2026-12-23): a notice above the journal
+when a storage is connected and the last sync that worked was a day or more ago, because editing an out-of-date entry replaces
+the newer text. When it last worked is kept in `meta` (`lastSync:<backendId>`), so it is known after a restart; a storage that
+is chosen anew starts without one, and so does a device until its first sync with this version. It waits 5 seconds while a sync
+is running (usually that catches up), but not when the sync failed or access is needed; it stays during retries and goes
+with the next sync that works. **Try again** / **Sign in again** / **Allow access**, and **Hide** (until the app restarts or
+has synced). Not with "Files inside this browser": no other device writes there. Settings shows "last synced" next to a problem.
+
 **Unfinished edits** (`src/lib/openEdits.ts`, `UnfinishedEdits.tsx`; 2026-12-23): what is in an edit box (text, photo
 references, picked time, and the version it started from) is kept as it changes, in memory and in `localStorage`
 (`openEdits`), one per entry, notes included. So it survives the box leaving the screen (Settings, a tab, a search,

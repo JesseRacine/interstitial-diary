@@ -90,8 +90,8 @@ changed on the other device are undone too. **Decide:** refuse or warn when the 
 or refresh an untouched box.
 
 ### R2. A device that could not sync shows old text, and editing it wins
-- **First half fixed 2026-12-23** (the user chose: keep replaced versions, 30 days; DESIGN.md "Replaced versions"). **Still
-  open:** a hint that this device has not synced since a given time. The text below is how it was at build 26.
+- **Fixed 2026-12-23** (the user chose both: keep replaced versions, 30 days, DESIGN.md "Replaced versions"; and the notice
+  "This device hasn't synced since …"). The text below is how it was at build 26.
 
 "Newest wins" by the device's own clock (`lib/merge.ts` 33-40), nothing is merged and the loser is kept nowhere. A
 phone that failed to sync for weeks shows old versions; adding one word makes that the newest everywhere. Nothing at
@@ -102,8 +102,8 @@ not a small fix.
 ### R3. Trouble with saving is easy to miss
 - The status pill is in the header, which is hidden on a phone while the keyboard is up (`index.css` 553-557).
 - "Problem saving" is the same for no signal and for a full Dropbox; the reason is only in Settings.
-- No "since when": `lastSync` is only in memory, is not shown during a problem, and `ago()` drops the date after an
-  hour (`StorageCard.tsx` 15-22, 32-45).
+- **Fixed with R2, 2026-12-23:** No "since when": `lastSync` is only in memory, is not shown during a problem, and `ago()`
+  drops the date after an hour (`StorageCard.tsx` 15-22, 32-45).
 - After a refused sign-in `store` is set to null, so nothing retries until the user signs in (`manager.ts` 184-186).
 - After any failed sync the pill no longer counts waiting changes and photos.
 - No backup reminder while Dropbox is chosen (`lib/dataSafety.ts`), though the Manual says Dropbox alone is no backup.

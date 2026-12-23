@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { db } from '../lib/db'
 import { confirmDialog } from '../lib/dialog'
 import { browserOnlyWarning, showHeaderWarning } from '../lib/dataSafety'
+import { dayKey, shortDayLabel } from '../lib/entry'
 import { useLive } from '../lib/hooks'
 import { BACKENDS, PLANNED_BACKENDS, backendById } from '../storage/backends'
 import {
@@ -18,7 +19,8 @@ export function ago(ts: number | null): string {
   if (s < 10) return 'just now'
   if (s < 60) return `${s} s ago`
   if (s < 3600) return `${Math.round(s / 60)} min ago`
-  return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const day = dayKey(ts)
+  return `${day === dayKey(Date.now()) ? '' : `${shortDayLabel(day)} `}${new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
 }
 
 function useTick(ms: number) {
@@ -124,6 +126,7 @@ export function StorageCard() {
               {statusText(s)}
               {s.status === 'syncing' && s.activity ? ` · ${s.activity}…` : ''}
               {(s.status === 'error' || s.status === 'needs-permission') && s.message ? `: ${s.message}` : ''}
+              {(s.status === 'error' || s.status === 'needs-permission') && s.lastSync ? ` · last synced ${ago(s.lastSync)}` : ''}
               {s.lastReport && s.status === 'ok' && !s.pending
                 ? ` · last run read ${s.lastReport.read}, wrote ${s.lastReport.written} file${s.lastReport.written === 1 ? '' : 's'}`
                 : ''}

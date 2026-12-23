@@ -651,6 +651,34 @@ describe('manager: connect and reconnect', () => {
     expect(retries).toEqual([20_000])
   })
 
+  it('remembers after a restart when it last synced, also when it cannot sync now; a new storage starts afresh', async () => {
+    await load()
+    await m.initStorage()
+    await m.connect('local')
+    const at = m.storageState().lastSync!
+    expect(at).toBeGreaterThan(0)
+
+    h.stores['local:L'].list = async () => { throw new Error('offline') }
+    await load()
+    await m.initStorage()
+    expect(m.storageState()).toMatchObject({ status: 'error', lastSync: at })
+
+    h.openRefuses = true
+    await load()
+    await m.initStorage()
+    expect(m.storageState()).toMatchObject({ status: 'needs-permission', lastSync: at })
+
+    h.localName = 'M'
+    h.stores['local:M'] = (await import('./memory')).memoryStore()
+    h.stores['local:M'].list = async () => { throw new Error('offline') }
+    await m.connect('local')
+    expect(m.storageState()).toMatchObject({ status: 'error', lastSync: null })
+    h.openRefuses = false
+    await load()
+    await m.initStorage()
+    expect(m.storageState().lastSync).toBeNull()
+  })
+
   it('disconnect forgets the storage, so another tab choosing the same one later is picked up', async () => {
     await load()
     await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })

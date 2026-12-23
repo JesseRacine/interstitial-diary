@@ -62,3 +62,5 @@
 - 2026-12-23: The version of an entry that a sync replaces is kept on that device for **30 days** (the user's number; 90 was
   proposed), listed in Settings and behind "Older version" on the entry. Chosen by the user. No notice when it happens: most
   replacements are ordinary edits made on another device.
+- 2026-12-23: A notice says when a device has not synced for a day or more. Asked for by the user. Claude's choices while
+  building it: one day (an open app syncs every few minutes), a Hide button, and it only warns (editing is not blocked).

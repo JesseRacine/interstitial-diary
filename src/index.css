@@ -533,7 +533,7 @@ button.track-title:hover:not(:disabled) { text-decoration: underline; border-col
 .deleted-head { font-size: 0.82rem; }
 .deleted-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow: hidden; margin: 0.2rem 0 0.4rem; }
 .deleted-list .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.backup-reminder { flex: none; margin-bottom: 0.5rem; }
+.backup-reminder, .behind-notice { flex: none; margin-bottom: 0.5rem; }
 .cleanup { margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
 .cleanup h4 { margin: 0 0 0.25rem; font-size: 0.95rem; }
 .cleanup .row { margin-top: 0.25rem; }
@@ -565,7 +565,7 @@ button.track-title:hover:not(:disabled) { text-decoration: underline; border-col
    keeps the title and a way out (it closes the keyboard, which brings everything back). Not for wide windows. */
 .typing-bar { display: none; }
 @media (max-width: 520px), (max-height: 500px) {
-  .app.typing > .top, .app.typing > .search, .app.typing > .backup-reminder, .app.typing > .unfinished-edits, .app.typing .journal-view .day-nav { display: none; }
+  .app.typing > .top, .app.typing > .search, .app.typing > .backup-reminder, .app.typing > .behind-notice, .app.typing > .unfinished-edits, .app.typing .journal-view .day-nav { display: none; }
   .app.typing .typing-bar { display: flex; align-items: center; justify-content: space-between; padding: 0.35rem 0; font-size: 0.9rem; }
 }
 

@@ -188,6 +188,8 @@ export function ManualCard() {
             <li>With Dropbox, Settings shows what is happening (“Checking…”, “Saving…”, “Sending photo file 1 of 2”). Photos are sent one by one
               before the entry&apos;s text, so a slow photo upload holds the text back; after a problem it retries by itself. A change made on
               another device shows when you switch back to the app.</li>
+            <li><strong>This device hasn’t synced since …</strong> appears when syncing has not worked for a day or more. Entries may be out
+              of date here then, so sync first if you can before you change old ones.</li>
             <li><strong>Export</strong> downloads everything as a .zip: a backup you can keep. Saving to Dropbox is not a backup on its own.</li>
             <li><strong>Start over</strong> erases the whole journal, here and in the storage; your other devices clear themselves
               the next time they sync.</li>

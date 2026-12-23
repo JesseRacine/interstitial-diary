@@ -113,6 +113,7 @@ let bookmark: string | null = null // the storage's state when the last full syn
 let timer: ReturnType<typeof setTimeout> | undefined
 const syncKey = (id: string) => `sync:${id}`
 const imagesKey = (id: string) => `images:${id}` // image paths confirmed to exist in that storage
+const lastSyncKey = (id: string) => `lastSync:${id}` // when a sync with that storage last worked, for after a restart
 const eraseKey = (id: string) => `erase:${id}` // photos of entries erased for good, still to be removed there and here
 
 const imagesFor = (id: string): ImageLocal => ({
@@ -168,6 +169,8 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         if (!force && bookmark && current.changes && canSkipFullSync(state, true, missingImages.size)) {
           set({ activity: null })
           if (!(await current.changes.changedSince(bookmark))) {
+            if (store !== current) break // disconnected meanwhile
+            await setMeta(lastSyncKey(id), Date.now())
             set({ status: 'ok', message: null, activity: null, lastSync: Date.now() }) // checked: nothing new, nothing to send
             continue
           }
@@ -180,9 +183,11 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: its result is nobody's
         await setMeta(imagesKey(id), [...r.confirmed])
         await setMeta(syncKey(id), r.state)
+        const at = Date.now()
+        await setMeta(lastSyncKey(id), at)
         bookmark = mark
         set({
-          status: 'ok', message: null, activity: null, lastSync: Date.now(), lastReport: r.report,
+          status: 'ok', message: null, activity: null, lastSync: at, lastReport: r.report,
           imagesFailed: r.pulled?.failed ?? 0, // failed writes stay unsaved, so imagesWaiting already counts them
           imageError: r.images?.errors[0] ?? r.pulled?.errors[0] ?? r.erased.errors[0] ?? null,
         })
@@ -448,7 +453,12 @@ async function openSaved(saved: SavedStorage, interactive: boolean) {
   if (!backend) return set({ status: 'error', message: `Unknown storage “${saved.backendId}”` })
   connectedAt = saved.connectedAt
   set({ backendId: backend.id })
+  // Not awaited yet: asking for a folder's permission must follow the click right away.
+  const known = getMeta<number | null>(lastSyncKey(backend.id), null).then((at) => {
+    if (state.backendId === backend.id && state.lastSync === null) set({ lastSync: at })
+  })
   const r = await backend.open(saved.config as never, interactive)
+  await known
   if (r.ok) {
     store = r.store
     bookmark = null
@@ -505,6 +515,7 @@ async function adopt(backendId: string, config: unknown, s: FileStore, label: st
     await setMeta('storage', { backendId, config, connectedAt: at } satisfies SavedStorage)
     await setMeta(syncKey(backendId), emptySyncState()) // new location: compare everything afresh
     await forgetStoredPhotos(backendId) // ...and it doesn't have the photos yet
+    await db.meta.delete(lastSyncKey(backendId))
     await db.meta.delete(resetKey(backendId)) // a newly connected device keeps its entries: it only notes the marker
     store = s
     bookmark = null
