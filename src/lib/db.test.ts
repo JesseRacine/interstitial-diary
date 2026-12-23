@@ -469,6 +469,17 @@ describe('cached originals', () => {
       expect(await m.db.thumbs.get('shared')).toBeDefined()
     })
 
+    it('never removes a photo that the unsaved new entry uses', async () => {
+      const { clearDraft, writeDraft } = await import('./draft')
+      await seedPhoto(IMG_A.hash)
+      await seedPhoto('other')
+      writeDraft({ photos: [IMG_A] })
+      expect(await m.removeLocalImagesUnlessUsed([IMG_A.hash, 'other'])).toEqual(['other'])
+      expect(await m.db.blobs.get(IMG_A.hash)).toBeDefined()
+      clearDraft()
+      expect(await m.removeLocalImagesUnlessUsed([IMG_A.hash])).toEqual([IMG_A.hash])
+    })
+
     it('is all or nothing per call: nothing changes if the transaction fails', async () => {
       await seedPhoto('keep')
       const real = m.db.thumbs.bulkDelete.bind(m.db.thumbs)

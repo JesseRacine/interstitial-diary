@@ -15,6 +15,7 @@ import { initStorage } from './storage/manager'
 import { TagsView } from './components/TagsView'
 import { TrackingView } from './components/TrackingView'
 import { UpdatePrompt } from './components/UpdatePrompt'
+import { useEntryDraftImages } from './components/useDraftImages'
 import { db, getMeta, setMeta } from './lib/db'
 import { isDialogOpen } from './lib/dialog'
 import { isTyping } from './lib/dom'
@@ -92,6 +93,7 @@ export default function App() {
   const [photo, setPhoto] = useState<{ entryId: string; index: number } | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const captureRef = useRef<HTMLTextAreaElement>(null)
+  const draftPhotos = useEntryDraftImages()
 
   useEffect(() => { void initStorage() }, [])
 
@@ -247,7 +249,7 @@ export default function App() {
           <>
             <JournalView entries={journal} layout={layout} setLayout={setLayout} jump={jump} bottomTick={bottomTick}
               showGaps={showGaps} onTag={searchTag} backQuery={backQuery} onBack={backToResults} onOpenImage={openPhoto} onWriteFor={requestWriteFor} />
-            <Capture tagStats={tagStats} entries={journal} lastEvent={lastEvent} inputRef={captureRef} writeFor={writeFor} onWriteForHandled={() => setWriteFor(null)}
+            <Capture photos={draftPhotos} tagStats={tagStats} entries={journal} lastEvent={lastEvent} inputRef={captureRef} writeFor={writeFor} onWriteForHandled={() => setWriteFor(null)}
               onOpenNotes={(key) => { setTagPage(key); setView('tags'); setQuery(''); setBackQuery(null) }} initialText={prefill} onPrefilled={() => setPrefill('')}
               onSaved={() => setBottomTick((t) => t + 1)} />
           </>

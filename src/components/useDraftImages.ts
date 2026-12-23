@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { type AttachResult, attachImage } from '../lib/attach'
+import { onDraftCleared, readDraft, writeDraft } from '../lib/draft'
 import type { ImageRef } from '../lib/entry'
 import { MAX_IMAGES_PER_ENTRY, WARN_BYTES_PER_ENTRY, fitImageLimit, formatBytes } from '../lib/images'
 
@@ -31,9 +32,9 @@ export function useDraftImages(initial: ImageRef[] = [], max = MAX_IMAGES_PER_EN
     setImages(next)
   }, [])
 
-  const add = useCallback(async (files: File[]) => {
+  const add = useCallback(async (files: File[], limit = max) => {
     if (!files.length) return
-    const { take, message } = fitImageLimit(list.current.length, files.length, max)
+    const { take, message } = fitImageLimit(list.current.length, files.length, limit)
     const notes: string[] = message ? [message] : []
     const chosen = files.slice(0, take)
     const placeholders: DraftImage[] = chosen.map((f) => ({ key: nextKey++, name: f.name || 'Pasted image', status: 'working', size: f.size }))
@@ -87,6 +88,19 @@ export function useDraftImages(initial: ImageRef[] = [], max = MAX_IMAGES_PER_EN
 }
 
 export type DraftImages = ReturnType<typeof useDraftImages>
+
+/**
+ * The photos on the unsaved new entry (lib/draft.ts). Held by App, not by the entry box, so a photo that is still being
+ * prepared when the box leaves the screen is not lost.
+ */
+export function useEntryDraftImages(): DraftImages {
+  const [initial] = useState(() => readDraft().photos)
+  const draft = useDraftImages(initial)
+  const { images, reset } = draft
+  useEffect(() => { writeDraft({ photos: images.flatMap((i) => (i.ref ? [i.ref] : [])) }) }, [images])
+  useEffect(() => onDraftCleared(() => reset()), [reset])
+  return draft
+}
 
 const hasFiles = (dt: DataTransfer | null) => !!dt && [...dt.types].includes('Files')
 

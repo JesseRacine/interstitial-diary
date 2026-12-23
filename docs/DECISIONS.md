@@ -44,3 +44,7 @@
   the device, and (all photos) when a synced day file is gone from storage. Chosen by the user. Why: it protects the last
   full copy and costs nothing on a normal sync. Rejected: also checking every photo on "Save now" (about two requests per
   photo, minutes with 1,000 photos), and checking only before a drop (a deleted app folder would come back without photos).
+- 2026-12-23: The unsaved new entry is kept on the device across a restart (`localStorage`), not only while the app is open.
+  Chosen by the user. Why: "Sign in to Dropbox again" leaves the page, and Android clears apps from memory. Accepted: the
+  unsaved text stays readable on that device until it is saved or removed. Open edits of existing entries are left for
+  finding R1, because a kept edit makes a clash with a newer version from another device more likely.

@@ -261,6 +261,33 @@ describe('manager: start over', () => {
     expect(m.storageState().startedOverAt).toBeNull()
   })
 
+  it('forgets the unsaved entry of the device that starts over; another device keeps its own, photo included', async () => {
+    const photo = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }
+    const seed = async () => {
+      for (const hash of [photo.hash, 'bbbbbbbbbbbbbbbb']) {
+        await dbm.db.blobs.put({ hash, blob: new Blob(['x']), mime: 'image/jpeg', size: 1, onRemote: 1, addedAt: 1 })
+        await dbm.db.thumbs.put({ hash, blob: new Blob(['t']), w: 4, h: 4 })
+      }
+      const draft = await import('../lib/draft') // the copy that this app start uses
+      draft.writeDraft({ text: 'half written', photos: [photo] })
+      return draft
+    }
+    await connectedDevice('none', ['old phone entry'])
+    let draft = await seed()
+    h.stores['cloud:A1'] = (await import('./memory')).memoryStore({ [MARKER]: JSON.stringify({ id: 'm1', at: 1234 }) })
+    await m.initStorage() // another device started over
+    expect(await entries()).toEqual([])
+    expect(draft.readDraft()).toMatchObject({ text: 'half written', photos: [photo] })
+    expect((await dbm.db.blobs.toArray()).map((b) => [b.hash, b.onRemote])).toEqual([[photo.hash, 0]]) // to be sent again once saved
+    expect(await dbm.db.thumbs.toCollection().primaryKeys()).toEqual([photo.hash])
+
+    draft = await seed()
+    await m.startOver()
+    expect(draft.readDraft()).toEqual(draft.EMPTY_DRAFT)
+    expect(await dbm.db.blobs.count()).toBe(0)
+    expect(await dbm.db.thumbs.count()).toBe(0)
+  })
+
   it('a device connecting to a storage that was started over keeps its entries (and uploads them)', async () => {
     await load()
     await dbm.db.entries.put(makeEntry('mine', DAY, 'e1'))

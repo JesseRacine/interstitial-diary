@@ -10,6 +10,10 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - While an entry is being edited the new-entry box is hidden (build 10); a draft in it is kept, but a new entry cannot be
   written until the edit is saved or canceled (Esc cancels).
 - Unsaved edits to an existing entry are lost if you scroll far enough that its row leaves the screen (the journal is virtualised).
+- Unsaved edits to an existing entry are also lost when the journal leaves the screen (Settings, a tab, a search) or the app
+  closes. An unsaved *new* entry is kept (DESIGN.md "The unsaved new entry"). To be settled with finding R1 (the user, 2026-12-23).
+- The unsaved new entry with two windows open: each window has its own, and the last one changed is the one kept for the next
+  start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.
 - Removing an entry from a file by hand doesn't delete it (by design; see DESIGN.md).
 - Dates and times follow US conventions (user's choice, 2026-11-19): month-first dates, American spelling, weeks that start
   on Sunday (not a setting). Times follow the device's 12/24-hour setting, read once per page load. The saved Markdown

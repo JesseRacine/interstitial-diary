@@ -4,6 +4,7 @@ import {
   db, eraseLocalJournal, evictOriginalsToLimit, getMeta, localImageSizes, purgeLocal, removeLocalImagesUnlessUsed, saveFetchedOriginal,
   setMeta, touchOriginal,
 } from '../lib/db'
+import { clearDraft, draftPhotoHashes } from '../lib/draft'
 import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
 import { makeThumbnail } from '../lib/imageClient'
 import { KeySet } from '../lib/keySet'
@@ -211,7 +212,7 @@ async function followStartOver(id: string, s: FileStore) {
   const syncedBefore = Object.keys((await getMeta<SyncState>(syncKey(id), emptySyncState())).revs).length > 0
   const action = resetAction(seen, marker, syncedBefore)
   if (action === 'clear') {
-    await eraseLocalJournal()
+    await eraseLocalJournal(draftPhotoHashes()) // what is being written here is new: keep it
     missingImages.replace([])
     set({ startedOverAt: marker!.at, lastReport: null, imagesFailed: 0, imageError: null })
   }
@@ -234,6 +235,7 @@ export async function startOver(): Promise<void> {
       await setMeta(resetKey(id), marker.id)
     }
     await eraseLocalJournal()
+    clearDraft()
     missingImages.replace([])
     set({ lastReport: null, imagesFailed: 0, imageError: null, startedOverAt: null })
   })

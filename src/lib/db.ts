@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import { type CachedOriginal, ORIGINALS_CACHE_BYTES, chooseEvictions, limitBytes, normalizeLimit } from '../storage/originals'
+import { draftPhotoHashes } from './draft'
 import { type Entry, type ImageRef, dayKey, extractTags, makeEntry, replaceTag, sameImages, withDerived } from './entry'
 import { renameEventInText } from './events'
 import { scrubEntry } from './purge'
@@ -245,13 +246,13 @@ export async function localImageSizes(hash: string): Promise<{ original: number;
 }
 
 /**
- * Remove these photos' original and thumbnail from this device, but NOT any that a live entry uses. The check and the
- * delete are one transaction, so an entry saved a moment ago (even with a photo attached just now) can't lose its
- * photo. Only for the user-confirmed cleanup of photos of deleted entries. Returns the hashes removed.
+ * Remove these photos' original and thumbnail from this device, but NOT any that a live entry or the unsaved new entry
+ * (lib/draft.ts) uses. The check and the delete are one transaction, so an entry saved a moment ago (even with a photo
+ * attached just now) can't lose its photo. Only for the user-confirmed cleanup of photos of deleted entries. Returns the hashes removed.
  */
 export async function removeLocalImagesUnlessUsed(hashes: string[]): Promise<string[]> {
   return db.transaction('rw', db.entries, db.blobs, db.thumbs, async () => {
-    const live = new Set<string>()
+    const live = draftPhotoHashes()
     await db.entries.each((e) => { if (!e.deleted) for (const i of e.images ?? []) live.add(i.hash) })
     const drop = hashes.filter((h) => !live.has(h))
     await db.blobs.bulkDelete(drop)
@@ -305,13 +306,14 @@ export async function photoUsage(): Promise<PhotoUsage> {
  * "Start over" on this device: delete every entry (incl. deleted ones' tombstones), every photo original and
  * thumbnail, and what was remembered about syncing them (`sync:*`, `images:*`). Settings, the chosen storage and the
  * backup/reminder dates stay. Can't be undone; only storage/manager.ts calls it, after the user confirmed or after
- * another device started over.
+ * another device started over. The photos in `keep` stay (the unsaved new entry's), marked as not in storage.
  */
-export async function eraseLocalJournal(): Promise<void> {
+export async function eraseLocalJournal(keep: ReadonlySet<string> = new Set()): Promise<void> {
   await db.transaction('rw', db.entries, db.blobs, db.thumbs, db.meta, async () => {
     await db.entries.clear()
-    await db.blobs.clear()
-    await db.thumbs.clear()
+    await db.blobs.where('hash').noneOf([...keep]).delete()
+    await db.blobs.toCollection().modify({ onRemote: 0 })
+    await db.thumbs.where('hash').noneOf([...keep]).delete()
     const keys = (await db.meta.toCollection().primaryKeys()).filter((k) => /^(sync|images):/.test(String(k)))
     await db.meta.bulkDelete(keys)
   })

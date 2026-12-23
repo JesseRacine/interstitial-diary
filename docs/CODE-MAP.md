@@ -39,6 +39,7 @@ src/
                         addEntry(text, images, at?) saves at an earlier time for catch-up entries;
                         cached originals (touchOriginal, saveFetchedOriginal, evictOriginals*, getOriginalsLimit),
                         photoUsage, localImageSizes, removeLocalImagesUnlessUsed
+    draft.ts            the unsaved new entry: kept in memory and localStorage (readDraft, writeDraft, clearDraft, draftPhotoHashes)
     catchUp.ts          catch-up entries (catch-up-plan.md): noonOf, nextCatchUpTime (default time for a past day), dayGaps
     markdown.ts         day file <-> entries (the on-disk format, see DESIGN.md)
     merge.ts            union-by-id merge + tombstones; parseTombstones (a bad `.meta/tombstones.json` counts as empty)
@@ -112,7 +113,8 @@ src/
     text.tsx (tag and event display + tag autocomplete, and the last-event suggestion when given `lastEvent`)
     Capture.tsx also holds the catch-up switch ("Writing for <day>", time field, gap buttons); App.tsx keeps the
     `writeFor` request that "Write for this day" (journal day heading, empty calendar day) sends it
-    DraftImages.tsx + useDraftImages.ts   photos on a draft (new or edited entry): paste/drop/pick; useImageInput
+    DraftImages.tsx + useDraftImages.ts   photos on a draft (new or edited entry): paste/drop/pick; useImageInput;
+                        useEntryDraftImages (the new entry's photos, held by App)
     EntryImages.tsx     photos in a bubble
     Thumb.tsx + useThumbUrl.ts   thumbnails via the shared URL cache; "Not synced yet" from manager's missingImages
     Lightbox.tsx        full-size viewer; opened/closed via history in App.tsx

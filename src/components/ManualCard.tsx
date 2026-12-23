@@ -28,6 +28,8 @@ export function ManualCard() {
             <li><kbd>Enter</kbd> saves and <kbd>Shift</kbd>+<kbd>Enter</kbd> adds a line. On a phone or tablet, Enter adds a line and the
               <strong> Save</strong> button saves.</li>
             <li>The box grows as your text wraps. Entries are plain text: what you type is what is shown. Only the marks below turn into chips.</li>
+            <li>Something you have not saved yet stays in the box, with its photos, when you open another tab, Settings or a search, and
+              when you close the app. It is kept on this device only, until you save it or empty the box.</li>
             <li><strong>On a phone</strong>, while the cursor is in the entry box (or you edit an entry), the header, search and date row
               hide to leave room. Tap <strong>Done typing</strong> in the thin bar at the top to bring them back.</li>
             <li><strong>Quick entry:</strong> on Android, long-press the app icon and drag <strong>New entry</strong> to the home screen, or

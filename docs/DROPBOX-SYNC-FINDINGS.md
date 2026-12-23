@@ -1,7 +1,7 @@
 # Dropbox sync: interview findings (2026-12-23)
 
 _Read this when working on an item of the "Dropbox sync findings" queue in [../PROGRESS.md](../PROGRESS.md). It is the
-detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1._
+detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1, F2._
 
 **How it was found:** an interview at build 26. Two agents without the code played users (an everyday user, an unlucky
 one) and asked "what happens if" questions for three rounds; one agent with the code answered with file and line; the
@@ -31,6 +31,8 @@ Several items need a decision from the user before any code (marked **Decide**).
   last copy afterwards is not listed.
 
 ### F2. An unsaved draft is lost when the entry box leaves the screen
+- **Fixed 2026-12-23** for new entries (the user chose: keep it across a restart too; open edits go with R1). See DESIGN.md
+  "The unsaved new entry". The text below is how it was at build 26.
 - **What:** the text of a new entry lives only in `Capture`'s state. `Capture` is rendered only in the Journal view
   with no search, so opening Settings, another tab, typing in search or tapping a tag empties it without asking. The
   "Problem saving" badge opens Settings, and "Sign in to Dropbox again" leaves the page, so reacting to a warning
@@ -71,6 +73,8 @@ Several items need a decision from the user before any code (marked **Decide**).
 ## Read in the code (write the failing test first)
 
 ### R1. The edit box saves over a newer version from another device
+- **With it (from F2, the user's choice 2026-12-23):** an open edit is lost when the journal leaves the screen; decide
+  whether to keep it, together with what happens when the entry changed or was deleted meanwhile.
 `EntryItem` copies text, photos and time when Edit is pressed (31, 51-57) and nothing refreshes them. `updateEntry`
 (`db.ts` 98-108) stamps the save after whatever the database holds, so it always wins, also when the other device's
 change arrived while the box was open, and also when nothing was typed (the old text differs). Photos added or a time

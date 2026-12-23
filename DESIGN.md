@@ -194,6 +194,14 @@ empty day, otherwise a minute after the day's latest entry, then a minute after 
 entry as written later and the file format has no new syntax**; it lands in that day's file like any other. Known side
 effect: such entries count as midday in the week review's time of day. Notes ignore the switch.
 
+**The unsaved new entry** (`src/lib/draft.ts`, 2026-12-23): what is in the entry box (text, Track name, "Note about", mode,
+catch-up day and time, photo references) is kept as it changes, in memory and in `localStorage` (`entryDraft`), so it survives
+the box leaving the screen and a restart. It never syncs, and it is removed when the entry is saved or the box is empty (a
+picked day alone is not kept). `App` holds its photo list (`useEntryDraftImages`), so a photo still being prepared is not lost
+either. Text shared from another app goes below it. Its photos are never removed as unused (`removeLocalImagesUnlessUsed`).
+Start over forgets it on the device that starts over; a device that follows keeps it, photos included. Not covered: an open
+edit of an existing entry.
+
 Other local data lives in the Dexie `meta` table: `savedSearches`, `recentSearches`, `storage` (active backend id +
 config, e.g. a folder handle), `sync:<backendId>` (file revisions from the last sync), `images:<backendId>` (image
 paths confirmed in that storage), `originalsLimit` (the cache limit in bytes, 0 = none). `blobs` rows also carry `usedAt` (last opened, for the original cache). The theme and the journal layout (`journalLayout`: `cards` or `stream`) are in `localStorage`.

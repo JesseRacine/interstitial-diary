@@ -3,6 +3,7 @@ import { addEntry } from '../lib/db'
 import { enterAction, hasCoarsePointer } from '../lib/dom'
 import { clockLabel } from '../lib/clock'
 import { dayGaps, nextCatchUpTime } from '../lib/catchUp'
+import { type CaptureMode, readDraft, withShared, writeDraft } from '../lib/draft'
 import { addDays, dayKey, extractTags, shortDayLabel, timeLabel } from '../lib/entry'
 import { useAutoGrow, useCoarsePointer } from '../lib/hooks'
 import { oneAtATime } from '../lib/oneAtATime'
@@ -13,7 +14,7 @@ import { parseTrackingTitle, trackingEntryText } from '../lib/tracking'
 import type { TagStat } from '../search/engine'
 import { AttachButton, DraftChips } from './DraftImages'
 import { Suggestions, useTagAutocomplete } from './text'
-import { useDraftImages, useImageInput } from './useDraftImages'
+import { type DraftImages, useImageInput } from './useDraftImages'
 
 function useClock() {
   const [now, setNow] = useState(Date.now())
@@ -24,8 +25,6 @@ function useClock() {
   return now
 }
 
-type Mode = 'entry' | 'track' | 'note'
-
 /** "HH:MM" (what a time field holds) on a day (`2026-11-25`) as a timestamp, or null when it is not a time. */
 function timeOn(day: string, hhmm: string): number | null {
   const m = /^(\d{2}):(\d{2})$/.exec(hhmm)
@@ -34,7 +33,9 @@ function timeOn(day: string, hhmm: string): number | null {
   return new Date(y, mo - 1, d, Number(m[1]), Number(m[2])).getTime()
 }
 
-export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, inputRef, initialText = '', onPrefilled, writeFor, onWriteForHandled }: {
+export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenNotes, inputRef, initialText = '', onPrefilled, writeFor, onWriteForHandled }: {
+  /** The draft's photos (held by App: see useEntryDraftImages). */
+  photos: DraftImages
   tagStats: TagStat[]
   /** A request to switch the box to a past day (refused for today or later). */
   writeFor?: { day: string; n: number } | null
@@ -48,24 +49,27 @@ export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, in
   /** Open the page of a person or place (the "Open" link after saving a note). */
   onOpenNotes?: (key: string) => void
   inputRef: React.RefObject<HTMLTextAreaElement | null>
-  /** Text to start with (shared from another app); only read when the box first appears. */
+  /** Text shared from another app, added below an unsaved draft; only read when the box first appears. */
   initialText?: string
   /** Called once the box has taken `initialText`, so the owner can forget it (coming back later starts empty). */
   onPrefilled?: () => void
 }) {
-  const [text, setText] = useState(initialText)
-  const [caret, setCaret] = useState(initialText.length)
+  // What was in the box when it last left the screen, or when the app was closed (lib/draft.ts).
+  const [kept] = useState(readDraft)
+  const [text, setText] = useState(() => withShared(kept.text, initialText))
+  const [caret, setCaret] = useState(text.length)
   const now = useClock()
   const coarse = useCoarsePointer()
   const ac = useTagAutocomplete(text, caret, tagStats, lastEvent)
   // Track mode: the box writes a tracked item (a name, a note, one photo; see lib/tracking.ts) instead of a plain entry.
   // Note mode: the box writes a note on a person or place (a fact with no day, text only; see lib/notes.ts).
-  const [mode, setMode] = useState<Mode>('entry')
+  const [mode, setMode] = useState<CaptureMode>(kept.mode)
   const track = mode === 'track'
   const noting = mode === 'note'
-  const [name, setName] = useState('')
+  const [name, setName] = useState(kept.name)
   const nameRef = useRef<HTMLInputElement>(null)
-  const draft = useDraftImages([], track ? 1 : undefined)
+  const max = track ? 1 : photos.max
+  const draft: DraftImages = { ...photos, max, add: (files) => photos.add(files, max) }
   const focus = () => inputRef.current?.focus()
   const input = useImageInput(draft, focus)
   useEffect(() => { if (track) nameRef.current?.focus() }, [track])
@@ -74,8 +78,8 @@ export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, in
   const tooManyPhotos = draft.images.length > 1 // a tracked item keeps one photo: remove the extras before tracking
 
   // The Note form's "Note about" field (lib/noteTarget.ts).
-  const [who, setWho] = useState('')
-  const [whoPicked, setWhoPicked] = useState(false) // a suggestion was just taken: hide the list until the field changes
+  const [who, setWho] = useState(kept.who)
+  const [whoPicked, setWhoPicked] = useState(!!kept.who) // a suggestion was just taken: hide the list until the field changes
   const [whoSel, setWhoSel] = useState(0)
   const whoRef = useRef<HTMLInputElement>(null)
   const known = useMemo(() => tagStats.filter((t) => canHaveNotes(t.tag)).map((t) => t.tag), [tagStats])
@@ -103,7 +107,7 @@ export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, in
   }
   const leaveMode = () => { setMode('entry'); focus() }
 
-  const pending = useRef<number | null>(initialText ? initialText.length : null) // caret at the end of shared text
+  const pending = useRef<number | null>(text ? text.length : null) // caret at the end of a kept draft or shared text
   useEffect(() => { if (initialText) onPrefilled?.() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (pending.current !== null && inputRef.current) {
@@ -123,11 +127,12 @@ export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, in
   // Text is required, even with photos; wait until every photo is stored. A tracked item needs a name; its note is optional.
   // A note needs who or where it is about, and the fact.
   const noteKey = target && 'key' in target ? target.key : null
-  // Catch-up: a picked past day (null = today). Sticky until "Back to today"; kept in state, not saved, so reopening starts on Today.
+  // Catch-up: a picked past day (null = today). Sticky until "Back to today"; kept only along with an unsaved draft, so
+  // otherwise reopening starts on Today.
   // A note is a fact with no day, so the switch does not apply to it.
-  const [day, setDay] = useState<string | null>(null)
-  const [timeStr, setTimeStr] = useState('')
-  const [exact, setExact] = useState<number | null>(null) // the guess to the millisecond (near midnight); used while the field still shows it
+  const [day, setDay] = useState<string | null>(kept.day)
+  const [timeStr, setTimeStr] = useState(kept.time)
+  const [exact, setExact] = useState<number | null>(kept.exact) // the guess to the millisecond (near midnight); used while the field still shows it
   const [timeError, setTimeError] = useState('')
   const yesterday = addDays(dayKey(now), -1)
   const catching = day !== null && !noting
@@ -151,6 +156,8 @@ export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, in
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [writeFor?.n])
   const at = catching && day ? (exact !== null && timeLabel(exact) === timeStr ? exact : timeOn(day, timeStr)) : null
+
+  useEffect(() => { writeDraft({ mode, text, name, who, day, time: timeStr, exact }) }, [mode, text, name, who, day, timeStr, exact])
 
   const canSave = (track ? !('error' in parsedName) : noting ? !!noteKey && !!text.trim() : !!text.trim()) && !draft.busy && (!catching || at !== null)
   const openGap = (g: { at: number }) => { setGuess(g.at); focus() }
@@ -183,6 +190,7 @@ export function Capture({ tagStats, entries, lastEvent, onSaved, onOpenNotes, in
     if (catching && day) { // keep the order written: the next one follows this one
       setGuess(nextCatchUpTime(day, dayTimes, saved.createdAt))
     }
+    writeDraft({ mode: 'entry', text: '', name: '', who: '', photos: [] }) // now, not after a render: the box may be gone from the screen already
     setText('')
     setCaret(0)
     draft.reset()
