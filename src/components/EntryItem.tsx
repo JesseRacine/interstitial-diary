@@ -11,6 +11,8 @@ import { useAutoGrow, useCoarsePointer } from '../lib/hooks'
 import { isNote } from '../lib/notes'
 import { type EditBase, addLatePhotos, dropEdit, hasEdit, keepEdit, markOpen, readEdit, subscribe } from '../lib/openEdits'
 import { NewerVersion } from './NewerVersion'
+import { OldVersionsOf } from './OldVersions'
+import { useHasOldVersion } from './oldVersionsContext'
 import { EntryText } from './text'
 import { useDraftImages, useImageInput } from './useDraftImages'
 
@@ -42,6 +44,8 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
   const images = entryImages(entry)
   const unfinished = useSyncExternalStore(subscribe, () => hasEdit(entry.id)) // kept in openEdits.ts
   const [newer, setNewer] = useState<Entry | null>(null)
+  const hasOld = useHasOldVersion(entry.id)
+  const [showOld, setShowOld] = useState(false)
   const [when, setWhen] = useState(() => toDateTimeInput(entry.createdAt))
   const [clock, setClock] = useState(0) // "now" as of the last time the field changed (the time check must not read the clock while rendering)
   const picked = fromDateTimeInput(when)
@@ -110,6 +114,7 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
       <span className="spacer" />
       {!editing && (
         <span className="entry-actions">
+          {hasOld && <button type="button" className="ghost" aria-expanded={showOld} onClick={() => setShowOld(!showOld)}>Older version</button>}
           <button type="button" className="ghost" onClick={startEdit}>{unfinished ? 'Continue editing' : 'Edit'}</button>
           <button type="button" className="ghost danger" onClick={remove}>Delete</button>
         </span>
@@ -165,6 +170,7 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
         </>
       )}
       {bubble && meta}
+      {hasOld && showOld && !editing && <OldVersionsOf entry={entry} />}
     </article>
   )
 }

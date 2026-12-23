@@ -170,7 +170,7 @@ export async function removeUnusedImages(
 export interface EraseLocal {
   pending(): Promise<UnusedImage[]>
   savePending(list: UnusedImage[]): Promise<void>
-  draft(): ReadonlySet<string> // photos on the unsaved new entry
+  draft(): ReadonlySet<string> | Promise<ReadonlySet<string>> // photos on the unsaved new entry, and of old versions of entries
   /** Like CleanupLocal.removeLocal, but also skips photos of deleted entries that can still be restored, and the draft's. */
   removeLocal(hashes: string[]): Promise<string[]>
 }
@@ -212,7 +212,7 @@ export async function erasePhotos(
 
   const used = new Set<string>()
   for (const e of await entries()) if (!e.purged) for (const i of entryImages(e)) used.add(i.hash)
-  const draft = local.draft()
+  const draft = await local.draft()
   const storage = supportsBlobRemoval(store) ? store : null
   const wait: UnusedImage[] = []
   const gone: UnusedImage[] = [] // out of storage: safe to drop here

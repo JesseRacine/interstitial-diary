@@ -57,7 +57,7 @@ describe('db with images', () => {
     const legacy = await m.db.entries.get('legacy')
     expect(legacy?.text).toBe('written before images existed #old')
     expect(entryImages(legacy!)).toEqual([])
-    expect(m.db.verno).toBe(3)
+    expect(m.db.verno).toBe(4)
   })
 
   it('recalculates tags on upgrade without marking the entry changed, so nothing syncs', async () => {

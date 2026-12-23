@@ -8,6 +8,7 @@ import type { EditBase, OpenEdit } from './openEdits'
 import { scrubEntry } from './purge'
 import { isAllowedTime, retimeEntry, retimedCreatedAt } from './retime'
 import { type TrackingState, setTrackingState } from './tracking'
+import { type OldVersion, expiredBefore, oldVersion, withOldPhotos, worthKeeping } from './versions'
 
 export interface Meta {
   key: string
@@ -41,6 +42,7 @@ class DiaryDB extends Dexie {
   meta!: Table<Meta, string>
   thumbs!: Table<ThumbRow, string>
   blobs!: Table<BlobRow, string>
+  versions!: Table<OldVersion, string>
 
   constructor() {
     super('interstitial-diary')
@@ -65,6 +67,8 @@ class DiaryDB extends Dexie {
             e.tags = extractTags(e.text)
           }),
       )
+    // v4: old versions of entries (versions.ts).
+    this.version(4).stores({ versions: 'key, entryId, replacedAt' })
   }
 }
 
@@ -206,16 +210,81 @@ export async function restoreEntry(id: string): Promise<boolean> {
 }
 
 /**
- * Erase these deleted entries' text and photo references on this device for good (see purge.ts). Only entries that are
+ * Save what a sync brought in. An entry that was changed here since the sync began (`base`: id -> updatedAt then) is left
+ * alone. A version whose text or photos are replaced is kept as an old version, in the same transaction; an entry that was
+ * erased for good takes its old versions with it.
+ */
+export async function applySynced(updates: Entry[], base: ReadonlyMap<string, number>): Promise<void> {
+  await db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
+    const current = await db.entries.bulkGet(updates.map((u) => u.id))
+    const now = Date.now()
+    const put: Entry[] = []
+    const kept: OldVersion[] = []
+    updates.forEach((u, i) => {
+      const old = current[i]
+      if (old?.updatedAt !== base.get(u.id)) return
+      put.push(u)
+      if (old && worthKeeping(old, u)) kept.push(oldVersion(old, 'sync', now))
+    })
+    await db.versions.bulkPut(kept)
+    await db.entries.bulkPut(put)
+    const erased = put.filter((e) => e.purged).map((e) => e.id)
+    if (erased.length) await dropVersions(await db.versions.where('entryId').anyOf(erased).toArray())
+  })
+}
+
+/** Delete these old versions, and their photos from this device unless something else uses them. */
+async function dropVersions(rows: OldVersion[]): Promise<void> {
+  if (!rows.length) return
+  await db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
+    await db.versions.bulkDelete(rows.map((v) => v.key))
+    await removeLocalImagesUnlessUsed(rows.flatMap((v) => (v.images ?? []).map((i) => i.hash)), { keepRestorable: true })
+  })
+}
+
+export async function deleteVersion(key: string): Promise<void> {
+  const v = await db.versions.get(key)
+  if (v) await dropVersions([v])
+}
+
+/** Delete the old versions whose time is up (KEEP_DAYS). */
+export async function expireVersions(now = Date.now()): Promise<void> {
+  await dropVersions(await db.versions.where('replacedAt').belowOrEqual(expiredBefore(now)).toArray())
+}
+
+/**
+ * Give an entry the text and photos of an old version again: an ordinary edit, so it wins on every device. The version it
+ * replaces is kept in its place. The entry's time stays, and a deleted entry comes back. False when there is nothing to
+ * bring back, or the entry was erased for good.
+ */
+export async function bringBack(key: string): Promise<boolean> {
+  return db.transaction('rw', db.entries, db.versions, async () => {
+    const v = await db.versions.get(key)
+    const e = v && (await db.entries.get(v.entryId))
+    if (!v || !e || e.purged) return false
+    if (worthKeeping(e, v)) await db.versions.put(oldVersion(e, 'here', Date.now()))
+    await db.entries.put({ ...editEntry(e, { text: v.text, images: v.images ?? [] }), deleted: 0 })
+    await db.versions.delete(key)
+    return true
+  })
+}
+
+/** Every entry with the photos of its old versions added (see withOldPhotos). */
+export const entriesWithOldPhotos = (): Promise<Entry[]> =>
+  db.transaction('r', db.entries, db.versions, async () => withOldPhotos(await db.entries.toArray(), await db.versions.toArray()))
+
+/**
+ * Erase these deleted entries' text, old versions and photo references on this device for good (see purge.ts). Only entries that are
  * deleted and not yet erased. With `requireSynced` (a storage is connected) also only ones whose deletion has already
  * synced (`dirty: 0`): otherwise the tombstone would never reach the storage and another device would bring the entry
  * back. The scrubbed rows are marked dirty so the next sync lists them in purged.json. Returns how many were erased.
  * The caller removes the entries' photos first (storage/manager.ts), because afterwards nothing names them.
  */
 export async function purgeLocal(ids: string[], requireSynced: boolean): Promise<number> {
-  return db.transaction('rw', db.entries, async () => {
+  return db.transaction('rw', db.entries, db.versions, async () => {
     const rows = (await db.entries.bulkGet(ids)).filter((e): e is Entry => !!e && !!e.deleted && !e.purged && !(requireSynced && e.dirty))
     await db.entries.bulkPut(rows.map((e) => ({ ...scrubEntry(e), dirty: 1 as const })))
+    await db.versions.where('entryId').anyOf(rows.map((e) => e.id)).delete()
     return rows.length
   })
 }
@@ -315,15 +384,15 @@ export async function localImageSizes(hash: string): Promise<{ original: number;
 }
 
 /**
- * Remove these photos' original and thumbnail from this device, but NOT any that a live entry or the unsaved new entry
- * (lib/draft.ts) uses. The check and the delete are one transaction, so an entry saved a moment ago (even with a photo
+ * Remove these photos' original and thumbnail from this device, but NOT any that a live entry (or an old version of it) or
+ * the unsaved new entry (lib/draft.ts) uses. The check and the delete are one transaction, so an entry saved a moment ago (even with a photo
  * attached just now) can't lose its photo. `keepRestorable`: also keep those of deleted entries that can still be
- * restored. Only for storage/cleanup.ts. Returns the hashes removed.
+ * restored. Only for storage/cleanup.ts and dropVersions. Returns the hashes removed.
  */
 export async function removeLocalImagesUnlessUsed(hashes: string[], opts: { keepRestorable?: boolean } = {}): Promise<string[]> {
-  return db.transaction('rw', db.entries, db.blobs, db.thumbs, async () => {
+  return db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
     const live = draftPhotoHashes()
-    await db.entries.each((e) => { if (!e.deleted || (opts.keepRestorable && !e.purged)) for (const i of e.images ?? []) live.add(i.hash) })
+    for (const e of await entriesWithOldPhotos()) if (!e.deleted || (opts.keepRestorable && !e.purged)) for (const i of e.images ?? []) live.add(i.hash)
     const drop = hashes.filter((h) => !live.has(h))
     await db.blobs.bulkDelete(drop)
     await db.thumbs.bulkDelete(drop)
@@ -373,14 +442,15 @@ export async function photoUsage(): Promise<PhotoUsage> {
 }
 
 /**
- * "Start over" on this device: delete every entry (incl. deleted ones' tombstones), every photo original and
+ * "Start over" on this device: delete every entry (incl. deleted ones' tombstones and old versions), every photo original and
  * thumbnail, and what was remembered about syncing them (`sync:*`, `images:*`, `erase:*`). Settings, the chosen storage and the
  * backup/reminder dates stay. Can't be undone; only storage/manager.ts calls it, after the user confirmed or after
  * another device started over. The photos in `keep` stay (the unsaved new entry's), marked as not in storage.
  */
 export async function eraseLocalJournal(keep: ReadonlySet<string> = new Set()): Promise<void> {
-  await db.transaction('rw', db.entries, db.blobs, db.thumbs, db.meta, async () => {
+  await db.transaction('rw', [db.entries, db.versions, db.blobs, db.thumbs, db.meta], async () => {
     await db.entries.clear()
+    await db.versions.clear()
     await db.blobs.where('hash').noneOf([...keep]).delete()
     await db.blobs.toCollection().modify({ onRemote: 0 })
     await db.thumbs.where('hash').noneOf([...keep]).delete()

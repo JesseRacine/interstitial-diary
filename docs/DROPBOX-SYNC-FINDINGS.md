@@ -90,6 +90,9 @@ changed on the other device are undone too. **Decide:** refuse or warn when the 
 or refresh an untouched box.
 
 ### R2. A device that could not sync shows old text, and editing it wins
+- **First half fixed 2026-12-23** (the user chose: keep replaced versions, 30 days; DESIGN.md "Replaced versions"). **Still
+  open:** a hint that this device has not synced since a given time. The text below is how it was at build 26.
+
 "Newest wins" by the device's own clock (`lib/merge.ts` 33-40), nothing is merged and the loser is kept nowhere. A
 phone that failed to sync for weeks shows old versions; adding one word makes that the newest everywhere. Nothing at
 the entry says the device is behind. **Decide:** keep the losing version somewhere (a local "replaced versions" list),

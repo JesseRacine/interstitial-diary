@@ -5,6 +5,7 @@ import { DeletedEntriesCard } from './DeletedEntriesCard'
 import { ExportCard } from './ExportCard'
 import { TEXT_SIZES, type TextSize } from '../lib/prefs'
 import { ManualCard } from './ManualCard'
+import { OldVersionsCard } from './OldVersions'
 import { PhotoStorageCard } from './PhotoStorageCard'
 import { StartOverCard } from './StartOverCard'
 import { StorageCard } from './StorageCard'
@@ -63,6 +64,8 @@ export function SettingsView({ entries, theme, setTheme, showGaps, setShowGaps, 
       <ExportCard entries={entries} tagCount={tagCount} />
 
       <DeletedEntriesCard />
+
+      <OldVersionsCard />
 
       <StartOverCard entries={entries} />
 

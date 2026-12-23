@@ -406,6 +406,27 @@ describe('manager: delete permanently', () => {
     expect(store.blobs.size).toBe(0)
   })
 
+  it('erases old versions of the entry with their photos; a live entry’s old version keeps its photo', async () => {
+    const B = { ...PHOTO, hash: 'bbbbbbbbbbbbbbbb' }
+    const store = await connectedWith([makeEntry('secret', DAY, 'e1', [PHOTO, B]), makeEntry('mine', DAY + 1, 'e2', [B])])
+    for (const { hash } of [PHOTO, B]) {
+      store.blobs.set(`2026/images/${hash}.jpg`, new Blob(['a']))
+      await dbm.db.blobs.put({ hash, blob: new Blob(['a']), mime: 'image/jpeg', size: 1, onRemote: 1, addedAt: 1 })
+    }
+    const path = '2026/2026-11-08.md' // another device wrote both entries anew, without photos
+    const theirs = ['e1', 'e2'].map((id, i) => `## 09:00 <!-- id:${id} created:${DAY + i} updated:${Date.now() + 1000} -->\ntheirs\n`).join('\n')
+    store.files.set(path, { content: `# Sunday, 8 November 2026\n\n${theirs}`, rev: 'other-device' })
+    await m.syncNow({ force: true })
+    expect((await row('e1'))!.text).toBe('theirs')
+    expect((await dbm.db.versions.toArray()).map((v) => v.text).sort()).toEqual(['mine', 'secret'])
+
+    await dbm.deleteEntry('e1')
+    expect(await m.purgeDeleted(['e1'])).toBe(1)
+    expect((await dbm.db.versions.toArray()).map((v) => v.text)).toEqual(['mine'])
+    expect(await dbm.db.blobs.toCollection().primaryKeys()).toEqual([B.hash])
+    expect([...store.blobs.keys()]).toEqual([`2026/images/${B.hash}.jpg`])
+  })
+
   it('erased on another device: this one drops the photo from its database and from storage', async () => {
     const store = await connectedWith([makeEntry('secret', DAY, 'e1', [PHOTO])])
     store.blobs.set('2026/images/aaaaaaaaaaaaaaaa.jpg', new Blob(['a']))

@@ -1,8 +1,8 @@
 import { liveQuery } from 'dexie'
 import { useSyncExternalStore } from 'react'
 import {
-  db, eraseLocalJournal, evictOriginalsToLimit, getMeta, localImageSizes, purgeLocal, removeLocalImagesUnlessUsed, saveFetchedOriginal,
-  setMeta, touchOriginal,
+  applySynced, db, entriesWithOldPhotos, eraseLocalJournal, evictOriginalsToLimit, expireVersions, getMeta, localImageSizes, purgeLocal,
+  removeLocalImagesUnlessUsed, saveFetchedOriginal, setMeta, touchOriginal,
 } from '../lib/db'
 import { clearDraft, draftPhotoHashes } from '../lib/draft'
 import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
@@ -25,11 +25,7 @@ import { type FileStore, type LocalStore, type SyncReport, type SyncState, suppo
 /** The real LocalStore: the Dexie database. */
 export const dexieLocal: LocalStore = {
   snapshot: () => db.entries.toArray(),
-  apply: (updates, base) =>
-    db.transaction('rw', db.entries, async () => {
-      const current = await db.entries.bulkGet(updates.map((u) => u.id))
-      await db.entries.bulkPut(updates.filter((u, i) => current[i]?.updatedAt === base.get(u.id)))
-    }),
+  apply: applySynced,
 }
 
 /** The image side of the Dexie database, for the image passes (`forgetStored` and `erase` depend on the storage: see imagesFor). */
@@ -43,9 +39,9 @@ export const dexieImages: Omit<ImageLocal, 'forgetStored' | 'erase'> = {
   thumbnail: makeThumbnail,
 }
 
-/** The photo cleanup's view of the Dexie database. */
+/** The photo cleanup's view of the Dexie database: a photo of an entry's old version counts as the entry's own. */
 const dexieCleanup: CleanupLocal = {
-  snapshot: () => db.entries.toArray(),
+  snapshot: entriesWithOldPhotos,
   localSizes: localImageSizes,
   removeLocal: removeLocalImagesUnlessUsed,
 }
@@ -125,7 +121,8 @@ const imagesFor = (id: string): ImageLocal => ({
   erase: {
     pending: () => getMeta<UnusedImage[]>(eraseKey(id), []),
     savePending: (list) => (list.length ? setMeta(eraseKey(id), list) : db.meta.delete(eraseKey(id))),
-    draft: draftPhotoHashes,
+    // Photos of old versions wait like the draft's: they stay in storage too until the old version is gone.
+    draft: async () => new Set([...draftPhotoHashes(), ...(await db.versions.toArray()).flatMap((v) => (v.images ?? []).map((i) => i.hash))]),
     removeLocal: (hashes) => removeLocalImagesUnlessUsed(hashes, { keepRestorable: true }),
   },
 })
@@ -324,7 +321,7 @@ export async function purgeDeleted(ids: string[]): Promise<number> {
   await bringEntriesUpToDate()
   const synced = !!state.backendId
   const count = await exclusive(async () => {
-    const all = await db.entries.toArray()
+    const all = await entriesWithOldPhotos()
     const wanted = new Set(ids)
     const target = all.filter((e) => wanted.has(e.id) && e.deleted && !e.purged && !(synced && e.dirty))
     if (!target.length) return 0
@@ -478,7 +475,10 @@ export async function initStorage() {
     const unsaved = await dexieImages.unsaved()
     return unsaved.length ? imagesWaiting(await db.entries.toArray(), new Set(unsaved)) : 0
   }).subscribe({ next: (n) => set({ imagesWaiting: n }) })
+  const expire = () => void expireVersions().catch((e) => console.warn('Could not remove old versions:', e))
+  expire()
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') expire()
     if (document.visibilityState === 'visible') void pickUpOtherTab().then(() => syncNow())
     else void syncNow()
   }) // flush when hidden, pull when shown

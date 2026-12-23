@@ -193,7 +193,19 @@ another window), nothing is written: the box shows the newer version with **Keep
 and what was typed stays in it. "Mine" replaces the version shown as a whole (time and photos too); if yet another one arrived
 since, it stops again. No question when nothing was changed in the box (it closes, the newer version stays) or when both
 say the same. The check and the save are one transaction. A note's box does the same for its fact. Not covered: two
-devices that both saved before they synced (last write wins, as always).
+devices that both saved before they synced (last write wins; the version it replaces is kept, below).
+
+**Replaced versions** (`src/lib/versions.ts`, `applySynced` and `bringBack` in `db.ts`, `OldVersions.tsx`; 2026-12-23): when
+a sync replaces an entry's text or photos with a newer version, the old one is kept in the `versions` table on that device, in
+the same transaction. It never syncs and is not in the files or Export. Settings > **Replaced versions** lists them (Show
+compares with the current text), and an entry that has one gets an **Older version** button.
+- The copy is on the device whose text was replaced, not on the one whose edit won. Your own edits on one device make none.
+- **Bring back** is an ordinary edit (it wins everywhere) of text and photos; the time stays, a deleted entry comes back, and
+  the version it replaces goes into the list.
+- Gone after `KEEP_DAYS` (30) from the replacement (`expireVersions`: at start and when the app comes into view), with
+  Delete, with "Delete permanently" of the entry (on every device, at its next sync), and with Start over.
+- Its photos count as the entry's own wherever photos are cleaned up (`withOldPhotos`). When a copy goes, photos nothing else
+  uses leave this device; files in storage are not touched by that.
 
 **Unfinished edits** (`src/lib/openEdits.ts`, `UnfinishedEdits.tsx`; 2026-12-23): what is in an edit box (text, photo
 references, picked time, and the version it started from) is kept as it changes, in memory and in `localStorage`

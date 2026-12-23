@@ -14,6 +14,7 @@ import { StorageBadge } from './components/StorageCard'
 import { initStorage } from './storage/manager'
 import { TagsView } from './components/TagsView'
 import { TrackingView } from './components/TrackingView'
+import { OldVersionsContext } from './components/oldVersionsContext'
 import { UnfinishedEdits } from './components/UnfinishedEdits'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { useEntryDraftImages } from './components/useDraftImages'
@@ -50,6 +51,7 @@ export default function App() {
   const journal = useMemo(() => journalEntries(entries), [entries])
   const saved = useLive<string[]>(() => getMeta('savedSearches', []), [], [])
   const recent = useLive<string[]>(() => getMeta('recentSearches', []), [], [])
+  const oldVersions = useLive<ReadonlySet<string>>(async () => new Set((await db.versions.orderBy('entryId').uniqueKeys()) as string[]), [], new Set())
   const index = useMemo(() => buildIndex(entries), [entries])
   const tagStats = useMemo(() => computeTagStats(entries), [entries])
   const events = useMemo(() => computeEvents(journal), [journal])
@@ -216,6 +218,7 @@ export default function App() {
   return (
     <OpenEventContext.Provider value={openEvent}>
     <OpenTrackingContext.Provider value={openTracking}>
+    <OldVersionsContext.Provider value={oldVersions}>
     <div className={`app${(view === 'journal' || view === 'photos') && !searching ? ' fill' : ''}${typing ? ' typing' : ''}`}>
       {/* Phone, keyboard up: the header, search and date row are hidden (index.css) and this thin bar stands in for them. */}
       {typing && (
@@ -286,6 +289,7 @@ export default function App() {
       <UpdatePrompt />
       <DialogHost />
     </div>
+    </OldVersionsContext.Provider>
     </OpenTrackingContext.Provider>
     </OpenEventContext.Provider>
   )

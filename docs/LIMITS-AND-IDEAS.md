@@ -11,6 +11,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   written until the edit is saved or canceled (Esc cancels).
 - An edit box closes when its row leaves the screen (scrolling far away, Settings, a tab, a search). What was typed is kept
   (DESIGN.md "Unfinished edits"), but it takes "Continue editing" to go on.
+- Replaced versions (DESIGN.md) are only on the device whose text was replaced. If that device's data was cleared, or it never
+  opens the app again, nobody has the old text. Replaced notes on people and places are listed in Settings only.
 - A new note typed on a person's or place's page (+ Add note) is lost when that page leaves the screen before Save.
 - The unsaved new entry with two windows open: each window has its own, and the last one changed is the one kept for the next
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.

@@ -41,6 +41,7 @@ src/
                         cached originals (touchOriginal, saveFetchedOriginal, evictOriginals*, getOriginalsLimit),
                         photoUsage, localImageSizes, removeLocalImagesUnlessUsed
     draft.ts            the unsaved new entry: kept in memory and localStorage (readDraft, writeDraft, clearDraft, draftPhotoHashes)
+    versions.ts         replaced versions of entries, kept 30 days (KEEP_DAYS, withOldPhotos; saved and brought back in db.ts)
     openEdits.ts        unfinished edits of existing entries and notes, kept the same way (keepEdit, readEdit, dropEdit, waitingEdits)
     catchUp.ts          catch-up entries (catch-up-plan.md): noonOf, nextCatchUpTime (default time for a past day), dayGaps
     markdown.ts         day file <-> entries (the on-disk format, see DESIGN.md)
@@ -119,6 +120,7 @@ src/
     DraftImages.tsx + useDraftImages.ts   photos on a draft (new or edited entry): paste/drop/pick; useImageInput;
                         useEntryDraftImages (the new entry's photos, held by App)
     EntryImages.tsx     photos in a bubble
+    OldVersions.tsx     Settings > Replaced versions, and "Older version" under an entry (oldVersionsContext.ts: which entries have one)
     UnfinishedEdits.tsx  the notice above the search: edits left unfinished, or whose entry was deleted (lib/openEdits.ts)
     NewerVersion.tsx    in an edit box: the newer version that stopped a save, and the choice (EntryItem, NotesSection)
     Thumb.tsx + useThumbUrl.ts   thumbnails via the shared URL cache; "Not synced yet" from manager's missingImages
