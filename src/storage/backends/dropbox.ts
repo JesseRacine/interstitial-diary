@@ -75,6 +75,8 @@ export function makeDropboxBackend(deps: DropboxDeps): StorageBackend<DropboxCon
       return { config, store: storeFor(config), label: LABEL }
     },
 
+    accountOf: (config) => (isConfig(config) && typeof config.accountId === 'string' && config.accountId) || null,
+
     // Needs no network: the access token is fetched by the first call, so an offline start still opens (and the sync
     // reports the error and retries later). A revoked sign-in shows up there as "needs permission".
     async open(config) {

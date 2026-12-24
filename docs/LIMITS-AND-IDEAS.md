@@ -20,6 +20,9 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   Two different edits with exactly the same stamp (only likely with stamps in the future): the one that synced first stays.
   With Dropbox the app warns about a clock that is 5 minutes or more off (DESIGN.md "This device's clock"), but only after a
   day file was sent, and not after a restart until the next one. With a folder nothing can tell.
+- A different Dropbox account is only noticed on a device that used Dropbox before (DESIGN.md "A different account"). A new
+  device, or one whose app data was cleared, has nothing to compare with. The question cannot name either account: the
+  app only knows their ids.
 - A new note typed on a person's or place's page (+ Add note) is lost when that page leaves the screen before Save.
 - The unsaved new entry with two windows open: each window has its own, and the last one changed is the one kept for the next
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.

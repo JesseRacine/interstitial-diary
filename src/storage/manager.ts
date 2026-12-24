@@ -4,6 +4,7 @@ import {
   applySynced, db, entriesWithOldPhotos, eraseLocalJournal, evictOriginalsToLimit, expireVersions, getMeta, localImageSizes, purgeLocal,
   removeLocalImagesUnlessUsed, saveFetchedOriginal, setMeta, touchOriginal,
 } from '../lib/db'
+import { confirmDialog } from '../lib/dialog'
 import { clearDraft, draftPhotoHashes } from '../lib/draft'
 import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
 import { makeThumbnail } from '../lib/imageClient'
@@ -118,6 +119,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 const syncKey = (id: string) => `sync:${id}`
 const imagesKey = (id: string) => `images:${id}` // image paths confirmed to exist in that storage
 const lastSyncKey = (id: string) => `lastSync:${id}` // when a sync with that storage last worked, for after a restart
+const accountKey = (id: string) => `account:${id}` // the account last used there, kept after Stop or a change of storage
 const eraseKey = (id: string) => `erase:${id}` // photos of entries erased for good, still to be removed there and here
 
 const imagesFor = (id: string): ImageLocal => ({
@@ -513,6 +515,34 @@ export async function initStorage() {
   }
 }
 
+/** The account a saved storage belongs to; null for a module without accounts, or when its id is not known. */
+const accountOf = (s: { backendId: string; config: unknown }): string | null =>
+  backendById(s.backendId)?.accountOf?.(s.config as never) ?? null
+
+/**
+ * Save another storage (or none) in place of the current one. The account of the one that goes is kept (only its id), so
+ * a later sign-in with a different account is still noticed.
+ */
+async function replaceSaved(next: SavedStorage | null) {
+  await db.transaction('rw', db.meta, async () => {
+    const old = await getMeta<SavedStorage | null>('storage', null)
+    const account = old && accountOf(old)
+    if (old && account) await setMeta(accountKey(old.backendId), account)
+    if (next) await setMeta('storage', next)
+    else await db.meta.delete('storage')
+  })
+}
+
+/** Whether a finished sign-in is for another account than the one this device last used there. Unknown on either side: no. */
+async function isOtherAccount(backendId: string, config: unknown): Promise<boolean> {
+  const now = accountOf({ backendId, config })
+  if (!now) return false
+  const saved = await getMeta<SavedStorage | null>('storage', null)
+  const current = saved?.backendId === backendId ? accountOf(saved) : null
+  const last = current ?? (await getMeta<string | null>(accountKey(backendId), null))
+  return !!last && last !== now
+}
+
 /**
  * Start using a storage that was just set up: save it, and compare everything afresh against it. Waits for a running
  * sync and lets none start until the switch is complete: a sync with the old storage that ended after this would save
@@ -521,7 +551,7 @@ export async function initStorage() {
 async function adopt(backendId: string, config: unknown, s: FileStore, label: string) {
   await exclusive(async () => {
     const at = Date.now()
-    await setMeta('storage', { backendId, config, connectedAt: at } satisfies SavedStorage)
+    await replaceSaved({ backendId, config, connectedAt: at })
     await setMeta(syncKey(backendId), emptySyncState()) // new location: compare everything afresh
     await forgetStoredPhotos(backendId) // ...and it doesn't have the photos yet
     await db.meta.delete(lastSyncKey(backendId))
@@ -553,7 +583,8 @@ export async function connect(backendId: string) {
 
 /**
  * If this page load is the return from a sign-in page (Dropbox), finish that setup. True when the new storage was
- * adopted; on failure the message is shown and the saved storage (if any) opens as usual. Never throws.
+ * adopted; on failure the message is shown and the saved storage (if any) opens as usual. A sign-in with another account
+ * than before is only adopted after the person says so; until then the saved storage opens as usual too. Never throws.
  */
 async function finishSignInReturn(): Promise<boolean> {
   try {
@@ -564,11 +595,36 @@ async function finishSignInReturn(): Promise<boolean> {
       set({ signInError: r.message })
       return false
     }
+    if (await isOtherAccount(r.backendId, r.config)) {
+      void askOtherAccount(r) // not awaited: the app starts with the old storage while the question is open
+      return false
+    }
     await adopt(r.backendId, r.config, r.store, r.label)
     return true
   } catch (e) {
     set({ signInError: describe(e) })
     return false
+  }
+}
+
+/**
+ * The sign-in was for another account: going on copies this whole journal there and merges it with what is there, so ask
+ * first. The new sign-in is only in memory until a yes: Cancel, Back or closing the app drops it and changes nothing.
+ */
+async function askOtherAccount(r: { backendId: string; config: unknown; store: FileStore; label: string }) {
+  const name = backendById(r.backendId)?.name ?? r.label
+  const yes = await confirmDialog(
+    `This is a different ${name} account than the one this device used before.\n\n`
+    + 'If you go on, your whole journal is copied to this account and merged with any journal already in it. '
+    + 'The files in the other account stay as they are.\n\n'
+    + `Nothing has been copied yet. If you meant the other account, press Cancel, switch accounts on ${name}’s website, and sign in here again.`,
+    { confirmLabel: 'Use this account', danger: true },
+  )
+  if (!yes) return
+  try {
+    await adopt(r.backendId, r.config, r.store, r.label)
+  } catch (e) {
+    set({ signInError: describe(e) })
   }
 }
 
@@ -608,6 +664,6 @@ export async function disconnect() {
   connectedAt = undefined
   clearTimeout(timer)
   missingImages.replace([])
-  await db.meta.delete('storage')
+  await replaceSaved(null)
   set({ backendId: null, label: null, status: 'off', message: null, lastSync: null, lastReport: null, imagesFailed: 0, imageError: null, clockOff: null })
 }

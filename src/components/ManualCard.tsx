@@ -190,6 +190,8 @@ export function ManualCard() {
               another device shows when you switch back to the app.</li>
             <li>When saving fails, the status at the top says why (“No connection”, “Dropbox is full”) and how many changes are still
               waiting; they stay on this device and are sent when it works again. On a phone the same warning shows above the text while you type.</li>
+            <li>If you sign in to a different Dropbox account than before, the app asks first. <strong>Use this account</strong> copies your
+              whole journal there and merges it with what is in it; <strong>Cancel</strong> changes nothing.</li>
             <li><strong>This device hasn’t synced since …</strong> appears when syncing has not worked for a day or more. Entries may be out
               of date here then, so sync first if you can before you change old ones.</li>
             <li><strong>This device’s clock is about … ahead</strong> (or behind) appears with Dropbox when the device&apos;s clock is 5 minutes or

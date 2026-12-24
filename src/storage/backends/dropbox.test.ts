@@ -105,6 +105,14 @@ describe('the Dropbox module', () => {
     expect(await w.backend.open({} as DropboxConfig, false)).toMatchObject({ ok: false, reason: 'unavailable' })
   })
 
+  it('tells which account a saved sign-in belongs to, or null when it does not know', () => {
+    const { accountOf } = world().backend
+    expect(accountOf!({ refreshToken: 'RT-1', accountId: 'dbid:abc' })).toBe('dbid:abc')
+    expect(accountOf!({ refreshToken: 'RT-1', accountId: '' })).toBeNull()
+    expect(accountOf!({ refreshToken: 'RT-1' } as DropboxConfig)).toBeNull()
+    expect(accountOf!(null as unknown as DropboxConfig)).toBeNull()
+  })
+
   it('a revoked sign-in turns into "needs permission" at the next sync', async () => {
     const w = world(() => new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 }))
     const r = await w.backend.open({ refreshToken: 'revoked', accountId: 'x' }, false)

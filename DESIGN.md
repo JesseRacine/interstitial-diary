@@ -446,6 +446,7 @@ interface StorageBackend<Config> { // how the app offers and reopens it
   unsupportedReason(): string | null
   setup(): Promise<{ config, store, label }>          // interactive, runs in a click handler (a sign-in module leaves the page here)
   resumeSetup?(href): Promise<{ config, store, label }> // only sign-in modules: finish setup from the return URL (storage/resume.ts)
+  accountOf?(config): string | null                    // only modules with accounts: a stable id of the account, null = not known
   open(config, interactive): Promise<OpenResult>       // reopen from saved config; may need permission
   insideBrowser?: boolean  // its files live in this browser's own data: local originals are never dropped for it
 }
@@ -499,6 +500,12 @@ device first); "Folder on this computer" can't reach other copies of that folder
 - **Saved config:** `{ refreshToken, accountId }` only; the access token stays in memory, refreshed when about to expire
   or after a 401. A refused refresh (`invalid_grant`, e.g. the app was removed in Dropbox) becomes `NotAllowedError`,
   shown as "Sign in to Dropbox again"; "reconnect" for a sign-in module signs in again (a fresh sync state, safe).
+- **A different account** (2026-12-23; `isOtherAccount`, `askOtherAccount` in `manager.ts`): a finished sign-in is compared with
+  the account this device last used (`accountId`). When they differ, nothing is saved or synced with the new account until
+  the person presses "Use this account"; then the journal is copied there and merged. Cancel, Back or closing the app
+  drops the new sign-in. Meanwhile, and after a Cancel, the old storage goes on as it was. The last account's id (no
+  sign-in, no email) stays in meta `account:<id>` after "Stop", a change of storage and Start over. An id that is not
+  known on either side never blocks a sign-in.
 - **The app:** a **scoped app with App folder access** (`Apps/<app name>/`; the user's app is "Interstitial Journal"),
   scopes `files.metadata.read/write` and `files.content.read/write`, redirect URIs = the hosted address,
   `http://localhost:5173/` and `http://127.0.0.1:5173/`. The App key is public, in `DROPBOX_APP_KEY`; the app secret

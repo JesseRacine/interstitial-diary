@@ -68,3 +68,7 @@
   day file is sent). Chosen by the user. Why: it fixes the cause, and the replaced text is kept for 30 days anyway. Rejected:
   only the written limit, and distrusting stamps far in the future (a device that is behind would distrust good versions, and
   devices could disagree about the winner). Claude's choice while building it: 5 minutes, so small drift does not nag.
+- 2026-12-23: Signing in with a different Dropbox account than before stops and asks before anything is copied, also after
+  "Stop" (the app keeps the last account's id on the device). Chosen by the user. Why: two journals that were merged cannot
+  be taken apart again. Rejected: refusing the other account, and going ahead with only a notice. Claude's choices while
+  building it: Cancel has the focus, closing the app counts as Cancel, and an unknown account id does not block.

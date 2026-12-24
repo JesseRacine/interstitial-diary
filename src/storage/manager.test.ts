@@ -38,6 +38,7 @@ vi.mock('./backends', async () => {
       const account = new URL(href).searchParams.get('code') ?? ''
       return { config: { account }, store: storeOf(`cloud:${account}`), label: `Cloud ${account}` }
     },
+    accountOf: (config) => (config.account === 'unknown' ? null : config.account),
     async open(config, interactive) {
       h.calls.push(`cloud.open ${config.account} ${interactive}`)
       if (h.openRefuses) return { ok: false, reason: 'needs-permission' }
@@ -165,6 +166,114 @@ describe('manager: finishing a sign-in when the page loads again', () => {
     expect(page.replaced).toEqual([])
     expect(h.calls).toEqual(['cloud.open A1 false'])
     expect(m.storageState()).toMatchObject({ backendId: 'cloud', status: 'ok', signInError: null })
+  })
+})
+
+describe('manager: signing in with another account', () => {
+  const FILE = '2026/2026-11-08.md'
+  let dialog: typeof import('../lib/dialog')
+
+  /** This device used account A1 and has an entry; `before` may change the storage before the sign-in starts. */
+  async function usedA1(before: () => Promise<unknown> = async () => {}) {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'cloud', config: { account: 'A1' }, connectedAt: 1 })
+    await dbm.db.entries.put(makeEntry('mine', DAY, 'e1'))
+    await load()
+    await m.initStorage()
+    await before()
+  }
+
+  /** The page loads again on the return from signing in as `account`. */
+  async function returnAs(account: string) {
+    await startedSignIn()
+    await load(`${APP}?code=${account}&state=s`)
+    dialog = await import('../lib/dialog')
+    await m.initStorage()
+  }
+
+  /** The question on screen, which must be there. */
+  function question() {
+    const q = dialog.currentDialog()
+    expect(q?.message).toMatch(/different Cloud account/)
+    return q!
+  }
+
+  it('asks before anything reaches the other account, and goes on with the old one meanwhile', async () => {
+    await usedA1()
+    await returnAs('B2')
+    question()
+    await m.syncNow({ force: true })
+    expect(h.stores['cloud:B2'].files.size).toBe(0)
+    expect(await saved()).toMatchObject({ config: { account: 'A1' }, connectedAt: 1 })
+    expect(m.storageState()).toMatchObject({ backendId: 'cloud', label: 'Cloud A1', status: 'ok', restored: true })
+    expect(page.replaced).toEqual([APP]) // a reload does not try this sign-in again
+  })
+
+  it('Cancel leaves the old storage as it was', async () => {
+    await usedA1()
+    await returnAs('B2')
+    dialog.settleDialog(question(), false)
+    await m.syncNow({ force: true })
+    expect(h.stores['cloud:B2'].files.size).toBe(0)
+    expect(await saved()).toMatchObject({ config: { account: 'A1' }, connectedAt: 1 })
+    expect(m.storageState()).toMatchObject({ label: 'Cloud A1', signInError: null })
+    await returnAs('B2')
+    question() // canceling is not remembered as a yes
+  })
+
+  it('"Use this account" goes on, and that account is the known one from then on', async () => {
+    await usedA1()
+    await returnAs('B2')
+    dialog.settleDialog(question(), true)
+    await until(() => h.stores['cloud:B2'].files.has(FILE), 'synced to the new account')
+    expect(await saved()).toMatchObject({ config: { account: 'B2' } })
+    await returnAs('B2')
+    expect(dialog.currentDialog()).toBeNull()
+    await returnAs('A1')
+    question()
+  })
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['Stop', () => m.disconnect()],
+    ['changing to a folder', () => m.connect('local')],
+    ['changing to a folder and Stop', async () => { await m.connect('local'); await m.disconnect() }],
+    ['Stop and Start over', async () => { await m.disconnect(); await m.startOver() }],
+  ])('also notices after %s', async (_what, before) => {
+    await usedA1(before)
+    const kept = await saved()
+    await returnAs('B2')
+    dialog.settleDialog(question(), false)
+    await m.syncNow({ force: true })
+    expect(h.stores['cloud:B2'].files.size).toBe(0)
+    expect(await saved()).toEqual(kept)
+  })
+
+  it('the same account is not asked about, also after Stop', async () => {
+    await usedA1()
+    await returnAs('A1')
+    expect(dialog.currentDialog()).toBeNull()
+    expect((await saved())?.connectedAt).toBeGreaterThan(1)
+    await m.disconnect()
+    await returnAs('A1')
+    expect(dialog.currentDialog()).toBeNull()
+    expect(m.storageState()).toMatchObject({ label: 'Cloud A1', status: 'ok' })
+  })
+
+  it('an account that cannot be told does not block a sign-in, and does not wipe the one known before', async () => {
+    await usedA1()
+    await returnAs('unknown')
+    expect(dialog.currentDialog()).toBeNull()
+    expect(await saved()).toMatchObject({ config: { account: 'unknown' } })
+    await returnAs('B2')
+    question()
+  })
+
+  it('nothing known here (a first sign-in, or an old sign-in without an id) does not block either', async () => {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'cloud', config: { account: 'unknown' }, connectedAt: 1 })
+    await returnAs('B2')
+    expect(dialog.currentDialog()).toBeNull()
+    expect(await saved()).toMatchObject({ config: { account: 'B2' } })
   })
 })
 

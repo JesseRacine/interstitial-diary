@@ -103,6 +103,11 @@ export interface StorageBackend<Config = unknown> {
    * Called at startup (see storage/resume.ts) only when a sign-in for this module was started.
    */
   resumeSetup?(href: string): Promise<{ config: Config; store: FileStore; label: string }>
+  /**
+   * Only for modules with accounts: a stable id of the account a saved config belongs to, null when it is not known.
+   * The manager compares it at a new sign-in, so another account is never filled with this journal without asking.
+   */
+  accountOf?(config: Config): string | null
   /** Reopen from saved config. With interactive=true it may prompt (e.g. re-grant folder access). */
   open(config: Config, interactive: boolean): Promise<OpenResult>
 }

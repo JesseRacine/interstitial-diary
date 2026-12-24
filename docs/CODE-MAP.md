@@ -99,7 +99,8 @@ src/
     syncAll.ts          one sync run: pushImages -> syncOnce -> erasePhotos -> pullImages (image passes in their own try/catch)
     manager.ts          runtime singleton: active backend, auto-sync, status for the UI, `exclusive` jobs,
                         loadOriginal (lightbox), trimOriginals, applyOriginalsLimit, missingImages,
-                        planImageCleanup / removeImagesOfDeletedEntries
+                        planImageCleanup / removeImagesOfDeletedEntries; isOtherAccount / askOtherAccount (a sign-in
+                        with another account asks first)
     statusText.ts       the status pill's words: why a sync failed (problemKind), what waits, and the warning in the
                         phone's typing bar (typingTrouble)
     memory.ts           in-memory FileStore/LocalStore for tests (and a template for new modules)

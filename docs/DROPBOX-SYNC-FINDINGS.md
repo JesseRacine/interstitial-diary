@@ -123,6 +123,9 @@ editing the same entry can produce equal stamps, and `sync.ts` 92-102 then takes
 hand edit, so the first to sync wins. At least write it down as a limit in `docs/LIMITS-AND-IDEAS.md`.
 
 ### R5. A different Dropbox account is not noticed
+- **Fixed 2026-12-23** (the user chose: stop and ask, and also notice after "Stop"; DESIGN.md "Dropbox notes", "A
+  different account"). The text below is how it was at build 27.
+
 `accountId` is saved in the config (`backends/dropbox.ts` 16, 73-74) and never compared. Signing in again with another
 account uploads the whole journal there and merges with what is there. **Decide:** ask before continuing when the
 account differs from the saved one.
