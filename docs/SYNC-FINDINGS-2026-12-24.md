@@ -135,6 +135,7 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
   full can stay missing in storage then (the cause is a known limit: photo files deleted by hand). **Fixed 2026-12-24:** "Start over didn't finish" in the header and in Settings.
 - **Texts to correct:** the Manual says the website and the installed web app each keep their own copy, but installed from the same browser they share one (DESIGN.md "Two windows of one device"). The
   warning under "Delete permanently" points to Dropbox's "Deleted files"; the old text is in the *version history* of that day's file.
+- **Both text points fixed 2026-12-24** (the line above and the one below; N10 is said in the question too).
 - **Missing in the Manual:** a lost or stolen phone (removing the app's access at Dropbox first means that phone never hears about an erase); how to put an export back (there is no import).
 
 ## Open
