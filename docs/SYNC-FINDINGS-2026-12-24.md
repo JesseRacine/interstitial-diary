@@ -1,6 +1,6 @@
 # Sync interview: findings (2026-12-24, build 33)
 
-_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 is fixed; the rest is not yet. The
+_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 and N11 are fixed; the rest is not yet. The
 interview before this one: [DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)._
 
 **How it was found:** two agents without the code played users (an unlucky traveler, a careful PC user who erases things) and
@@ -109,6 +109,7 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
   is no written way out of this mistake; the Manual could have one (Stop first, export, remove the files on dropbox.com, then sign in to your own account).
 
 ### N11. Photos that did arrive are shown as missing
+- **Fixed 2026-12-24:** each thumbnail goes right after its photo. The test in the `-tests.txt` still fails by design: it closes the app between a photo and its own thumbnail.
 - **What:** all full photos are sent first, then all thumbnails. If the app is closed in between, the other device shows "Not synced yet", later "Photo hasn't arrived", for every photo, also for the
   ones that are safely in storage. Opening one loads it. It makes N1 more likely: the box looks like a mistake.
 - **Evidence:** `wantedFiles` in `storage/attachments.ts` (originals before thumbnails), `pullImages`. Test N11.

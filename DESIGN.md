@@ -430,7 +430,8 @@ the photos are still sent, so a day file that keeps failing does not strand them
    notices: once it is written back, other devices see nothing unusual.
 2. **Push** (`pushImages`): every
    original this device holds is written to each `<year>/images/` folder whose live entries use it, plus
-   `.thumbs/<hash>.webp`. `writeBlob` never overwrites: the same size is accepted, a different file with that name is
+   `.thumbs/<hash>.webp`, photo by photo, the thumbnail right after its photo (N11, 2026-12-24): when the app is closed in between, other
+   devices miss only the photos that did not get through. Not the thumbnail first: it would hide that the photo never came. `writeBlob` never overwrites: the same size is accepted, a different file with that name is
    an error for an original. A thumbnail that is already there counts as done whatever its size, unless it is empty (two devices can make
    different ones of one photo). Paths confirmed in storage are remembered per module (`images:<backendId>` in `meta`), so a quiet sync
    touches no image files. An original is marked `onRemote: 1` once every year copy it needs is confirmed. One without

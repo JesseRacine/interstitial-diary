@@ -180,6 +180,32 @@ describe('pushing images to storage', () => {
     expect((await other.sync(store)).pulled).toMatchObject({ fetched: 1, missing: [] })
   })
 
+  // N11 in docs/SYNC-FINDINGS-2026-12-24.md: all thumbnails used to go last, so every photo looked missing elsewhere.
+  it('when sending breaks off, another device misses only the photos that did not get through', async () => {
+    const { store, log } = loggingStore()
+    const C: ImageRef = { ...A, hash: 'cccccccccccccccc' }
+    const writeBlob = store.writeBlob
+    store.writeBlob = async (p, b) => {
+      if (p.includes(`images/${C.hash}`)) throw new RequestTimeoutError('Dropbox', 120_000)
+      return writeBlob(p, b)
+    }
+    const d = device(
+      [makeEntry('photos', at(2026, 8, 9), 'x', [A, C]), makeEntry('last year', at(2025, 8, 9), 'y', [A])],
+      { [A.hash]: bytes(10), [C.hash]: bytes(10) }, { [A.hash]: bytes(3), [C.hash]: bytes(3) },
+    )
+    const other = device([])
+    expect((await d.sync(store)).images).toMatchObject({ written: 3, pending: 2, stalled: true })
+    expect((await other.sync(store)).pulled).toMatchObject({ fetched: 1, missing: [C.hash] })
+    expect(d.onRemote).toEqual(new Set([A.hash]))
+
+    store.writeBlob = writeBlob
+    await d.sync(store)
+    expect((await other.sync(store)).pulled).toMatchObject({ fetched: 1, missing: [] })
+    expect(log.filter((f) => !f.endsWith('.md'))).toEqual([ // a photo goes before its own thumbnail: a preview must not hide that it never came
+      `2025/images/${A.hash}.jpg`, `2026/images/${A.hash}.jpg`, `.thumbs/${A.hash}.webp`, `2026/images/${C.hash}.jpg`, `.thumbs/${C.hash}.webp`,
+    ])
+  })
+
   it('an ordinary photo failure is not flagged as stalled and the other files are still tried', async () => {
     const store = memoryStore()
     let writes = 0

@@ -15,7 +15,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 33 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 937 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 938 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-24** (both repos, build 32; C1 to C9 are fixed since): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
 - **C9 fixed, 2026-12-24, app repo `510b13e`, pushed, in the build 33 apps.** When closing an export file fails in the Android app, `finish()` in
@@ -302,15 +302,19 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   same way without this change (see N4 under Next steps); the simulation hardly reaches the 30 days, so the tests are what covers this. In the pane on 127.0.0.1:5173 with made-up data, "Files inside this
   browser" and a version 40 days old: it stayed after a reload, one whose photo was stored went; all wordings at phone width, dark. Not tried with two real devices, real
   Dropbox or in the native apps. A photo already deleted by the old rule cannot come back. It counts on a device once that device has the new build.
+- **N11 fixed, 2026-12-24, not pushed** (938 tests). Each photo's thumbnail is sent right after the photo, no longer all thumbnails last, so when the app is closed halfway other
+  devices show "Not synced yet" only for photos that did not get through (`wantedFiles` in `storage/attachments.ts`). What is left: closed between a photo and its own thumbnail, that one
+  photo still looks missing until the next sync of the device that added it, or until it is opened. Failing-then-passing test with stores in memory; `npm run simulate`: 2,000 runs, 1 failed, the known seed 1798137478
+  (see N4). Not tried in the pane (nothing on screen changed), with real Dropbox, on two real devices or in the native apps. It counts once the sending device has the new build.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **1. Fix what the sync interview found. Start here with N11** (all queued by the user, 2026-12-24; N1 is fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
+  **1. Fix what the sync interview found. Start here with N2** (all queued by the user, 2026-12-24; N1 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
      Failing tests, same ids: [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt) (its top says how to run them; move each into the real test file with its fix). The approaches are Claude's
      recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
      Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
      1. **N1: done, not pushed** (see Current state). It was: the only copy of a photo that was never sent can be deleted 30 days after another device took it out of the entry. Never delete a photo that no storage has (`onRemote: 0`) in `dropVersions`
         (`lib/db.ts`); the question in `Lightbox.tsx` says so when the photo has not arrived. To work out: how the person gets rid of such a photo, and what happens with no storage connected (then every photo is `onRemote: 0`).
-     2. **N11** Photos that did arrive show as missing. In `wantedFiles` (`storage/attachments.ts`) send each photo's thumbnail next to the photo itself, not all thumbnails last.
+     2. **N11: done, not pushed** (see Current state). It was: photos that did arrive show as missing. In `wantedFiles` (`storage/attachments.ts`) send each photo's thumbnail next to the photo itself, not all thumbnails last.
      3. **N2 (say first)** Unsent writing in an entry erased elsewhere disappears without a word. Keep that text on the device and ask: save as a new entry, or erase. Also for an open edit box, which changes the choice of
         2026-12-23 that it is forgotten (docs/DECISIONS.md). Start: `applySynced` (`lib/db.ts`), `UnfinishedEdits.tsx`. The erased entry itself must stay erased everywhere.
      4. **N3** "Nothing was erased" can be untrue, and an erase that breaks off does not go on. Write the photos down first (`noteErased`), erase the text, let each sync remove the photos (`erasePhotos`). Start: `purgeDeleted`
@@ -596,3 +600,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: sync interview at build 33 (no code changed, nothing pushed): eleven problems confirmed by tests, written up in docs/SYNC-FINDINGS-2026-12-24.md and queued. Next: N1 (ask the user first).
 - 2026-12-24: Session wrapped up (sync interview done; the user queued all its fixes, two small limits written down instead; no code changed; 930 tests pass; only notes commits are not pushed, build 33 is live). Next: N1, its starting point is under Next steps.
 - 2026-12-24: N1 fixed (old versions with the only copy of a photo stay; honest question before removing a photo that has not arrived). 937 tests pass, not pushed. Next: N11.
+- 2026-12-24: N11 fixed (each thumbnail goes right after its photo). 938 tests pass, not pushed. Next: N2 (say first).

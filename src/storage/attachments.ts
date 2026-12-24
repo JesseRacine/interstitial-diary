@@ -43,7 +43,11 @@ interface Job {
   kind: 'original' | 'thumb'
 }
 
-/** Every file storage should have, for images this device holds. Originals before thumbnails, in a stable order. */
+/**
+ * Every file storage should have, for images this device holds, in a stable order: photo by photo, each followed by its
+ * thumbnail. The app can be closed at any point, and another device calls a photo without a thumbnail missing. The photo
+ * goes first, because a thumbnail alone would hide that the photo never came.
+ */
 async function wantedFiles(local: ImageLocal, erased?: ReadonlySet<string>): Promise<Job[]> {
   const years = new Map<string, Set<string>>() // `${hash}.${ext}` -> years
   for (const e of await local.snapshot()) {
@@ -55,14 +59,13 @@ async function wantedFiles(local: ImageLocal, erased?: ReadonlySet<string>): Pro
       years.set(key, set)
     }
   }
-  const originals: Job[] = []
-  const thumbs: Job[] = []
+  const jobs: Job[] = []
   for (const [key, ys] of [...years].sort()) {
     const [hash, ext] = key.split('.')
-    for (const y of [...ys].sort()) originals.push({ path: imagePath(`${y}-01-01`, { hash, ext }), hash, kind: 'original' })
-    thumbs.push({ path: thumbPath(hash), hash, kind: 'thumb' })
+    for (const y of [...ys].sort()) jobs.push({ path: imagePath(`${y}-01-01`, { hash, ext }), hash, kind: 'original' })
+    jobs.push({ path: thumbPath(hash), hash, kind: 'thumb' })
   }
-  return [...originals, ...thumbs]
+  return jobs
 }
 
 /**
