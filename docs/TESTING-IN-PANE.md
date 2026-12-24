@@ -48,6 +48,11 @@ _Moved out of `CLAUDE.md` on 2026-11-30. Open it before checking a change in the
   `{ access_token: fake.token, expires_in: 3600 }`, save `setMeta('storage', { backendId: 'dropbox', config: { refreshToken:
   'fake', accountId: '' }, connectedAt: 2 })` and dispatch `visibilitychange` on `document`. A `now` that is off shows the clock
   notice. **`disconnect()` before any reload**: the replaced `fetch` is gone then, and the fake sign-in would go to the real Dropbox.
+- **A Dropbox sign-in return without Dropbox** (used 2026-12-23, after the fetch replacement above): make one `fakeDropbox()`
+  per account and let `oauth2/token` answer a `code` with `refresh_token` and `account_id` too. Save `oauth:pending`
+  (`{ backendId: 'dropbox', state: 's', verifier: 'v', redirectUri, startedAt: Date.now() }`), `history.replaceState` to
+  `/?code=A&state=s`, then import `/src/storage/manager.ts?copy=1` (a new number each time) and call its `initStorage()`.
+  Question boxes show in the page, but the header shows the app's own copy of the manager, not this one.
 - **A version from another device**: call `applySynced([newer entry], new Map([[id, the current updatedAt]]))` from `lib/db.ts`.
 - Cleaning up: for a plain journal, `indexedDB.deleteDatabase('interstitial-diary')` then reload worked on 2026-11-30. If the
   pane refuses it: `disconnect()` the module, delete the OPFS entries (`navigator.storage.getDirectory()`), and delete only the

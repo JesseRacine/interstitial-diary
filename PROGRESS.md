@@ -150,8 +150,18 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 51 below can be done on the
     website now; in the Android app and the `.exe` only after that rebuild.
   - **R6 A device that must sign in again undoes Start over** and revives entries whose deletion it never heard of.
-    **Next up, not started.** Start: R6 in the findings doc, then `adopt` in `src/storage/manager.ts` (it deletes `reset:<id>`)
-    and `storage/startOver.ts`. Since R5 the app can tell "the same account again" from "another account" (`isOtherAccount`).
+    **Next up, not started.** The user starts it in a new session (2026-12-23). Read R6 in the findings doc, then `adopt` in
+    `src/storage/manager.ts` (every sign-in ends there: it deletes `reset:<id>` and empties `sync:<id>`, so `resetAction` in
+    `storage/startOver.ts` takes the device for a new one) and `followStartOver`. Idea, not tried: keep `reset:<id>` when it is
+    surely the same account as before; a missing or unknown id must stay "newly connected". `isOtherAccount` (R5) answers
+    false for both "same" and "unknown", so it cannot be used for this as it is.
+    **Ask first** (not decided): (1) after a sign-in to the same account, when the journal was started over meanwhile: clear
+    this device's copy like the others, or ask. Clearing also erases what was written here while signed out and never sent,
+    so asking is proposed. (2) Whether that also counts after Stop and connecting the same account again, or whether Stop
+    makes it a new device as today. (3) The entries whose deletion this device never heard of come back because Start over
+    empties the tombstones: clearing solves it, uploading does not. Tests: "manager: start over" in
+    `src/storage/manager.test.ts` ("a device connecting to a storage that was started over keeps its entries" must keep
+    passing) and `startOver.test.ts`.
   - **R7 A damaged day file is taken for a hand edit** (no damage check). Decide whether a guard is wanted.
   - **Investigate:** O1 can Dropbox show a half-written upload (read its docs); O2 Android Back twice while typing
     (the user's one-minute check on the Pixel); O3 a slow photo holding back text for days (a test); O4 restoring
@@ -321,3 +331,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: Session wrapped up (R4 done, `add3bbc`; not pushed, build 28 would be next). The user starts R5 in a new session.
 - 2026-12-23: R5 fixed and committed locally (`2d53f5c`): a different Dropbox account is asked about before anything is copied, also
   after Stop (the user's choices). Next in the queue: R6 (signing in again undoes Start over).
+- 2026-12-23: Session wrapped up (R5 done, `2d53f5c`; R4 and R5 not pushed, build 28 would be next). The user starts R6 in a new session.
