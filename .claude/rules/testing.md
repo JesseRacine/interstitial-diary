@@ -12,6 +12,8 @@ paths:
   `cleanup.test.ts` do; database code uses `fake-indexeddb` (`lib/db.test.ts`).
 - `manager.ts` is a singleton wired to the browser. `storage/manager.test.ts` tests it with a fresh copy per test
   (`vi.resetModules()`, fake-indexeddb, a fake page, mocked modules): copy that approach, and keep real logic in tested modules.
+- Web Locks (`storage/turns.ts`) are real in Node and shared by everything in the process, so give each device or restarted app its own with
+  `locksOfOneDevice()` (`storage/testLocks.ts`; `load()` in `manager.test.ts` does). Two windows of one device share them. Otherwise one waits for another for ever.
 - `storage/simulate.ts` plays several devices at random (wrong clocks, time zones, failing connections, typing during a sync) on the
   real manager and database, and checks that nothing is lost. `npm test` does 40 runs. A failure names its seed: repeat it step by
   step with `SIM_SEED=123 npx vitest run simulation`. First find out whether the app or the simulation's own account is wrong. A new

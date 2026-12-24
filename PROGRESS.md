@@ -14,8 +14,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 32 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 902 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
-- **Code review, 2026-12-24** (both repos, build 32; report only, no code changed): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
+  "Write for this day"). 909 tests pass (with the local, unpushed C1 fix), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+- **Code review, 2026-12-24** (both repos, build 32; C1 is fixed since, the rest is open): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
 - **C1 fixed, 2026-12-24, committed locally, not pushed** (909 tests). Two windows of one device take turns at syncing, so an
   entry saved in one is no longer left out of the storage by the other (`storage/turns.ts`; DESIGN.md "Two windows of one device"). Text does not wait
@@ -201,7 +201,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Sync simulation, 2026-12-24, pushed with build 32 (`7f13832`)** (tests only, no app code changed; asked for by the user, idea from LogNotes). Up to 4 devices at random on
   the real manager and database, checked against a separate account of what was typed (`storage/simulate.ts`, rules in
   `.claude/rules/testing.md`). 40 runs in `npm test`, thousands with `npm run simulate`. Broke 13 safeguards on purpose: all caught. It does
-  not cover: the screens, unsaved drafts, folders that a sync app delivers late, a switch between storages, the native apps, the real Dropbox.
+  not cover: the screens, unsaved drafts, folders that a sync app delivers late, a switch between storages, two windows on one device, the native apps, the real Dropbox.
   It found four problems, **all fixed since** (what is left of them: docs/LIMITS-AND-IDEAS.md):
   **S1.** devices in different time zones rewrite the same day files for ever: **fixed 2026-12-24, see below**; **S2.** a photo moved across New Year can end up in the wrong year's folder: **fixed 2026-12-24, see below**;
   **S3.** a full photo that only an older version uses is dropped without asking the storage first, also when an entry on
@@ -258,7 +258,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   **First: the fixes from the code review of 2026-12-24** (queued by the user; where, proof and fix idea of each:
   [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 is done, C2 is next. One per turn, in this order:
   1. **C1: two windows syncing at once: done 2026-12-24** (Current state above).
-  2. **C2: Stop in one window does not stop another** (`pickUpOtherTab`, same file; uses C1's two-window test setup, "two windows of one device" in `manager.test.ts`).
+  2. **C2: Stop in one window does not stop another** (`pickUpOtherTab` in `src/storage/manager.ts`). Start: read
+     `.claude/rules/data-safety.md` and C2 in that doc, then write the failing test in `src/storage/manager.test.ts`, in "manager: two windows of one device"
+     (`twoWindows()`, `hold()` are there): `disconnect()` in the first window, save an entry, `syncNow` in the second, and it must not reach the storage.
+     Seen while fixing C1, not tried: `syncNow` can compare the saved `connectedAt` right after `takeTurn` (no other window can be choosing a storage then,
+     because `adopt` runs in `exclusive`; `disconnect` takes no turn). It also matters after another account is chosen in the same module: the window that is
+     behind would save its sync state under the same `sync:<id>` as the new account's. Storage saved by old versions has no `connectedAt`, and an existing
+     test wants such a window to go on. Run `npm run simulate` afterwards.
   3. **C3: a photo pasted or dropped while writing a Note is lost from the note** (`Capture.tsx`).
   4. **C4: thumbnails of different sizes give an error at every sync** (`pushImages` in `storage/attachments.ts`).
   5. **C5 and C6, small screen bugs:** canceling Delete closes a tracked item's page; the Journal tab goes back to an old day.
@@ -512,3 +518,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: pushed as build 32 on the user's request (`e393777`, deploy green), and both apps built from it (run 51611210038) and copied to `builds\`. The user's plan: a full code review, then a new interview, each in a fresh session.
 - 2026-12-24: code review of both repos (nine findings, docs/REVIEW-2026-12-24.md); no code changed, nothing pushed. The user queued the fixes. Next: C1 (two windows syncing at once).
 - 2026-12-24: C1 fixed (two windows of one device take turns at syncing); committed locally, not pushed. Next: C2 (Stop in one window does not stop another).
+- 2026-12-24: Session wrapped up (C1 fixed; 909 tests pass; two commits not pushed, the live site is still build 32). Next: C2, its starting point is under Next steps.
