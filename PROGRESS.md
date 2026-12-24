@@ -13,7 +13,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 31 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 887 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 896 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -228,16 +228,18 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   gone, and its check is stricter: at the end nobody may write any file, for without that it did not notice when the fix was taken out (now most runs
   fail then). 2,000 new runs: none failed. The Manual has a few words about it, not looked at in the pane. Not tried with real Dropbox, two real devices or
   in the native apps. It stops as soon as one of the two devices has the fix (reasoned, not tested).
-- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S1 (`0178f3e`), S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`) and lost photo (`aaacb11`) fixes
-  change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
+- **Erased photo left in another year's folder: fixed 2026-12-24, committed locally, not pushed** (896 tests). "Delete permanently" (on this
+  device and on the others) and "Photos of deleted entries" now look for the photo in every year folder the viewer would try (`inEveryYear` in
+  `storage/cleanup.ts`, with `otherYears`; DESIGN.md "Delete permanently"). It deletes only that exact photo, and only when no entry uses it; six safeguards
+  broken on purpose, all caught. It costs a few more storage requests for each photo removed. The simulation now checks that erased photos are gone
+  from storage: without the fix 1 of 2,000 runs fails, with it none of 2,000, that seed included. What is left: docs/LIMITS-AND-IDEAS.md. Not tried in the pane, with real
+  Dropbox, on two real devices or in the native apps.
+- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S1 (`0178f3e`), S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`), lost photo (`aaacb11`) and erased
+  photo fixes change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **Queued by the user, 2026-12-24, in this order** (fixes before the new feature):
-  1. **An erased photo can stay in storage.** "Delete permanently" (`noteErased`, looks in the folders of `day`, `fileDay` and `prevDay`) and "Photos of deleted
-     entries" (`unusedImages`, looks only in `day`'s, so it also misses `fileDay`: time zones around New Year), both in `src/storage/cleanup.ts`, do not
-     look in the folder of a year the entry was in before (S2). Read in the code only: first a failing test in `cleanup.test.ts`
-     (`npx vitest run src/storage/cleanup.test.ts`). Idea: also look in `otherYears` (`originals.ts`). **It deletes files:** only that exact photo, only when no
-     entry uses it; keep every rule in `.claude/rules/data-safety.md` and mutation-check them. The simulation does not check that erased photos are gone from storage: consider adding it.
+  1. **An erased photo can stay in storage:** done 2026-12-24, see Current state.
   2. **Deleted text can stay readable in another day's file.** An entry moved to another day while another device syncs or edits it, or when the sync breaks
      off, can leave its old copy in the old day's file; once the entry is deleted, the app shows it as deleted but the text stays there until that file is next
      rewritten (docs/LIMITS-AND-IDEAS.md "An old copy of an entry"). Found by the simulation. Start: `syncOnce` in `src/storage/sync.ts` (`seenIn`, `days`): a file it
@@ -482,3 +484,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: S1 fixed (endless rewriting between time zones), committed locally, not pushed. The user chose to leave the file alone. Next in the queue: "Mentioned together with" (ask first).
 - 2026-12-24: Session wrapped up (S2, the lost photo and S1 fixed; 887 tests pass; nothing pushed, the live site is still build 31). Next: "Mentioned together with", to be decided with the user.
 - 2026-12-24: the user wants fixes before the new feature. Queued: the erased photo that stays in storage, then deleted text left in another day's file, then "Mentioned together with".
+- 2026-12-24: fixed: an erased photo could stay in another year's folder in storage. Committed locally, not pushed. Next in the queue: deleted text left in another day's file.

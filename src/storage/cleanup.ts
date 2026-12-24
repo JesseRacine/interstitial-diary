@@ -1,6 +1,7 @@
 import { type Entry, type ImageRef, entryImages } from '../lib/entry'
 import { imagePath, thumbPath } from '../lib/images'
 import { RequestTimeoutError } from './backends/timeout'
+import { otherYears } from './originals'
 import { type FileStore, supportsBlobRemoval } from './types'
 
 /*
@@ -13,8 +14,9 @@ import { type FileStore, supportsBlobRemoval } from './types'
  * - A photo is a candidate only if a DELETED entry this device knows about uses it and NO live entry uses it (anywhere,
  *   in any year). An image the app has never seen referenced (e.g. uploaded by another device whose day file hasn't
  *   arrived yet) is never touched, because nothing here names it.
- * - Only the paths those deleted entries imply are touched: `<year>/images/<hash>.<ext>` for their own years, and
- *   `.thumbs/<hash>.webp`. Names are checked against the same patterns the file parser accepts before a path is built.
+ * - Only that exact photo is touched: `<year>/images/<hash>.<ext>` and `.thumbs/<hash>.webp`. Not only in the deleted
+ *   entries' own years: a file can be left in the folder of a year its entry was in before (`inEveryYear`). Names and years
+ *   are checked against the same patterns the file parser accepts before a path is built.
  * - Nothing is decided from a stale view: `removeUnusedImages` works from the entries as they are NOW and only removes
  *   photos the user was shown (`approved`) that are still unused.
  * - If a file in storage can't be removed, the photo's copy on this device is kept too, and it is reported.
@@ -66,6 +68,27 @@ export function unusedImages(entries: readonly Entry[]): UnusedImage[] {
   return [...found].sort(([a], [b]) => a.localeCompare(b)).map(([hash, paths]) => ({ hash, paths: [...paths].sort() }))
 }
 
+/**
+ * Adds to a photo's paths the same file in every other year folder where it may have been left: an entry that moved to
+ * another year leaves its photo's file in the old one, and then no entry names that path any more. The years are those the
+ * photo viewer looks in too (`otherYears`). Only for photos that may be removed everywhere: no entry uses them.
+ */
+function inEveryYear(entries: readonly Entry[]): (paths: readonly string[]) => string[] {
+  const thisYear = new Date().getFullYear()
+  const known = new Map<string, string[]>() // the same for every photo of a year, and it goes through all entries
+  return (paths) => {
+    const all = new Set(paths)
+    for (const path of paths) {
+      const [, year, file] = /^(\d{4})(\/images\/.+)$/.exec(path) ?? []
+      if (!year) continue // the thumbnail
+      let others = known.get(year)
+      if (!others) known.set(year, (others = otherYears(entries, '', `${year}-01-01`, thisYear).filter((y) => SAFE_YEAR.test(y))))
+      for (const y of others) all.add(y + file)
+    }
+    return [...all]
+  }
+}
+
 export interface CleanupPlan {
   hashes: string[] // the photos that have something to remove (what the user approves)
   storageBytes: number // files found in storage (originals and thumbnails)
@@ -78,10 +101,12 @@ export interface CleanupPlan {
 export async function planCleanup(local: CleanupLocal, store: FileStore | null): Promise<CleanupPlan> {
   const storage = store && supportsBlobRemoval(store) ? store : null
   const plan: CleanupPlan = { hashes: [], storageBytes: 0, storageFiles: 0, localBytes: 0, storageRemovable: !store || !!storage }
-  for (const img of unusedImages(await local.snapshot())) {
+  const entries = await local.snapshot()
+  const everywhere = inEveryYear(entries)
+  for (const img of unusedImages(entries)) {
     let found = false
     if (storage) {
-      for (const path of img.paths) {
+      for (const path of everywhere(img.paths)) {
         const there = await storage.hasBlob(path)
         if (!there) continue
         found = true
@@ -122,11 +147,13 @@ export async function removeUnusedImages(
   const result: CleanupResult = { removed: 0, files: 0, freedBytes: 0, errors: [], confirmed: new Set(confirmed) }
   const done: string[] = [] // photos whose storage files are gone (or that have none): safe to drop locally
 
-  for (const img of unusedImages(await local.snapshot())) {
+  const entries = await local.snapshot()
+  const everywhere = inEveryYear(entries)
+  for (const img of unusedImages(entries)) {
     if (!approved.has(img.hash)) continue
     let ok = true
     if (storage) {
-      for (const path of img.paths) {
+      for (const path of everywhere(img.paths)) {
         try {
           const there = await storage.hasBlob(path)
           if (there) {
@@ -211,7 +238,9 @@ export async function erasePhotos(
   if (!pending.length) return { confirmed: next, report }
 
   const used = new Set<string>()
-  for (const e of await entries()) if (!e.purged) for (const i of entryImages(e)) used.add(i.hash)
+  const all = await entries()
+  const everywhere = inEveryYear(all)
+  for (const e of all) if (!e.purged) for (const i of entryImages(e)) used.add(i.hash)
   const draft = await local.draft()
   const storage = supportsBlobRemoval(store) ? store : null
   const wait: UnusedImage[] = []
@@ -221,7 +250,7 @@ export async function erasePhotos(
     if (used.has(p.hash)) continue
     if (stalled || draft.has(p.hash)) { wait.push(p); continue }
     try {
-      for (const path of storage ? p.paths : []) {
+      for (const path of storage ? everywhere(p.paths) : []) {
         if (await storage!.hasBlob(path)) await storage!.removeBlob(path)
         next.delete(path)
       }

@@ -364,7 +364,9 @@ unchanged) and lists its id in `.meta/purged.json`. Order, so nothing can come b
 1. sync first (the tombstone must be in storage; with a storage connected only rows with `dirty: 0` are erased; with
    no storage they are erased directly, and `purged.json` is written when one is connected later);
 2. remove the photo files only these entries use (`removeUnusedImages`; a photo a live entry or a restorable deleted
-   entry still uses stays; if a file can't be removed nothing is erased), because afterwards nothing names them;
+   entry still uses stays; if a file can't be removed nothing is erased), because afterwards nothing names them. They are looked
+   for in every year folder the viewer would try (`inEveryYear` in `cleanup.ts`), here and on the other devices: an entry that
+   moved to another year can have left its file in the old one;
 3. scrub the rows (`purgeLocal`, marked dirty so the next sync writes `purged.json`).
 Other devices read `purged.json` at their next sync and scrub their copy (a tombstone alone leaves a deleted entry's
 text on the device that holds it). Their photos go too (2026-12-23, `storage/cleanup.ts`):
@@ -793,8 +795,8 @@ search bar. Results are sorted by relevance when there are keywords, otherwise n
   "Delete permanently", the only way photo files are deleted, and only when the user asks and confirms (the dialog gives the count and size and says it
   can't be undone). Rules: a photo is a candidate only if a **deleted entry this device still knows** used it and **no
   live entry uses it** in any year (so an image another device uploaded whose entry hasn't arrived here is never named,
-  let alone touched); only the paths those entries imply are removed (`<year>/images/<hash>.<ext>` for their years and
-  `.thumbs/<hash>.webp`), after the name is checked against the parser's patterns (and `fs-store` refuses any other
+  let alone touched); only that exact photo is removed (`<year>/images/<hash>.<ext>` for their years and every other year the
+  viewer would try, `otherYears`, and `.thumbs/<hash>.webp`), after the name is checked against the parser's patterns (and `fs-store` refuses any other
   path). It syncs first and stops if that sync can't complete, so entries from other devices are included; then it runs
   while no sync can (`exclusive` in `manager.ts`), recomputes from the entries as they are then, and only removes
   photos the user was shown that are still unused. The copy on this device goes in one database transaction that

@@ -300,6 +300,9 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
   /** Photos that may be gone from storage: an entry with them was (or was going to be) deleted for good, or the journal started over. */
   const loosePhotos = new Set<string>()
 
+  /** Photos that were on an entry when it was deleted for good: their files must be gone from storage. */
+  const erasedPhotos = new Set<string>()
+
   /** Photos whose file somebody deleted from storage by hand while a device still had them: they must stay somewhere. */
   const removedByHand = new Set<string>()
 
@@ -438,7 +441,13 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
         expect(String(e)).toMatch(/offline|disk full/)
       }
       await d.manager.syncNow({ force: true }) // it started one itself: wait for it
-      for (const e of await rowsOf(d)) if (e.purged && !erased.has(e.id)) { erased.add(e.id); saw('deleted for good') }
+      for (const e of await rowsOf(d)) {
+        if (!e.purged || erased.has(e.id)) continue
+        erased.add(e.id)
+        saw('deleted for good')
+        const t = targets.find((x) => x.id === e.id && x.updatedAt === e.updatedAt) // else another version arrived first
+        if (t) for (const i of entryImages(t)) erasedPhotos.add(i.hash)
+      }
       note(`${d.name} erase`)
     })
 
@@ -475,6 +484,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
         // The storage can be empty then, with its list of what was deleted for good. Older app data can show that again.
         for (const id of erased) maybeErased.add(id)
         erased.clear()
+        erasedPhotos.clear()
         await d.manager.syncNow({ force: true })
         meanwhile = during
         return
@@ -498,6 +508,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       history.clear()
       for (const [id, versions] of kept) history.set(id, versions)
       erased.clear() // the list of them is gone from storage too
+      erasedPhotos.clear()
       await d.manager.syncNow({ force: true }) // it started one itself: wait for it
       if (allFollow) await settle()
       meanwhile = during
@@ -721,7 +732,17 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
   const gone = new Set([...typed].filter(([, id]) => erased.has(id)).map(([word]) => word))
   for (const w of [...words, ...inFiles.map(wordOf)]) expect(gone.has(w), `"${w}" was deleted for good, but can still be read`).toBe(false)
 
-  // 5. The new device can open every photo of the journal in full, and every device can show it small.
+  // 5. Nor are its photos left in storage, in any year, unless something else still uses them.
+  const inUse = new Set<string>()
+  for (const d of [...devices, fresh]) for (const e of await d.data.entriesWithOldPhotos()) if (!e.purged) for (const i of entryImages(e)) inUse.add(i.hash)
+  for (const hash of erasedPhotos) {
+    if (inUse.has(hash)) continue
+    const paths = [thumbPath(hash), ...['2025', '2026', '2027'].map((y) => imagePath(`${y}-01-01`, { hash, ext: 'jpg' }))]
+    for (const path of paths) expect(await storage.hasBlob(path), `${path} was deleted for good, but is still in storage`).toBeNull()
+    saw('erased photo checked')
+  }
+
+  // 6. The new device can open every photo of the journal in full, and every device can show it small.
   for (const e of all.get(fresh)!.filter((r) => !r.deleted)) {
     for (const i of entryImages(e)) {
       if (loosePhotos.has(i.hash)) continue

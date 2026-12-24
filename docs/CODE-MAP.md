@@ -95,7 +95,7 @@ src/
     originals.ts        originals on demand (fetchOriginal, hash-checked; otherYears: where else to look), cache eviction choice (chooseEvictions),
                         cache-limit setting (choices, normalizeLimit) and limitMode
     cleanup.ts          "remove photos of deleted entries": unusedImages / planCleanup / removeUnusedImages
-                        (the ONLY deletion of image files; user-confirmed; see DESIGN.md);
+                        (the ONLY deletion of image files; user-confirmed; see DESIGN.md); inEveryYear: also looks in other years;
                         noteErased / erasePhotos: photos of entries erased for good on another device
     syncAll.ts          one sync run: syncOnce -> pushImages -> erasePhotos -> pullImages (image passes in their own try/catch)
     manager.ts          runtime singleton: active backend, auto-sync, status for the UI, `exclusive` jobs,

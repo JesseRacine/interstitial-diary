@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type Entry, type ImageRef, makeEntry } from '../lib/entry'
 import { scrubEntry } from '../lib/purge'
 import { type ImageLocal, pushImages } from './attachments'
@@ -313,6 +313,69 @@ describe('removeUnusedImages', () => {
   })
 })
 
+/** After an entry moved to another year, its photo's file can still be in the old year's folder (or in both). */
+describe('a photo file left in another year’s folder', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const NAME = 'aaaaaaaaaaaaaaaa.jpg'
+  const OTHERS = ['2025/images/bbbbbbbbbbbbbbbb.jpg', '2025/images/aaaaaaaaaaaaaaaa.png', '2025/images/notes.txt']
+  /** The deleted entry is in 2026; an entry in 2019 is why the journal knows that year; the clock says 2031. */
+  const setup = async (year: string, alsoInOwn: boolean) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2031, 5, 1) })
+    const { store, d } = await deletedPhotoSetup()
+    d.local.entries.set('old', makeEntry('long ago', new Date(2019, 5, 1).getTime(), 'old'))
+    await store.writeBlob(`${year}/images/${NAME}`, bytes(100))
+    if (!alsoInOwn) await store.removeBlob(`2026/images/${NAME}`)
+    for (const path of OTHERS) await store.writeBlob(path, bytes(3))
+    return { store, d }
+  }
+
+  it.each([
+    ['the year before', '2025', false],
+    ['the year after', '2027', false],
+    ['a year another entry is in', '2019', false],
+    ['this year', '2031', false],
+    ['the year before, and its own year', '2025', true],
+  ])('is counted and removed: %s', async (_where, year, alsoInOwn) => {
+    const { store, d } = await setup(year, alsoInOwn)
+    const files = alsoInOwn ? 3 : 2
+    const plan = await planCleanup(d.cleanup, store)
+    expect(plan).toMatchObject({ hashes: [A.hash], storageFiles: files, storageBytes: (files - 1) * 100 + 10 })
+    const r = await removeUnusedImages(d.cleanup, store, new Set([A.hash]), new Set([...d.confirmed, `${year}/images/${NAME}`]))
+    expect(r).toMatchObject({ removed: 1, files, errors: [] })
+    expect([...store.blobs.keys()].sort()).toEqual([...OTHERS].sort()) // only that exact photo
+    expect([...r.confirmed]).toEqual([])
+  })
+
+  it('stays when a live entry uses the photo, whichever year that entry is in', async () => {
+    const { store, d } = await setup('2025', true)
+    const before = [...store.blobs.keys()]
+    d.local.entries.set('e2', makeEntry('same photo', new Date(2019, 5, 2).getTime(), 'e2', [A]))
+    expect((await planCleanup(d.cleanup, store)).hashes).toEqual([])
+    expect(await removeUnusedImages(d.cleanup, store, new Set([A.hash]), d.confirmed)).toMatchObject({ removed: 0, files: 0 })
+    expect([...store.blobs.keys()]).toEqual(before)
+  })
+
+  it('that can’t be removed keeps this device’s copy, and is reported', async () => {
+    const { store, d } = await setup('2025', false)
+    store.removeBlob = async (p) => { if (p.startsWith('2025/')) throw new Error('locked'); store.blobs.delete(p) }
+    const r = await removeUnusedImages(d.cleanup, store, new Set([A.hash]), d.confirmed)
+    expect(r).toMatchObject({ removed: 0, errors: [`2025/images/${NAME}: locked`] })
+    expect(d.originals[A.hash]).toBeDefined()
+  })
+
+  it('is never looked for under a year that is not four digits', async () => {
+    const { store, d } = await setup('2025', false)
+    d.local.entries.set('odd', { ...makeEntry('odd', at(8), 'odd'), day: 'NaN-01-01' })
+    d.local.entries.set('far', { ...makeEntry('far', at(8), 'far'), day: '12026-01-01' })
+    const asked: string[] = []
+    const hasBlob = store.hasBlob
+    store.hasBlob = async (p) => { asked.push(p); return hasBlob(p) }
+    await removeUnusedImages(d.cleanup, store, new Set([A.hash]), d.confirmed)
+    expect(asked).toContain(`2025/images/${NAME}`)
+    expect(asked.filter((p) => !/^(\d{4}\/images\/a{16}\.jpg|\.thumbs\/a{16}\.webp)$/.test(p))).toEqual([])
+  })
+})
+
 describe('photos of entries erased for good on another device', () => {
   const FILES = ['.thumbs/aaaaaaaaaaaaaaaa.webp', '2026/images/aaaaaaaaaaaaaaaa.jpg']
   type Device = ReturnType<typeof device>
@@ -421,6 +484,16 @@ describe('photos of entries erased for good on another device', () => {
     await phone.sync(store)
     expect([...store.blobs.keys()].sort()).toEqual(FILES)
     expect(phone.originals[A.hash]).toBeDefined()
+  })
+
+  it('a photo file left in another year’s folder goes too, and nothing else there', async () => {
+    const { store, phone } = await uploadedOnly()
+    await store.removeBlob(FILES[1])
+    await store.writeBlob('2025/images/aaaaaaaaaaaaaaaa.jpg', bytes(64))
+    await store.writeBlob('2025/images/bbbbbbbbbbbbbbbb.jpg', bytes(64))
+    await phone.sync(store)
+    expect([...store.blobs.keys()]).toEqual(['2025/images/bbbbbbbbbbbbbbbb.jpg'])
+    expect(phone.toErase).toEqual([])
   })
 
   it('a photo in the unsaved new entry waits until that is saved or dropped', async () => {
