@@ -452,7 +452,7 @@ export async function photoUsage(): Promise<PhotoUsage> {
 
 /**
  * "Start over" on this device: delete every entry (incl. deleted ones' tombstones and old versions), every photo original and
- * thumbnail, and what was remembered about syncing them (`sync:*`, `images:*`, `erase:*`). Settings, the chosen storage and the
+ * thumbnail, and what was remembered about syncing them (`sync:*`, `images:*`, `erase:*`, `missing:*`). Settings, the chosen storage and the
  * backup/reminder dates stay. Can't be undone; only storage/manager.ts calls it, after the user confirmed or after
  * another device started over. What stays: the photos in `keep.photos` (the unsaved new entry's), and the live entries
  * that `keep.entry` says yes to, with their old versions and photos, to be sent. Photos that stay count as not in storage.
@@ -468,7 +468,7 @@ export async function eraseLocalJournal(keep: { photos?: ReadonlySet<string>; en
     await db.blobs.where('hash').noneOf(photos).delete()
     await db.blobs.toCollection().modify({ onRemote: 0 })
     await db.thumbs.where('hash').noneOf(photos).delete()
-    const keys = (await db.meta.toCollection().primaryKeys()).filter((k) => /^(sync|images|erase):/.test(String(k)))
+    const keys = (await db.meta.toCollection().primaryKeys()).filter((k) => /^(sync|images|erase|missing):/.test(String(k)))
     await db.meta.bulkDelete(keys)
   })
 }

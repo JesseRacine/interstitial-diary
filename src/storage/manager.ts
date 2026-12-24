@@ -9,9 +9,10 @@ import { clearDraft, draftPhotoHashes } from '../lib/draft'
 import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
 import { makeThumbnail } from '../lib/imageClient'
 import { KeySet } from '../lib/keySet'
+import { type MissingSince, latePhotos, noteMissing } from '../lib/latePhotos'
 import { isDisplayable, typeForExt } from '../lib/images'
 import { dropEdit } from '../lib/openEdits'
-import { type ImageLocal, imagesWaiting } from './attachments'
+import { type ImageLocal, type PullReport, imagesWaiting } from './attachments'
 import { backendById } from './backends'
 import { RequestTimeoutError } from './backends/timeout'
 import { type CleanupLocal, type CleanupPlan, type CleanupResult, type UnusedImage, planCleanup, removeUnusedImages } from './cleanup'
@@ -104,9 +105,22 @@ export const storageState = (): StorageState => state
  */
 export const missingImages = new KeySet()
 
+/** The ones among them that have been missing for days (lib/latePhotos.ts): perhaps they never come. */
+export const lateImages = new KeySet()
+
+function clearMissing() {
+  missingImages.replace([])
+  lateImages.replace([])
+}
+
 /** Whether this photo is known to be missing everywhere (re-renders only when that answer changes). */
 export function useImageMissing(hash: string): boolean {
   return useSyncExternalStore(missingImages.subscribe, () => missingImages.has(hash))
+}
+
+/** Whether it has been missing for days. */
+export function useImageLate(hash: string): boolean {
+  return useSyncExternalStore(lateImages.subscribe, () => lateImages.has(hash))
 }
 
 let store: FileStore | null = null
@@ -118,6 +132,7 @@ let bookmark: string | null = null // the storage's state when the last full syn
 let timer: ReturnType<typeof setTimeout> | undefined
 const syncKey = (id: string) => `sync:${id}`
 const imagesKey = (id: string) => `images:${id}` // image paths confirmed to exist in that storage
+const missingKey = (id: string) => `missing:${id}` // since when photos of other devices are missing there
 const lastSyncKey = (id: string) => `lastSync:${id}` // when a sync with that storage last worked, for after a restart
 const accountKey = (id: string) => `account:${id}` // the account last used there, kept after Stop or a change of storage
 const seenKey = (id: string) => `resets:${id}` // every start-over marker acted on there; counts only together with `reset:<id>`
@@ -210,7 +225,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
           imagesFailed: r.pulled?.failed ?? 0, // failed writes stay unsaved, so imagesWaiting already counts them
           imageError: r.images?.errors[0] ?? r.pulled?.errors[0] ?? r.erased.errors[0] ?? null,
         })
-        missingImages.replace(r.pulled?.missing ?? [])
+        await showMissing(id, current, r.pulled)
         if (r.images?.stalled) schedule(20_000) // photos stopped mid-way: try the rest soon, not in 5 minutes
         await trimOriginals(id)
       } catch (e) {
@@ -225,6 +240,17 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
     } while (again)
   })().finally(() => { running = null })
   return running
+}
+
+/** Show which photos the last sync found nowhere, and which of them have been missing for days. */
+async function showMissing(id: string, s: FileStore, pulled: PullReport | null) {
+  const missing = pulled?.missing ?? []
+  const before = await getMeta<MissingSince>(missingKey(id), {})
+  const since = noteMissing(before, missing, Date.now(), !!pulled?.failed)
+  if (JSON.stringify(since) !== JSON.stringify(before)) await setMeta(missingKey(id), since)
+  if (store !== s) return // disconnected meanwhile
+  missingImages.replace(missing)
+  lateImages.replace(latePhotos(since, missing, Date.now()))
 }
 
 /** Take nothing about photos in this storage for granted any more: each is looked for, and sent again if it is gone. */
@@ -275,7 +301,7 @@ async function followStartOver(id: string, s: FileStore) {
   if (store !== s) return // Stop was pressed meanwhile: the entries stay on this device
   if (action === 'clear') {
     await eraseLocalJournal({ photos: draftPhotoHashes(), entry: unsent }) // what is being written here is new too
-    missingImages.replace([])
+    clearMissing()
     set({ startedOverAt: marker!.at, lastReport: null, imagesFailed: 0, imageError: null })
   }
   if (action !== 'none') await saveSeen(id, seenAfter(seen, marker), marker)
@@ -299,7 +325,7 @@ export async function startOver(): Promise<void> {
     }
     await eraseLocalJournal()
     clearDraft()
-    missingImages.replace([])
+    clearMissing()
     set({ lastReport: null, imagesFailed: 0, imageError: null, startedOverAt: null })
   })
   void syncNow({ force: true })
@@ -620,12 +646,12 @@ async function adopt(backendId: string, config: unknown, s: FileStore, label: st
     await setMeta(syncKey(backendId), emptySyncState()) // new location: compare everything afresh
     await forgetStoredPhotos(backendId) // ...and it doesn't have the photos yet
     const known = sameAccount && (await readSeen(backendId)) !== undefined
-    if (!known) await db.meta.bulkDelete([lastSyncKey(backendId), resetKey(backendId)])
+    if (!known) await db.meta.bulkDelete([lastSyncKey(backendId), resetKey(backendId), missingKey(backendId)])
     const lastSync = await getMeta<number | null>(lastSyncKey(backendId), null)
     store = s
     bookmark = null
     connectedAt = at
-    missingImages.replace([]) // that answer was about the old storage
+    clearMissing() // that answer was about the old storage
     set({
       backendId, label, status: 'ok', message: null, lastSync, lastReport: null, imagesFailed: 0, imageError: null,
       signInError: null, clockOff: null,
@@ -733,7 +759,7 @@ async function pickUpOtherTab() {
     const saved = await getMeta<SavedStorage | null>('storage', null)
     if (!saved?.connectedAt || saved.connectedAt === connectedAt) return
     while (running) await running
-    missingImages.replace([])
+    clearMissing()
     set({ lastSync: null, lastReport: null, imagesFailed: 0, imageError: null, signInError: null, clockOff: null })
     await openSaved(saved, false)
   } catch (e) {
@@ -759,7 +785,7 @@ export async function disconnect() {
   bookmark = null
   connectedAt = undefined
   clearTimeout(timer)
-  missingImages.replace([])
+  clearMissing()
   await replaceSaved(null)
   set({ backendId: null, label: null, status: 'off', message: null, lastSync: null, lastReport: null, imagesFailed: 0, imageError: null, clockOff: null })
 }

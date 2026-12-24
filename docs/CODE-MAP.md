@@ -126,7 +126,7 @@ src/
     OldVersions.tsx     Settings > Replaced versions, and "Older version" under an entry (oldVersionsContext.ts: which entries have one)
     UnfinishedEdits.tsx  the notice above the search: edits left unfinished, or whose entry was deleted (lib/openEdits.ts)
     NewerVersion.tsx    in an edit box: the newer version that stopped a save, and the choice (EntryItem, NotesSection)
-    Thumb.tsx + useThumbUrl.ts   thumbnails via the shared URL cache; "Not synced yet" from manager's missingImages
+    Thumb.tsx + useThumbUrl.ts   thumbnails via the shared URL cache; "Not synced yet" / "Photo hasn't arrived" from manager's missingImages / lateImages (lib/latePhotos.ts)
     Lightbox.tsx        full-size viewer; opened/closed via history in App.tsx
     PhotosView.tsx      Photos tab: filter box + chips + year, then a virtualised grid of the photos, newest day first;
                         tile -> lightbox

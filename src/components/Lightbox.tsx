@@ -5,7 +5,8 @@ import { clockLabel } from '../lib/clock'
 import { confirmDialog, isDialogOpen } from '../lib/dialog'
 import { type Entry, type ImageRef, entryImages, homeDay, longDayLabel } from '../lib/entry'
 import { isDisplayable } from '../lib/images'
-import { holdOriginal, loadOriginal } from '../storage/manager'
+import { LATE_HELP } from '../lib/latePhotos'
+import { holdOriginal, loadOriginal, useImageLate } from '../storage/manager'
 import { FIT, type View, clampView, fitSize, panBy, zoomAt } from '../lib/zoom'
 import { useThumbUrl } from './useThumbUrl'
 
@@ -51,11 +52,11 @@ function useOriginal(image: ImageRef | undefined, day: string): { state: Origina
   }
 }
 
-function originalNote(s: OriginalState, displayable: boolean): string {
+function originalNote(s: OriginalState, displayable: boolean, late: boolean): string {
   switch (s.kind) {
     case 'loading': return displayable ? '' : 'Getting the original…'
     case 'no-storage': return "The original isn't on this device, and no storage is connected to get it from."
-    case 'not-found': return "The original isn't in storage yet. It appears once the device that added it has synced."
+    case 'not-found': return late ? LATE_HELP : "The original isn't in storage yet. It appears once the device that added it has synced."
     case 'error': return `Couldn't get the original: ${s.message}`
     default: return ''
   }
@@ -80,7 +81,8 @@ export function Lightbox({ entry, index, onIndex, onClose }: {
   const originalUrl = original.kind === 'ok' ? original.url : null
   const displayable = image ? isDisplayable(image) : false
   const src = displayable ? (originalUrl ?? thumb) : null
-  const note = originalNote(original, displayable)
+  const late = useImageLate(image?.hash ?? '')
+  const note = originalNote(original, displayable, late)
 
   const stage = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
@@ -251,7 +253,7 @@ export function Lightbox({ entry, index, onIndex, onClose }: {
           <div className="lightbox-missing">
             {!displayable
               ? `This ${image.ext.toUpperCase()} photo can't be shown here.${originalUrl ? ' Use Save to open it in another app.' : ''}`
-              : original.kind === 'loading' ? 'Getting the photo…' : "This photo isn't on this device yet."}
+              : original.kind === 'loading' ? 'Getting the photo…' : late && original.kind === 'not-found' ? 'This photo hasn’t arrived.' : "This photo isn't on this device yet."}
             {note && !(displayable && original.kind === 'loading') && <div className="muted">{note}</div>}
             {(original.kind === 'error' || original.kind === 'not-found') && (
               <button type="button" onClick={retry}>Try again</button>

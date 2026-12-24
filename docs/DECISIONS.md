@@ -92,3 +92,6 @@
 - 2026-12-23: A start-over marker that was handled before is ignored when it comes back (files restored in Dropbox). Chosen by the
   user. Claude's choice while building it: every new marker also names the earlier ones, for devices that joined later. Rejected:
   comparing the markers' times, because device clocks can be wrong.
+- 2026-12-23: A photo that stays missing gets its own message instead of "Not synced yet" for ever. Asked for by the user. Claude's choices
+  while building it: 3 days (a device that is not opened every day should not alarm anyone), and "may be lost", because the app cannot
+  know whether the other device still exists.

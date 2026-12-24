@@ -1,11 +1,12 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { lateNote } from '../lib/latePhotos'
 import { db } from '../lib/db'
 import { confirmDialog } from '../lib/dialog'
 import { browserOnlyWarning, showHeaderWarning } from '../lib/dataSafety'
 import { useLive } from '../lib/hooks'
 import { BACKENDS, PLANNED_BACKENDS, backendById } from '../storage/backends'
 import {
-  connect, disconnect, dismissSignInError, dismissStartedOver, missingImages, reconnect, syncNow, useStorage,
+  connect, disconnect, dismissSignInError, dismissStartedOver, lateImages, missingImages, reconnect, syncNow, useStorage,
 } from '../storage/manager'
 import { ago, statusText, typingTrouble } from '../storage/statusText'
 
@@ -77,6 +78,7 @@ export function StorageBadge({ onOpenSettings }: { onOpenSettings: () => void })
 export function StorageCard() {
   const s = useStorage()
   const missing = useSyncExternalStore(missingImages.subscribe, () => missingImages.size)
+  const late = useSyncExternalStore(lateImages.subscribe, () => lateImages.size)
   const [choosing, setChoosing] = useState(false)
   const photos = usePhotoCount()
   useTick(30_000)
@@ -128,6 +130,7 @@ export function StorageCard() {
               <div className="muted">
                 {missing} photo{missing === 1 ? '' : 's'} from another device {missing === 1 ? "hasn't" : "haven't"} arrived
                 yet ({missing === 1 ? 'it appears' : 'they appear'} once that device has synced)
+                {late > 0 && `. ${lateNote(late, missing)}`}
               </div>
             )}
           </div>

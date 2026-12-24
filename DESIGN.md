@@ -263,7 +263,7 @@ existing entries: "Unfinished edits" above.
 
 Other local data lives in the Dexie `meta` table: `savedSearches`, `recentSearches`, `storage` (active backend id +
 config, e.g. a folder handle), `sync:<backendId>` (file revisions from the last sync), `images:<backendId>` (image
-paths confirmed in that storage), `originalsLimit` (the cache limit in bytes, 0 = none). `blobs` rows also carry `usedAt` (last opened, for the original cache). The theme and the journal layout (`journalLayout`: `cards` or `stream`) are in `localStorage`.
+paths confirmed in that storage), `missing:<backendId>` (since when photos of other devices are missing there), `originalsLimit` (the cache limit in bytes, 0 = none). `blobs` rows also carry `usedAt` (last opened, for the original cache). The theme and the journal layout (`journalLayout`: `cards` or `stream`) are in `localStorage`.
 
 ## File format (public contract)
 
@@ -415,6 +415,10 @@ are a bounded cache: see "Platform plan and data safety".
   table; `UrlCache.retry`).
 - A missing image's box says **"Not synced yet"** (dashed edge) until it arrives (`missingImages` in `manager.ts`, a
   `KeySet` recomputed every sync, so only rows whose answer changes re-render). Settings gives the count.
+- After **3 days** that box says **"Photo hasn't arrived"** (2026-12-23; `lib/latePhotos.ts`, `lateImages` in `manager.ts`), and the viewer
+  and Settings say what to do: open the app on the device that added it, and that the photo may be lost if that device is gone. Each
+  device counts from when it first found the photo missing (meta `missing:<backendId>`); a sync that could not check some photos
+  forgets nothing, and another storage starts afresh. The app keeps looking at every sync.
 - The status badge adds **"· N photos waiting"**: photos on this device that storage doesn't have yet and a live entry
   uses (`imagesWaiting`, a live count like "changes waiting", so it shows before the next sync and drops to 0 after a
   good one; photos of deleted entries or discarded drafts never count), plus photos the last pull failed to fetch.

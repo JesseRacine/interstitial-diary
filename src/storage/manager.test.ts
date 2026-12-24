@@ -1208,6 +1208,71 @@ describe('manager: a clock that is wrong', () => {
   })
 })
 
+describe('manager: a photo that does not arrive', () => {
+  const PHOTO = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }
+  const THUMB = '.thumbs/aaaaaaaaaaaaaaaa.webp'
+  const since = async () => (await dbm.getMeta<Record<string, number>>('missing:local', {}))[PHOTO.hash]
+  const sync = () => m.syncNow({ force: true })
+
+  /** A device that has an entry from another device, but its photo is nowhere. */
+  async function waiting() {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
+    await dbm.db.entries.put({ ...makeEntry('photo', DAY, 'e1', [PHOTO]), dirty: 0 as const })
+    await load()
+    await m.initStorage()
+    expect(m.missingImages.has(PHOTO.hash)).toBe(true)
+    expect(m.lateImages.size).toBe(0)
+    return h.stores['local:L']
+  }
+  const daysAgo = async (n: number) => dbm.setMeta('missing:local', { [PHOTO.hash]: (await since()) - n * 24 * 3_600_000 })
+
+  it('is called late after three days, also after a restart, and no longer once it is there', async () => {
+    const store = await waiting()
+    const first = await since()
+    expect(first).toBeGreaterThan(0)
+    await sync()
+    expect(await since()).toBe(first)
+    await daysAgo(3)
+    await load()
+    await m.initStorage()
+    expect(m.lateImages.has(PHOTO.hash)).toBe(true)
+    store.blobs.set(THUMB, new Blob(['t']))
+    await sync()
+    expect(m.missingImages.size).toBe(0)
+    expect(m.lateImages.size).toBe(0)
+    expect(await since()).toBeUndefined()
+  })
+
+  it('a check that fails does not start the count again', async () => {
+    const store = await waiting()
+    await daysAgo(3)
+    const readBlob = store.readBlob
+    store.readBlob = async () => { throw new Error('no signal') }
+    await sync()
+    expect(m.lateImages.size).toBe(0) // unknown right now, so nothing is claimed
+    store.readBlob = readBlob
+    await sync()
+    expect(m.lateImages.has(PHOTO.hash)).toBe(true)
+  })
+
+  it('starts counting afresh with another storage, and Stop takes the message away', async () => {
+    await waiting()
+    await daysAgo(3)
+    await sync()
+    expect(m.lateImages.size).toBe(1)
+    h.localName = 'M'
+    await m.connect('local')
+    expect(m.missingImages.has(PHOTO.hash)).toBe(true)
+    expect(m.lateImages.size).toBe(0)
+    await daysAgo(3)
+    await sync()
+    expect(m.lateImages.size).toBe(1)
+    await m.disconnect()
+    expect(m.lateImages.size).toBe(0)
+  })
+})
+
 describe('manager: making room for photos', () => {
   const MB = 1024 * 1024
   const PHOTO = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }

@@ -12,7 +12,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 29 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 795 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 802 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -174,6 +174,10 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **O4 leftover fixed, 2026-12-23, committed locally, not pushed.** An old start-over marker put back in Dropbox no longer clears the devices
   (`seenAfter`, `eraseStorage` in `storage/startOver.ts`, `readSeen` / `saveSeen` in `manager.ts`; DESIGN.md "Start over"). Tested with the
   real Dropbox module on the fake Dropbox; nothing to see in the pane; not on dropbox.com, two real devices or in the native apps.
+- **Message for photos that never arrive, 2026-12-23, committed locally, not pushed.** After 3 days "Not synced yet" becomes "Photo hasn't
+  arrived"; tapping it and Settings say what to do (`lib/latePhotos.ts`, `showMissing` in `manager.ts`; DESIGN.md "Images in a sync run").
+  Tried in the pane on 127.0.0.1:5173 with a throwaway folder and the date set back by hand (phone width dark, desktop light); not with two
+  real devices, real Dropbox or in the native apps.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
@@ -195,6 +199,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **57 Photo hasn't arrived** (after build 30 is pushed; only if it comes up): if a photo from the other device is still missing after
+    3 days, its box should say "Photo hasn't arrived", and tapping it should say what to do.
   - **56 Text before photos** (after build 30 is pushed; with Dropbox): on the phone save an entry with a big photo and close the app right
     away, while it says "Saving…". The other device should show the text, with "Not synced yet" for the photo. Open the phone app
     again and wait for "Saved": the photo should follow.
@@ -374,3 +380,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: the user chose to go on without pushing. O4 tested: restored files come back; one rare problem recorded, the user decides.
 - 2026-12-23: that problem fixed and committed locally (the user's choice): old start-over markers are ignored. O3, O4 and this wait for build 30.
 - 2026-12-23: tag rename fixed and committed locally: it reaches deleted entries too, without touching their deletion time.
+- 2026-12-23: "Photo hasn't arrived" after 3 days built and committed locally (`lib/latePhotos.ts`). Not pushed: O3, O4, the start-over fix,
+  the tag rename and this wait for build 30.

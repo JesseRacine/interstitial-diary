@@ -187,6 +187,7 @@ export function ManualCard() {
               does not delete it; delete in the app.</li>
             <li>With Dropbox, Settings shows what is happening (“Checking…”, “Saving…”, “Sending photo file 1 of 2”). The text goes
               first, then the photos one by one, so your other device can show an entry before its photo is there (“Not synced yet”).
+              After three days it says “Photo hasn’t arrived”: tap it to see what you can do.
               Leave the app open until it says “Saved” to get the photos across; after a problem it retries by itself. A change made on
               another device shows when you switch back to the app.</li>
             <li>When saving fails, the status at the top says why (“No connection”, “Dropbox is full”) and how many changes are still

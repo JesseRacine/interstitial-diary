@@ -151,6 +151,7 @@ back (tested). **Decide:** whether any guard is wanted (for example, never accep
 
 ### Smaller, also seen (Read)
 - "Not synced yet" stays forever when the device that held the photo is gone; nothing says it will never come.
+  **Fixed 2026-12-23:** after 3 days it says "Photo hasn't arrived" and what to do (DESIGN.md "Images in a sync run").
 - "Deleted entries" can hold different text on each device; restoring on the one with the old text makes it win.
 - Retyping on the PC what the phone has not sent yet gives duplicates (by design; nothing on the PC hints at it).
 - Nothing syncs in the background or when the signal comes back; only while the app is open or being opened.
