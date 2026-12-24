@@ -116,3 +116,7 @@
   version and not just the photo: it is where the person sees the photo and can bring it back or delete it. Rejected: sending photos of old versions too (uses Dropbox space).
 - 2026-12-24: Unsent writing in an entry that another device erased for good is kept on this device until the person saves it as a new entry or erases it (N2). Chosen by the
   user. It also replaces the choice of 2026-12-23 that an unfinished edit is forgotten then. Accepted: the private text stays on that one device until the question is answered.
+- 2026-12-24: "Delete permanently" erases the text first and removes the photo files after it, at every sync until they are gone (N3). Told to the user before building. Why: an erase then always
+  finishes, and "nothing was erased" is true when it is said. Accepted: once a photo could not be removed, the entry can't be restored any more.
+- 2026-12-24: Erasing after Stop warns that the storage used before can still have a copy, and does not refuse (N5). The user agreed ("Go ahead with N5"). Why: someone who left Dropbox for good must
+  still be able to erase here. The rest goes at the first sync after connecting again.

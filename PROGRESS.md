@@ -331,10 +331,18 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
      Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
      1. to 5. **N1, N11, N2, N3 and N5: done, not pushed** (see Current state). A push would be build 34: ask first, and raise `BUILD_NUMBER`.
-     6. **N4** A photo taken out of an entry before the erase stays in Dropbox. First: old versions' photos in `noteErased` (test N4). Then **(say first)**: remember on the device which photos an entry used to have (test N4b).
-        Perhaps related, found by the simulation 2026-12-24, not looked into: seed 1798137478, `.thumbs/0000000000000002.webp was deleted for good, but is still in storage`. From the
-        steps it looks like two entries had the photo: one was erased, and the other lost the photo later. Not caused by N1 (build 33's code fails it too).
-        Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so new runs no longer include this seed: one that passes does not mean it is fixed.
+     6. **N4** A photo taken out of an entry before the erase stays in Dropbox. The user was told both parts on 2026-12-24 and queued both ("queue up both parts"), so no "say first" any more. One part per turn:
+        - **N4, part 1 (start here):** when an erase arrives from another device, also remove photos that only an old version of the entry used here. Start: `erased` in `syncOnce` (`storage/sync.ts`, about line 133)
+          is built from the bare entries and filters out those without photos, so an entry whose photo is only in an old version never reaches `noteErased`. The old versions go in `applySynced`
+          (`lib/db.ts`), so they must be read before it. Test N4 goes to "manager: delete permanently" in `manager.test.ts`. `purgeDeleted` on the erasing device already includes old versions.
+        - **N4, part 2:** each device remembers which photos an entry used to have, and an erase (here or arriving) puts those on the list too (test N4b; `purgeDeleted` now returns `{ erased, photosLeft }`, not a
+          number). A photo another entry still uses stays (`erasePhotos` checks). To work out: where to keep it (local only, never in the files; `withDerived` must carry a new entry field, a `meta` row need not),
+          filling it both when a photo is taken out here (`editEntry`) and when a sync brings a version without it (`applySynced`), and clearing it with the erase and with Start over (`eraseLocalJournal`).
+          Photos taken out before this build stay unknown: put that in docs/LIMITS-AND-IDEAS.md.
+        - Perhaps related, not looked into: simulation seed 1798137478, `.thumbs/0000000000000002.webp was deleted for good, but is still in storage`. From the steps it looks like two entries had the photo: one was
+          erased, and the other lost the photo later. Then the photo may have left the erase list because the other entry still used it (a guess: `erasePhotos` drops such photos from the list). Not caused by N1
+          (build 33's code fails it too); still fails after N3 and N5. Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so one that
+          passes does not mean it is fixed.
      7. **N6** Start over forgets what was erased for good. Read the ids of `purged.json` before emptying and write them back after (`eraseStorage`, `storage/startOver.ts`); mind the devices' own rows (`eraseLocalJournal`).
      8. **N7** A wrong date deletes the older versions at once. Delete only what was already too old at an earlier start on another day, or count days on which the app was open. Start: `expireVersions` (`lib/db.ts`).
      9. **N8** The old journal comes back after Start over without a question about it (a folder chosen again; another account in between). Ask whenever this device synced there before and finds a marker it has not seen. Start:
@@ -616,3 +624,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (N1, N11 and N2 fixed, 945 tests pass; ten code and notes commits plus this one not pushed, build 33 is live). Next: N3, its starting point is under Next steps.
 - 2026-12-24: N3 fixed (an erase that breaks off goes on by itself, and "nothing was erased" is only said when true). 954 tests pass, not pushed. Next: N5 (say first).
 - 2026-12-24: N5 fixed (erasing after Stop is finished when the storage is connected again, and the app warns until then). 959 tests pass, not pushed. Next: N4.
+- 2026-12-24: Session wrapped up (N3 and N5 fixed, 959 tests pass; nothing pushed since build 33, a push would be build 34). Both parts of N4 queued by the user. Next: N4, part 1, its starting point is under Next steps.
