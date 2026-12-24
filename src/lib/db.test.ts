@@ -584,6 +584,20 @@ describe('eraseLocalJournal (start over)', () => {
     expect(keys).toEqual(expect.arrayContaining(['lastBackupAt', 'originalsLimit', 'reset:dropbox', 'storage']))
   })
 
+  it('keeps the empty rows of entries erased for good, so they stay erased, with nothing of what they had (N6)', async () => {
+    const at = Date.UTC(2026, 10, 8)
+    await m.db.entries.bulkPut([
+      { ...makeEntry('', at, 'erased'), deleted: 1, purged: 1, dirty: 0 },
+      { ...makeEntry('deleted', at, 'tomb'), deleted: 1 },
+      makeEntry('bye', at, 'gone'),
+    ])
+    await m.db.versions.put({ ...oldVersion(makeEntry('older', at, 'erased'), 'sync', at) })
+    await m.eraseLocalJournal({ entry: (e) => e.id === 'tomb' })
+    expect((await m.db.entries.toArray()).map((e) => [e.id, e.text, e.purged, e.dirty])).toEqual([['erased', '', 1, 1]])
+    expect(await m.db.versions.count()).toBe(0)
+    await m.db.entries.clear()
+  })
+
   it('keeps the live entries it is told to, with their old versions and photos, to be sent', async () => {
     const at = Date.UTC(2026, 10, 8)
     const photo = (hash: string) => ({ hash, ext: 'jpg', w: 1, h: 1 })

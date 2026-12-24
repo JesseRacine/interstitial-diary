@@ -1,3 +1,5 @@
+import { parsePurged, purgedJson } from '../lib/purge'
+import { PURGED_PATH } from './sync'
 import type { FileStore } from './types'
 
 /*
@@ -113,15 +115,19 @@ export const seenAfter = (seen: SeenMarkers, marker: ResetMarker | null): string
  * is written after that, so a failure part-way leaves no marker and other devices keep their copies. The note goes first and
  * is taken away last: whoever finds files gone finds the note or the marker, if it looks for them in that order. `seen`: what this device
  * remembers; those ids and the ones in storage are named in the new marker.
+ * The list of entries erased for good (ids only) goes back right after the emptying, with those this device knows (`erased`): else
+ * an old file that is put back later would bring them back.
  */
-export async function eraseStorage(store: FileStore, id: string, now = Date.now(), seen?: SeenMarkers): Promise<ResetMarker> {
+export async function eraseStorage(store: FileStore, id: string, now = Date.now(), seen?: SeenMarkers, erased: readonly string[] = []): Promise<ResetMarker> {
   if (!store.removeAll) throw new Error('This storage can’t be emptied by the app. Delete its files yourself, then try again.')
   const old = await readMarker(store)
   const before = [...new Set([...(old ? [old.id, ...(old.before ?? [])] : []), ...(seen ?? [])])].filter((b) => b !== NO_MARKER)
   const marker: ResetMarker = { id, at: now, ...(before.length && { before }) }
   try {
     await store.write(NOTE_PATH, JSON.stringify({ id }))
+    const ids = [...new Set([...parsePurged(await store.read(PURGED_PATH)), ...erased])].sort()
     await store.removeAll()
+    if (ids.length) await store.write(PURGED_PATH, purgedJson(ids))
     await store.write(RESET_PATH, JSON.stringify(marker))
   } finally {
     await removeNote(store)

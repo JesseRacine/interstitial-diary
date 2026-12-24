@@ -40,8 +40,8 @@ export function TypingTrouble({ onOpenSettings }: { onOpenSettings: () => void }
 
 /** Photos this device holds (live, so the warning appears with the first photo). */
 const usePhotoCount = () => useLive(() => db.blobs.count(), [], 0)
-/** Entries (including deleted ones' tombstones, which is fine for "is there anything here"). */
-const useEntryCount = () => useLive(() => db.entries.count(), [], 0)
+/** 1 when there is an entry, else 0. A deleted one counts, but not the empty row of one erased for good, which stays after "Start over". */
+const useAnyEntry = () => useLive(() => db.entries.filter((e) => !e.purged).limit(1).count(), [], 0)
 
 /**
  * Compact indicator for the header. With no storage chosen it warns "Only in this browser" as soon as there is an
@@ -50,7 +50,7 @@ const useEntryCount = () => useLive(() => db.entries.count(), [], 0)
 export function StorageBadge({ onOpenSettings }: { onOpenSettings: () => void }) {
   const s = useStorage()
   const photos = usePhotoCount()
-  const entries = useEntryCount()
+  const entries = useAnyEntry()
   useTick(30_000)
   if (s.startedOverAt) {
     return <button type="button" className="badge warn" onClick={onOpenSettings} title="The journal was started over on another device">ⓘ Journal started over</button>

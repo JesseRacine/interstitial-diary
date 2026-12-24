@@ -15,7 +15,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 33 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 968 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 976 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-24** (both repos, build 32; C1 to C9 are fixed since): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
 - **C9 fixed, 2026-12-24, app repo `510b13e`, pushed, in the build 33 apps.** When closing an export file fails in the Android app, `finish()` in
@@ -333,9 +333,15 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Failing-then-passing tests, mutation-checked. The simulation now also checks that photos taken out before the erase are gone; `npm run simulate`: 2,000 runs, 0 failed (the known seed
   1798137478 still fails). In the pane on 127.0.0.1:5173 with "Files inside this browser" (called from the console): the photo taken out went, the shared one stayed. Not tried with real Dropbox, on
   two real devices or in the native apps. Photos taken out before this build stay unknown (docs/LIMITS-AND-IDEAS.md), so it counts for what is taken out once a device has it.
+- **N6 fixed, 2026-12-24, not pushed** (976 tests). Start over keeps the list of entries erased for good: `eraseStorage` writes the ids back before the marker, and every device keeps
+  the empty rows of those entries (`eraseLocalJournal`; DESIGN.md "Start over"). So an old file put back later, or "Keep everything" on a device that was stopped, no longer brings them back. What stays
+  after a Start over is each erased entry's id and times, no text. The "Only in this browser" badge ignores those rows. Failing-then-passing tests, mutation-checked. The simulation now expects erased entries and
+  their photos to stay gone after a Start over: 2,000 runs, 0 failed (the known seed 1798137478 still fails). It never puts old files back after a Start over, so it does not notice when this fix is
+  taken out; the tests do. In the pane on 127.0.0.1:5173 with "Files inside this browser" (called from the console): the old day file put back brought only the other entry back. Not tried with real
+  Dropbox, on two real devices or in the native apps. A Start over from a device with an older build still loses the list in storage, until a device with this build syncs.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **1. Fix what the sync interview found. Start here with N6** (all queued by the user, 2026-12-24; N1 to N5 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
+  **1. Fix what the sync interview found. Start here with N7** (all queued by the user, 2026-12-24; N1 to N6 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
      Failing tests, same ids: [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt) (its top says how to run them; move each into the real test file with its fix). The approaches are Claude's
      recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
      Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
@@ -345,11 +351,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
           erased, and the other lost the photo later. Then the photo may have left the erase list because the other entry still used it (a guess: `erasePhotos` drops such photos from the list). Not caused by N1
           (build 33's code fails it too); still fails after N3, N4 and N5. Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so one that
           passes does not mean it is fixed.
-     7. **N6 (start here)** Start over forgets what was erased for good. Read the ids of `purged.json` before emptying and write them back after (`eraseStorage`, `storage/startOver.ts`); mind the devices' own rows (`eraseLocalJournal`).
-        Start with test N6 in the `-tests.txt` (move it to "manager: start over" in `manager.test.ts`). `eraseStorage` empties with `removeAll`, which takes `.meta` too; write the list back before the marker, so a
-        break-off leaves it there as well. `syncOnce` reads `PURGED_PATH` with `parsePurged` and takes the ids over. In `storage/simulate.ts`, `startOverOn` clears `erased` ("the list of them is gone from storage too"):
-        that expectation changes with the fix. Also read, not tested: a device that was stopped and chooses "Keep everything" brings erased entries back.
-     8. **N7** A wrong date deletes the older versions at once. Delete only what was already too old at an earlier start on another day, or count days on which the app was open. Start: `expireVersions` (`lib/db.ts`).
+     7. **N6: done, not pushed** (see Current state).
+     8. **N7 (start here)** A wrong date deletes the older versions at once. Delete only what was already too old at an earlier start on another day, or count days on which the app was open. Start: `expireVersions` (`lib/db.ts`).
      9. **N8** The old journal comes back after Start over without a question about it (a folder chosen again; another account in between). Ask whenever this device synced there before and finds a marker it has not seen. Start:
         `finishSignInReturn`, `connect`, `replaceSaved` (`storage/manager.ts`).
      10. **N9** Stop does not end a sync that is already sending. Give the sync a store that refuses once the window has let go of it (`syncNow`).
@@ -633,3 +636,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: N4, part 1 fixed (an erase that arrives also removes photos only an old version here had). 960 tests pass, not pushed. Next: N4, part 2.
 - 2026-12-24: N4, part 2 fixed (photos taken out of an entry earlier go too when it is erased for good). 968 tests pass, not pushed. Next: N6.
 - 2026-12-24: Session wrapped up (N4 fixed, both parts, 968 tests pass; nothing pushed since build 33, a push would be build 34). Next: N6, its starting point is under Next steps.
+- 2026-12-24: N6 fixed (Start over keeps the list of what was erased for good). 976 tests pass, not pushed. Next: N7.

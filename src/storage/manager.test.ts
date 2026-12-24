@@ -480,6 +480,76 @@ describe('manager: start over', () => {
     expect((await entries()).map((e) => e.text)).toEqual(['kept'])
     expect(store.files.has('2026/2026-11-08.md')).toBe(true)
   })
+
+  describe('what was erased for good before stays erased (N6)', () => {
+    const FILE = '2026/2026-11-08.md'
+    const LIST = '.meta/purged.json'
+    const live = async () => (await entries()).filter((e) => !e.deleted).map((e) => e.text).sort()
+    const listed = (store: MemStore) => JSON.parse(store.files.get(LIST)?.content ?? '[]') as string[]
+
+    /** Synced, then "private" (e1) was erased for good. `old`: the day file from before that. */
+    async function erasedOne() {
+      await connectedDevice('none', ['ordinary', 'private'])
+      await m.initStorage()
+      await m.syncNow({ force: true })
+      const store = h.stores['cloud:A1']
+      const old = store.files.get(FILE)!.content
+      await dbm.deleteEntry('e1')
+      expect(await m.purgeDeleted(['e1'])).toMatchObject({ erased: 1 })
+      await m.syncNow({ force: true })
+      return { store, old }
+    }
+
+    it.each([true, false])('an old day file is put back (start over before that: %s)', async (startOver) => {
+      const { store, old } = await erasedOne()
+      if (startOver) {
+        await m.startOver()
+        await m.syncNow({ force: true })
+        expect(await live()).toEqual([])
+        expect(JSON.stringify([...store.files.values()])).not.toMatch(/private|ordinary/)
+      }
+      store.files.set(FILE, { content: old, rev: 'restored' })
+      await m.syncNow({ force: true })
+      expect(await live()).toEqual(['ordinary'])
+      expect(store.files.get(FILE)!.content).not.toContain('private')
+    })
+
+    it('an id only the storage knew, and one only this device knew, are both on the list afterwards', async () => {
+      const { store } = await erasedOne()
+      store.files.set(LIST, { content: '["elsewhere"]', rev: 'x' })
+      const removeAll = store.removeAll
+      let after: string[] | null = null
+      const write = store.write
+      store.removeAll = async () => { await removeAll(); expect(store.files.has(LIST)).toBe(false) }
+      store.write = async (p, c) => { if (p === MARKER) after = listed(store); return write(p, c) }
+      await m.startOver()
+      expect(after).toEqual(['e1', 'elsewhere']) // there before the marker is
+    })
+
+    it('a device that follows passes on what it erased itself and could not send yet', async () => {
+      const { store, old } = await erasedOne()
+      store.files.clear() // the other device started over with a build that did not keep the list
+      store.files.set(MARKER, { content: JSON.stringify({ id: 'm1', at: 1234 }), rev: 'r' })
+      await m.syncNow({ force: true })
+      expect(m.storageState().startedOverAt).toBe(1234)
+      expect(listed(store)).toEqual(['e1'])
+      store.files.set(FILE, { content: old, rev: 'restored' })
+      await m.syncNow({ force: true })
+      expect(await live()).toEqual(['ordinary'])
+    })
+
+    it('a device that was stopped meanwhile and keeps everything does not bring it back', async () => {
+      const store = (h.stores['cloud:A1'] = (await import('./memory')).memoryStore({
+        [LIST]: '["e1"]', '2026/2026-11-08.md': 'x',
+      }))
+      await (await import('./startOver')).eraseStorage(store, 'm1', 1234)
+      await connectedDevice(undefined, ['ordinary', 'private']) // counts as newly connected, as after "Keep everything"
+      await m.initStorage()
+      await m.syncNow({ force: true })
+      expect(await live()).toEqual(['ordinary'])
+      expect(store.files.get(FILE)!.content).not.toContain('private')
+    })
+  })
 })
 
 describe('manager: files brought back from Dropbox after a start-over (O4)', () => {

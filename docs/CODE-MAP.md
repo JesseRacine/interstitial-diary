@@ -60,7 +60,7 @@ src/
     retime.ts           editing an entry's time/date: retimedCreatedAt, isAllowedTime, retimeEntry (sets the local-only
                         `prevDay` that sync uses to rewrite the old day's file), datetime-local helpers
     (search/syntax.ts   SEARCH_SYNTAX: the search help table, shared by SearchBar and the Manual)
-    purge.ts            delete permanently: scrubEntry, restorable (the Deleted entries list), erasedMessage, elsewhereNote, purgedIds/parsePurged
+    purge.ts            delete permanently: scrubEntry, restorable (the Deleted entries list), erasedMessage, elsewhereNote, purgedIds/parsePurged/purgedJson
                         (`.meta/purged.json`); merge.ts takes the purged ids; manager.ts `purgeDeleted` orders the steps
     hooks.ts            useLive: a Dexie liveQuery as React state; useAutoGrow (a text box as tall as its wrapped text,
                         capped by CSS `max-height`; the entry box uses it)
@@ -116,7 +116,7 @@ src/
                         FileStore; fake-dropbox.ts = test-only fake Dropbox API; timeout.ts = fetchWithTimeout) +
                         index.ts registry. The pCloud module was removed 2026-11-18 (last in ff75bef; pcloud-plan.md)
     resume.ts           finishes a cloud sign-in when the page loads again (oauthPending.ts keeps it in IndexedDB)
-    startOver.ts        "Start over": note, empty the storage, marker file; the rules other devices follow (DESIGN.md)
+    startOver.ts        "Start over": note, empty the storage, put the list of erased ids back, marker file; the rules other devices follow (DESIGN.md)
   components/           React UI
     Capture, JournalView, EntryItem, Results, SearchBar, CalendarView (Month | Year | Week | Events; WeekReview.tsx is the weekly
     review, its logic is lib/weekReview.ts), TagsView (+ TagPage: one person/place), SettingsView (+ DeletedEntriesCard:

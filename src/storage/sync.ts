@@ -1,7 +1,7 @@
 import { type Entry, homeDay, sameImages } from '../lib/entry'
 import { dayFilePath, parseDay, sameDayFile, serializeDay } from '../lib/markdown'
 import { merge, parseTombstones, type Tombstones } from '../lib/merge'
-import { parsePurged, purgedIds } from '../lib/purge'
+import { parsePurged, purgedIds, purgedJson } from '../lib/purge'
 import type { FileStore, LocalStore, SyncReport, SyncState } from './types'
 
 /*
@@ -212,7 +212,7 @@ export async function syncOnce(
   }
 
   // Ids only, never text. Written only when the list grew, and never shortened (like the tombstones).
-  const newPurgedText = `${JSON.stringify(purged, null, 1)}\n`
+  const newPurgedText = purgedJson(purged)
   if (purged.length && newPurgedText !== purgedText) {
     await store.write(PURGED_PATH, newPurgedText)
     report.written++

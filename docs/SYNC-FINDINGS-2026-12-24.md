@@ -1,6 +1,6 @@
 # Sync interview: findings (2026-12-24, build 33)
 
-_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1, N2, N3, N4, N5 and N11 are fixed; the rest is not yet. The
+_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 to N6 and N11 are fixed; the rest is not yet. The
 interview before this one: [DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)._
 
 **How it was found:** two agents without the code played users (an unlucky traveler, a careful PC user who erases things) and
@@ -77,6 +77,7 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
   Or keep the photo list for that storage (goes well with the fix of N3). **Decide:** warn or refuse.
 
 ### N6. "Start over" forgets which entries were erased for good
+- **Fixed 2026-12-24** with the idea below, and each device also keeps the empty rows of erased entries (DESIGN.md "Start over"). "Keep everything" is covered too.
 - **What:** Start over also empties the list of erased entries, in storage and on the devices. When old files are put back later (Dropbox's "Deleted files", an
   export copied into the folder), entries erased for good before the Start over come back on every device. Without a Start over they stay erased (control test).
 - **Also (Read):** a device that was stopped and then chooses "Keep everything" brings back entries that were erased while it was away.

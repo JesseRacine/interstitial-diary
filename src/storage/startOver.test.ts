@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStore } from './memory'
 import { NOTE_PATH, NO_MARKER, RESET_PATH, eraseStorage, newResetId, readMarker, readNote, resetAction, seenAfter } from './startOver'
+import { purgedJson } from '../lib/purge'
+import { PURGED_PATH } from './sync'
 import type { FileStore } from './types'
 
 const M = { id: 'm2', at: 5 }
@@ -64,6 +66,26 @@ describe('eraseStorage', () => {
     expect([...store.files.keys()].sort()).toEqual([RESET_PATH, 'notes.md'])
     expect(store.blobs.size).toBe(0)
     expect(await readMarker(store)).toEqual(marker)
+  })
+
+  it('keeps the list of what was erased for good, ids only, also when it breaks off before the marker (N6)', async () => {
+    const files = { '2026/2026-11-08.md': 'day', '.meta/tombstones.json': '{"b":1}', [PURGED_PATH]: '["b"]' }
+    const store = memoryStore(files)
+    await eraseStorage(store, 'abc', 42, undefined, ['c', 'a', 'b'])
+    expect([...store.files.keys()].sort()).toEqual([PURGED_PATH, RESET_PATH])
+    expect(store.files.get(PURGED_PATH)!.content).toBe(purgedJson(['a', 'b', 'c']))
+
+    const full = memoryStore(files)
+    const write = async (p: string, t: string) => { if (p === RESET_PATH) throw new Error('offline'); return full.write(p, t) }
+    await expect(eraseStorage({ ...full, write }, 'abc', 42)).rejects.toThrow('offline')
+    expect(full.files.get(PURGED_PATH)!.content).toBe(purgedJson(['b']))
+  })
+
+  it('changes nothing when the list of what was erased for good can\'t be read', async () => {
+    const full = memoryStore({ '2026/2026-11-08.md': 'day', [PURGED_PATH]: '["b"]' })
+    const read = async (p: string) => { if (p === PURGED_PATH) throw new Error('offline'); return full.read(p) }
+    await expect(eraseStorage({ ...full, read }, 'abc', 42)).rejects.toThrow('offline')
+    expect([...full.files.keys()].sort()).toEqual([PURGED_PATH, '2026/2026-11-08.md'].sort())
   })
 
   it('names the earlier start-overs in the new marker: the one in storage, those it named, and those this device knows', async () => {

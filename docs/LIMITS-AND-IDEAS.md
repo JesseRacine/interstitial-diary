@@ -53,7 +53,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - **A photo taken out of its entry, whose file was also deleted from storage by hand,** stays on the device that has the full copy (fixed
   2026-12-24; before, making room could drop the last one). It is sent again only when the photo is back in an entry there, for example
   brought back from an older version on another device. If that never happens it keeps taking up space, and the app does not show it.
-- When Start over breaks off halfway, the list of what was deleted permanently can be gone from the storage. An older copy of a
+- When Start over breaks off in the moment between emptying the storage and writing back the list of what was deleted permanently (N6, 2026-12-24), that list
+  can be gone from the storage until a device that knows the entries syncs. A Start over from a build before N6 always loses it. An older copy of a
   device's app data, put back, can then show such an entry under Recently deleted again (found by the simulation, 2026-12-24).
 - After Start over on another device, an old entry that was changed here and not sent comes back on every device (DESIGN.md
   "Start over"). A photo in it comes back only if this device still had the full copy.

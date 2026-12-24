@@ -22,6 +22,9 @@ export const restorable = (entries: readonly Entry[]): Entry[] =>
 export const purgedIds = (entries: readonly Entry[], remote: readonly string[]): string[] =>
   [...new Set([...remote, ...entries.filter((e) => e.purged).map((e) => e.id)])].sort()
 
+/** purged.json as text. Ids only, never what was in the entries. */
+export const purgedJson = (ids: readonly string[]): string => `${JSON.stringify(ids, null, 1)}\n`
+
 /** What to say after "Delete permanently". `photosLeft`: photo files that `storage` did not let go of yet. */
 export function erasedMessage(erased: number, photosLeft: number, storage: string | null): string {
   const done = `Erased ${erased} ${erased === 1 ? 'entry' : 'entries'} for good.`

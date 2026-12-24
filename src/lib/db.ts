@@ -573,13 +573,15 @@ export async function photoUsage(): Promise<PhotoUsage> {
  * backup/reminder dates stay. Can't be undone; only storage/manager.ts calls it, after the user confirmed or after
  * another device started over. What stays: the photos in `keep.photos` (the unsaved new entry's), and the live entries
  * that `keep.entry` says yes to, with their old versions and photos, to be sent. Photos that stay count as not in storage.
+ * And the empty rows of entries erased for good (purge.ts), so that every storage this device uses hears of them and an old file
+ * can't bring them back.
  */
 export async function eraseLocalJournal(keep: { photos?: ReadonlySet<string>; entry?: (e: Entry) => boolean } = {}): Promise<void> {
   await db.transaction('rw', [db.entries, db.versions, db.blobs, db.thumbs, db.meta], async () => {
     const kept = keep.entry ? (await entriesWithOldPhotos()).filter((e) => !e.deleted && keep.entry!(e)) : []
     const ids = kept.map((e) => e.id)
     const photos = [...(keep.photos ?? []), ...kept.flatMap((e) => (e.images ?? []).map((i) => i.hash))]
-    await db.entries.where('id').noneOf(ids).delete()
+    await db.entries.where('id').noneOf(ids).and((e) => !e.purged).delete()
     await db.entries.toCollection().modify({ dirty: 1 })
     await db.versions.where('entryId').noneOf(ids).delete()
     await db.blobs.where('hash').noneOf(photos).delete()

@@ -519,8 +519,6 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       for (const word of typed.keys()) if (!words.has(word)) settled.add(word)
       history.clear()
       for (const [id, versions] of kept) history.set(id, versions)
-      erased.clear() // the list of them is gone from storage too
-      erasedPhotos.clear()
       await d.manager.syncNow({ force: true }) // it started one itself: wait for it
       if (allFollow) await settle()
       meanwhile = during

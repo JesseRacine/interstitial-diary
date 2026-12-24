@@ -12,6 +12,7 @@ import { KeySet } from '../lib/keySet'
 import { type MissingSince, latePhotos, noteMissing } from '../lib/latePhotos'
 import { isDisplayable, typeForExt } from '../lib/images'
 import { dropEdit } from '../lib/openEdits'
+import { purgedIds } from '../lib/purge'
 import { type ImageLocal, type PullReport, imagesWaiting } from './attachments'
 import { backendById } from './backends'
 import { RequestTimeoutError } from './backends/timeout'
@@ -434,7 +435,8 @@ export async function startOver(): Promise<void> {
       const seen = await readSeen(id)
       const resetId = newResetId()
       await setMeta(noteKey(id), { id: resetId, since: Date.now(), own: true })
-      const marker = await eraseStorage(store, resetId, Date.now(), seen)
+      const erased = purgedIds(await db.entries.toArray(), [])
+      const marker = await eraseStorage(store, resetId, Date.now(), seen, erased)
       await saveSeen(id, seenAfter(seen, marker), marker)
     }
     await eraseLocalJournal()

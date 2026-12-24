@@ -555,7 +555,7 @@ journal on this device and in the connected storage, after the user types START 
 first). Every device would otherwise upload its copy again, so the storage gets a marker, `.meta/reset.json`
 (`{ id, at, before? }`, not a diary file: `list()` never returns it and the sync engine ignores it). Each device remembers per
 module the marker ids it has acted on (meta `reset:<id>`: the last one, or `none`; `resets:<id>`: all of them). At the start of each sync: a marker it hasn't seen
-while it remembered others (or `none`) → it clears its own copy (`eraseLocalJournal`: entries, photos, `sync:*`,
+while it remembered others (or `none`) → it clears its own copy (`eraseLocalJournal`: entries but for the empty rows of erased ones, photos, `sync:*`,
 `images:*`; settings stay), **except live entries this storage never got** (see below), and shows "Journal started over"; nothing remembered yet → if it **had synced with this
 storage before** (its `sync:<id>` lists files: it ran an older version) and there is a marker, it clears too; if it
 just connected (sync state empty), it only remembers the marker, so connecting a device still merges its entries.
@@ -572,6 +572,10 @@ note. A note whose marker is there is ignored. The device that wrote it removes 
 **An old marker that comes back** (2026-12-23; files restored in Dropbox) is not a new start-over: a device ignores every id it
 has acted on, and each marker names the earlier ones in `before`, for devices that joined later. `reset:<id>` stays plain text
 because a tab still running build 29 or older reads it.
+**What was erased for good stays erased** (N6, 2026-12-24): `eraseStorage` reads `.meta/purged.json` before it empties the storage and writes the
+ids back right after, before the marker, together with those this device knows. `eraseLocalJournal` leaves the empty rows of erased entries (`purged: 1`: id and
+times, no text) on every device, so an id that was never sent, or a list lost on the way, reaches the storage at the next sync, with its time in
+`tombstones.json`. Old files put back later then can't bring those entries back, nor can "Keep everything".
 **What a clearing device keeps** (2026-12-23; `unsentTo` in `manager.ts`): entries still waiting to be sent (`dirty`), new or
 changed, with their photos and old versions; they are sent in the same sync. If another storage was used since the last sync
 with this one, also everything changed after that sync; if no sync with this storage ever finished, everything. Unsent
