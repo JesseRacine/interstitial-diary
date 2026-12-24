@@ -6,10 +6,11 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 
 ## Current state
 
-- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 30** (pushed 2026-12-23 as `fc601ac`:
+- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 31** (pushed 2026-12-23 as `e31bf27`:
+  notes fold under one line; deploy run 51498783280 green, the live script has it). Build 30 (`fc601ac`, 2026-12-23) had
   text before photos (O3), O4 and the start-over marker, tag rename in deleted entries, "Photo hasn't arrived", unsaved new notes;
-  deploy run 51495611813 green, the live script has the new texts; `BUILD_NUMBER` in `src/build.ts`). Build 29 (`b8f6dd7`, 2026-12-23) had O1. Build 28 (`595c252`, 2026-12-23) had R4 to R7. Build 27 (`baa3daa`, 2026-12-23) had F1 to F4 and R1 to R3. Build 26 (`41beb1e`, 2026-12-17) had the Android export save. Build 25
-  (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 30 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+  (`BUILD_NUMBER` in `src/build.ts`). Build 29 (`b8f6dd7`, 2026-12-23) had O1. Build 28 (`595c252`, 2026-12-23) had R4 to R7. Build 27 (`baa3daa`, 2026-12-23) had F1 to F4 and R1 to R3. Build 26 (`41beb1e`, 2026-12-17) had the Android export save. Build 25
+  (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 31 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 808 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
@@ -182,7 +183,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   restart: "Continue note" on the page and a notice above the search (`lib/newNotes.ts`; DESIGN.md "Unfinished edits"). Tried in the pane
   on 127.0.0.1:5173 (tab change, reload, place made a restaurant with the box open, last entry deleted, save, cancel, discard; phone width
   dark, desktop light); not in the native apps.
-- **Notes fold under one line, 2026-12-23, committed locally, not pushed** (build 31 would be next). "📝 3 notes ▸" on a person's or place's
+- **Notes fold under one line, 2026-12-23, pushed in build 31.** "📝 3 notes ▸" on a person's or place's
   page, folded at the start with 3 or more (`NotesSection.tsx`; DESIGN.md "Notes on people, places and restaurants"). Tried in the pane on
   127.0.0.1:5173 (phone width dark, desktop light); no component tests in this repo.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
@@ -192,8 +193,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   - **O2** is the user's one-minute check on the Pixel (Android Back twice while typing, then the same while editing an
     entry; is the text still there?).
   - **App rebuild, after check 55 passes** (Claude's advice, so the apps don't get the checksum before the real Dropbox has
-    accepted it; ask first): the native apps are still build 26 and have none of the fixes of builds 27 to 30. App repo,
-    `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md. Checks 44 to 58 can be done on the website now.
+    accepted it; ask first): the native apps are still build 26 and have none of the fixes of builds 27 to 31. App repo,
+    `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md. Checks 44 to 59 can be done on the website now.
   - Smaller things seen are listed in the findings doc ("Smaller, also seen").
 
   Then the older list:
@@ -206,7 +207,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
-  - **59 Folded notes** (after build 31 is pushed): open a person with 3 or more notes. They should be behind one line, "📝 3 notes ▸";
+  - **59 Folded notes** (build 31): open a person with 3 or more notes. They should be behind one line, "📝 3 notes ▸";
     a tap opens them, another folds them. With 1 or 2 notes they are open.
   - **58 Unsaved note** (build 30): on a person's page tap "+ Add note", type something, and go to Journal without saving.
     A notice should show the note; "Go to it", then "Continue note" should bring the text back. Also after closing and opening the app.
@@ -284,7 +285,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 30 (`fc601ac`, 2026-12-23); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 31 (`e31bf27`, 2026-12-23); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -396,3 +397,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: unsaved new notes ("+ Add note") are kept, built and committed locally (`lib/newNotes.ts`). Waits for build 30 too.
 - 2026-12-23: pushed as build 30 on the user's request (`fc601ac`, deploy run 51495611813 green). Next: check 55 with 56, then ask about the app rebuild.
 - 2026-12-23: notes on a person's or place's page fold under one line, committed locally. The app rebuild waits for the user's photo check (55, 56).
+- 2026-12-23: pushed as build 31 on the user's request (`e31bf27`, deploy run 51498783280 green). Next: the user's photo check (55, 56), then the app rebuild.
