@@ -15,7 +15,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 33 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 960 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 968 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-24** (both repos, build 32; C1 to C9 are fixed since): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
 - **C9 fixed, 2026-12-24, app repo `510b13e`, pushed, in the build 33 apps.** When closing an export file fails in the Android app, `finish()` in
@@ -328,24 +328,24 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   storage too, thumbnail included (`syncOnce` in `storage/sync.ts`, `addOldPhotos` in `lib/db.ts`; DESIGN.md "Delete permanently"). One that another entry uses stays. Failing-then-passing
   test with the real sync on a store in memory, mutation-checked. `npm run simulate`: 2,000 runs, 0 failed; the known seed 1798137478 still fails, so this was not its cause. Not tried in the
   pane (nothing on screen changed), with real Dropbox, on two real devices or in the native apps. It only helps when a device still has that old version (30 days); the rest is part 2.
+- **N4, part 2 fixed, 2026-12-24, not pushed** (968 tests). Each device remembers which photos were taken out of an entry, here or through a sync (`had:<entryId>` in `meta`, `rememberTakenOut` and
+  `withEveryPhoto` in `lib/db.ts`; DESIGN.md "Delete permanently"). An erase, here or arriving, removes those too, from storage and from the device; one that another entry uses stays.
+  Failing-then-passing tests, mutation-checked. The simulation now also checks that photos taken out before the erase are gone; `npm run simulate`: 2,000 runs, 0 failed (the known seed
+  1798137478 still fails). In the pane on 127.0.0.1:5173 with "Files inside this browser" (called from the console): the photo taken out went, the shared one stayed. Not tried with real Dropbox, on
+  two real devices or in the native apps. Photos taken out before this build stay unknown (docs/LIMITS-AND-IDEAS.md), so it counts for what is taken out once a device has it.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **1. Fix what the sync interview found. Start here with N4, part 2** (all queued by the user, 2026-12-24; N1, N2, N3, N5, N11 and part 1 of N4 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
+  **1. Fix what the sync interview found. Start here with N6** (all queued by the user, 2026-12-24; N1 to N5 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
      Failing tests, same ids: [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt) (its top says how to run them; move each into the real test file with its fix). The approaches are Claude's
      recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
      Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
      1. to 5. **N1, N11, N2, N3 and N5: done, not pushed** (see Current state). A push would be build 34: ask first, and raise `BUILD_NUMBER`.
-     6. **N4** A photo taken out of an entry before the erase stays in Dropbox. The user was told both parts on 2026-12-24 and queued both ("queue up both parts"), so no "say first" any more. One part per turn:
-        - **N4, part 1: done, not pushed** (see Current state).
-        - **N4, part 2 (start here):** each device remembers which photos an entry used to have, and an erase (here or arriving) puts those on the list too (test N4b; `purgeDeleted` now returns `{ erased, photosLeft }`, not a
-          number). A photo another entry still uses stays (`erasePhotos` checks). To work out: where to keep it (local only, never in the files; `withDerived` must carry a new entry field, a `meta` row need not),
-          filling it both when a photo is taken out here (`editEntry`) and when a sync brings a version without it (`applySynced`), and clearing it with the erase and with Start over (`eraseLocalJournal`).
-          Photos taken out before this build stay unknown: put that in docs/LIMITS-AND-IDEAS.md.
-        - Perhaps related, not looked into: simulation seed 1798137478, `.thumbs/0000000000000002.webp was deleted for good, but is still in storage`. From the steps it looks like two entries had the photo: one was
+     6. **N4: done, both parts, not pushed** (see Current state).
+        - Still open, not looked into: simulation seed 1798137478, `.thumbs/0000000000000002.webp was deleted for good, but is still in storage`. From the steps it looks like two entries had the photo: one was
           erased, and the other lost the photo later. Then the photo may have left the erase list because the other entry still used it (a guess: `erasePhotos` drops such photos from the list). Not caused by N1
-          (build 33's code fails it too); still fails after N3, N5 and N4 part 1. Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so one that
+          (build 33's code fails it too); still fails after N3, N4 and N5. Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so one that
           passes does not mean it is fixed.
-     7. **N6** Start over forgets what was erased for good. Read the ids of `purged.json` before emptying and write them back after (`eraseStorage`, `storage/startOver.ts`); mind the devices' own rows (`eraseLocalJournal`).
+     7. **N6 (start here)** Start over forgets what was erased for good. Read the ids of `purged.json` before emptying and write them back after (`eraseStorage`, `storage/startOver.ts`); mind the devices' own rows (`eraseLocalJournal`).
      8. **N7** A wrong date deletes the older versions at once. Delete only what was already too old at an earlier start on another day, or count days on which the app was open. Start: `expireVersions` (`lib/db.ts`).
      9. **N8** The old journal comes back after Start over without a question about it (a folder chosen again; another account in between). Ask whenever this device synced there before and finds a marker it has not seen. Start:
         `finishSignInReturn`, `connect`, `replaceSaved` (`storage/manager.ts`).
@@ -628,3 +628,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: N5 fixed (erasing after Stop is finished when the storage is connected again, and the app warns until then). 959 tests pass, not pushed. Next: N4.
 - 2026-12-24: Session wrapped up (N3 and N5 fixed, 959 tests pass; nothing pushed since build 33, a push would be build 34). Both parts of N4 queued by the user. Next: N4, part 1, its starting point is under Next steps.
 - 2026-12-24: N4, part 1 fixed (an erase that arrives also removes photos only an old version here had). 960 tests pass, not pushed. Next: N4, part 2.
+- 2026-12-24: N4, part 2 fixed (photos taken out of an entry earlier go too when it is erased for good). 968 tests pass, not pushed. Next: N6.

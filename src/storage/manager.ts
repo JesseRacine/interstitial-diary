@@ -1,8 +1,8 @@
 import { liveQuery } from 'dexie'
 import { useSyncExternalStore } from 'react'
 import {
-  addOldPhotos, applySynced, db, entriesWithOldPhotos, eraseLocalJournal, evictOriginalsToLimit, expireVersions, getMeta, localImageSizes, purgeLocal,
-  removeLocalImagesUnlessUsed, saveFetchedOriginal, setMeta, touchOriginal,
+  applySynced, db, entriesWithOldPhotos, eraseLocalJournal, evictOriginalsToLimit, expireVersions, getMeta, localImageSizes, purgeLocal,
+  removeLocalImagesUnlessUsed, saveFetchedOriginal, setMeta, touchOriginal, withEveryPhoto,
 } from '../lib/db'
 import { choiceDialog, confirmDialog } from '../lib/dialog'
 import { clearDraft, draftPhotoHashes } from '../lib/draft'
@@ -33,7 +33,7 @@ import { type FileStore, type LocalStore, type SyncReport, type SyncState, suppo
 export const dexieLocal: LocalStore = {
   snapshot: () => db.entries.toArray(),
   apply: applySynced,
-  withOldPhotos: addOldPhotos,
+  withEveryPhoto,
 }
 
 /** The image side of the Dexie database, for the image passes (`forgetStored` and `erase` depend on the storage: see imagesFor). */
@@ -562,9 +562,10 @@ export async function purgeDeleted(ids: string[]): Promise<PurgeResult> {
     const from = store // read together: Stop can be pressed meanwhile
     const id = state.backendId
     const wanted = new Set(ids)
-    const target = (await entriesWithOldPhotos()).filter((e) => wanted.has(e.id) && e.deleted && !e.purged && !(synced && e.dirty))
+    const target = (await db.entries.toArray()).filter((e) => wanted.has(e.id) && e.deleted && !e.purged && !(synced && e.dirty))
     if (!target.length) return { erased: 0, photosLeft: 0 }
-    for (const place of [...(id ? [id] : []), ...(await usedBefore())]) await noteErased(imagesFor(place).erase, target)
+    const photos = await withEveryPhoto(target)
+    for (const place of [...(id ? [id] : []), ...(await usedBefore())]) await noteErased(imagesFor(place).erase, photos)
     for (const e of target) dropEdit(e.id) // an unfinished edit holds the same text, and would keep its photos here
     const erased = await purgeLocal(target.map((e) => e.id), synced)
     if (!from || !id) return { erased, photosLeft: 0 }

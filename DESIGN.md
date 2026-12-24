@@ -282,7 +282,7 @@ existing entries: "Unfinished edits" above.
 
 Other local data lives in the Dexie `meta` table: `savedSearches`, `recentSearches`, `storage` (active backend id +
 config, e.g. a folder handle), `sync:<backendId>` (file revisions from the last sync), `images:<backendId>` (image
-paths confirmed in that storage), `missing:<backendId>` (since when photos of other devices are missing there), `originalsLimit` (the cache limit in bytes, 0 = none). `blobs` rows also carry `usedAt` (last opened, for the original cache). The theme and the journal layout (`journalLayout`: `cards` or `stream`) are in `localStorage`.
+paths confirmed in that storage), `missing:<backendId>` (since when photos of other devices are missing there), `had:<entryId>` (photos taken out of that entry, see "Delete permanently"), `originalsLimit` (the cache limit in bytes, 0 = none). `blobs` rows also carry `usedAt` (last opened, for the original cache). The theme and the journal layout (`journalLayout`: `cards` or `stream`) are in `localStorage`.
 
 ## File format (public contract)
 
@@ -399,13 +399,16 @@ it scrubs the row instead (`scrubEntry`: `text: ''`, no images, no tags, `delete
 unchanged) and lists its id in `.meta/purged.json`. Order, so nothing can come back or be orphaned:
 1. sync first (the tombstone must be in storage; with a storage connected only rows with `dirty: 0` are erased; with
    no storage they are erased directly, and `purged.json` is written when one is connected later);
-2. write down the entries' photos and their paths, old versions' included (`erase:<backendId>` in `meta`, `noteErased`), because
+2. write down the entries' photos and their paths, with those of old versions and those taken out before (`withEveryPhoto`; `erase:<backendId>` in `meta`, `noteErased`), because
    afterwards nothing names them. Closed after this step, nothing is lost: a photo an entry still uses only leaves the list;
 3. scrub the rows (`purgeLocal`, marked dirty so the next sync writes `purged.json`) and drop their old versions and photos from this
    device, all in one transaction;
 4. remove the photo files from storage (`erasePhotos`), in every year folder the viewer would try (`inEveryYear` in `cleanup.ts`), here
    and on the other devices: an entry that moved to another year can have left its file in the old one.
-A photo a live entry or a restorable deleted entry still uses stays. **Step 4 may fail or break off** (N3, 2026-12-24): what is left
+A photo a live entry or a restorable deleted entry still uses stays. **Photos taken out of the entry before** (N4, 2026-12-24): taking a photo out
+keeps its file, and then nothing names it. So each device remembers in `meta` (`had:<entryId>`, never synced) which photos an entry lost, here or
+through a sync, and on which day it was then, for the year folder (`rememberTakenOut` in `db.ts`). That does not count as a use of the photo. It goes with the erase and
+with Start over. **Step 4 may fail or break off** (N3, 2026-12-24): what is left
 stays on the list, the message says how many photos could not be removed yet, and every sync goes on until they are gone (while
 some are left, a check never ends after the cheap "anything changed?" question). "Nothing was erased" is said only when step 1 fails (no
 access, no connection, storage full) or the storage was changed in another window, and then it is true. **A storage used before** (after Stop,
@@ -416,8 +419,8 @@ someone who left a storage for good must still be able to erase here.
 Other devices read `purged.json` at their next sync and scrub their copy (a tombstone alone leaves a deleted entry's
 text on the device that holds it). Their photos go too (2026-12-23, `storage/cleanup.ts`):
 - photos of an entry on the list are not sent any more (`pushImages` reads `purged.json` when it has something to send);
-- before the scrubbed entry is saved, its photos are written down in the same list, also those that only an old version of it on this
-  device had (N4, 2026-12-24; `LocalStore.withOldPhotos`). After the text sync they are removed from
+- before the scrubbed entry is saved, its photos are written down in the same list, also those that this device
+  knows from an old version or remembers as taken out (N4, 2026-12-24; `LocalStore.withEveryPhoto`). After the text sync they are removed from
   storage and then from the device (`erasePhotos`). What fails stays on the list for the next sync;
 - a photo that any live or restorable entry uses stays; one on the unsaved new entry waits until that is saved or dropped.
 

@@ -300,7 +300,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
   /** Photos that may be gone from storage: an entry with them was (or was going to be) deleted for good, or the journal started over. */
   const loosePhotos = new Set<string>()
 
-  /** Photos that were on an entry when it was deleted for good: their files must be gone from storage. */
+  /** Photos that an entry deleted for good had, then or before, as far as the device that deleted it knew: their files must be gone from storage. */
   const erasedPhotos = new Set<string>()
 
   /** Photos whose file somebody deleted from storage by hand while a device still had them: they must stay somewhere. */
@@ -444,8 +444,9 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       // As any device knows them: another entry can have the same photo, and a device that sent it does not notice that it is
       // gone (docs/LIMITS-AND-IDEAS.md).
       for (const other of devices) {
-        for (const e of await other.data.entriesWithOldPhotos()) if (targets.some((t) => t.id === e.id)) for (const i of entryImages(e)) loosePhotos.add(i.hash)
+        for (const e of await other.data.withEveryPhoto((await rowsOf(other)).filter((r) => targets.some((t) => t.id === r.id)))) for (const i of entryImages(e)) loosePhotos.add(i.hash)
       }
+      const photos = await d.data.withEveryPhoto(targets) // also those that were taken out before
       try {
         await d.manager.purgeDeleted(targets.map((e) => e.id))
       } catch (e) {
@@ -457,7 +458,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
         erased.add(e.id)
         saw('deleted for good')
         const t = targets.find((x) => x.id === e.id && x.updatedAt === e.updatedAt) // else another version arrived first
-        if (t) for (const i of entryImages(t)) erasedPhotos.add(i.hash)
+        if (t) for (const p of photos) if (p.id === t.id) for (const i of entryImages(p)) erasedPhotos.add(i.hash)
       }
       note(`${d.name} erase`)
     })

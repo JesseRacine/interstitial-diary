@@ -49,7 +49,7 @@ export function ManualCard() {
               times to put the new entry in that gap. You can also tap an empty day in Calendar &gt; Month, or <strong>Write for this
               day</strong> on a day&apos;s heading in the journal. Notes ignore all this (a note has no day).</li>
             <li><strong>Delete</strong> hides an entry. It waits in Settings &gt; Deleted entries, where you can restore it or delete it
-              permanently.</li>
+              permanently. That also erases photos you took out of the entry earlier, unless another entry uses them.</li>
             <li><strong>Older version</strong> on an entry means its text was replaced by a newer one from another device. The old text is
               kept for 30 days on this device: read it there or in Settings &gt; Replaced versions, and tap <strong>Bring back</strong> to
               use it again. One with a photo that is not in your storage stays until you bring it back or delete it.</li>

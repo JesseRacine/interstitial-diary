@@ -62,6 +62,6 @@ export function memoryLocal(initial: Entry[] = []): LocalStore & { entries: Map<
       }
       return skipped
     },
-    async withOldPhotos(list) { return list }, // it keeps no old versions
+    async withEveryPhoto(list) { return list }, // it remembers nothing about them
   }
 }

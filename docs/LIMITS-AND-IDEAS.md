@@ -106,7 +106,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   to be removed there are looked for in the new one instead. Back in the old one they stay. The entry itself is still erased there.
 - Photo files are only ever deleted by "Photos of deleted entries" and "Delete permanently". A photo removed from a *live* entry (lightbox
   "Remove") keeps its file, and the cleanup only knows entries deleted on (or synced to) this device, so such files stay.
-  "Delete permanently" of that entry removes such a file only when a device still has an old version with the photo (N4, part 1, 2026-12-24).
+  "Delete permanently" of that entry does remove it (N4, 2026-12-24), when a device that erases or hears of it saw the photo leave the entry. **Not known:**
+  photos taken out before a device had the build with N4 (unless it still has an old version with the photo), and what was remembered before Start over.
 - "Photos of deleted entries" syncs first and refuses to run if that sync fails; with no storage connected it only
   cleans this device.
 - Photos in HEIC/AVIF are stored but can't be shown (placeholder with Save); there is no HEIC conversion. The user hit

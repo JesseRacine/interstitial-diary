@@ -1106,6 +1106,118 @@ describe('manager: delete permanently', () => {
     expect(await dbm.db.thumbs.toCollection().primaryKeys()).toEqual([B.hash])
   })
 
+  describe('a photo that was taken out of the entry before (N4)', () => {
+    const FILE = '2026/2026-11-08.md'
+    const B = { ...PHOTO, hash: 'bbbbbbbbbbbbbbbb' }
+    const photosHere = async (...photos: (typeof PHOTO)[]) => {
+      for (const { hash } of photos) {
+        await dbm.db.blobs.put({ hash, blob: new Blob(['a']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 1 })
+        await dbm.db.thumbs.put({ hash, blob: new Blob(['t']), w: 4, h: 4 })
+      }
+    }
+    const remembered = () => dbm.db.meta.where('key').startsWith('had:').primaryKeys()
+    /** Only photo B is left, here and in the storage, and nothing is remembered about the erased entry. */
+    const onlyBLeft = async (store: Awaited<ReturnType<typeof connectedWith>>) => {
+      expect([...store.blobs.keys()].sort()).toEqual([`.thumbs/${B.hash}.webp`, `2026/images/${B.hash}.jpg`])
+      expect(await dbm.db.blobs.toCollection().primaryKeys()).toEqual([B.hash])
+      expect(await dbm.db.thumbs.toCollection().primaryKeys()).toEqual([B.hash])
+      expect(await remembered()).toEqual([])
+    }
+
+    it.each([
+      ['with Remove', () => dbm.setEntryImages('e1', [])],
+      ['in the edit box', async () => { await dbm.saveEdit((await row('e1'))!, { text: 'harmless', images: [] }) }],
+    ])('here, %s: goes when the entry is erased here, but not one another entry uses', async (_, takeOut) => {
+      const store = await connectedWith([makeEntry('private', DAY, 'e1', [PHOTO, B]), makeEntry('mine', DAY + 1, 'e2', [B])])
+      await photosHere(PHOTO, B)
+      await m.syncNow({ force: true })
+      expect(store.blobs.size).toBe(4)
+      await takeOut()
+      await m.syncNow({ force: true })
+      expect(store.blobs.size).toBe(4) // taking it out alone removes no file
+      await dbm.deleteEntry('e1')
+      expect(await m.purgeDeleted(['e1'])).toEqual({ erased: 1, photosLeft: 0 })
+      await onlyBLeft(store)
+    })
+
+    it('here, also after a restart: goes when another device erases the entry', async () => {
+      const store = await connectedWith([makeEntry('private', DAY, 'e1', [PHOTO, B]), makeEntry('mine', DAY + 1, 'e2', [B])])
+      await photosHere(PHOTO, B)
+      await m.syncNow({ force: true })
+      await dbm.setEntryImages('e1', [])
+      await m.syncNow({ force: true })
+      await load()
+      await m.initStorage()
+      store.files.set('.meta/purged.json', { content: '["e1"]', rev: 'other-device' })
+      await m.syncNow({ force: true })
+      expect(await row('e1')).toMatchObject({ text: '', purged: 1 })
+      await onlyBLeft(store)
+    })
+
+    it.each([
+      ['whose old version is gone', async () => { await dbm.expireVersions(Date.now() + 31 * 86_400_000) }],
+      ['whose old version is from before this was remembered', async () => {
+        await dbm.db.meta.where('key').startsWith('had:').delete()
+        await dbm.expireVersions(Date.now() + 31 * 86_400_000)
+      }],
+    ])('by another device, %s: goes when the entry is erased here', async (_, expire) => {
+      const store = await connectedWith([makeEntry('private', DAY, 'e1', [PHOTO]), makeEntry('mine', DAY + 1, 'e2', [B])])
+      await photosHere(PHOTO, B)
+      await m.syncNow({ force: true })
+      const theirs = `## 09:00 <!-- id:e1 created:${DAY} updated:${Date.now() + 1000} -->\nharmless\n`
+      store.files.set(FILE, { content: `# Sunday, 8 November 2026\n\n${theirs}`, rev: 'other-device' })
+      await m.syncNow({ force: true })
+      await expire()
+      expect(await dbm.db.versions.count()).toBe(0)
+      expect(store.blobs.size).toBe(4)
+      await dbm.deleteEntry('e1')
+      await m.purgeDeleted(['e1'])
+      await onlyBLeft(store)
+    })
+
+    it('is looked for in the year the entry was in then', async () => {
+      const store = await connectedWith([makeEntry('private', Date.UTC(2019, 5, 1, 9), 'e1', [PHOTO])])
+      await photosHere(PHOTO)
+      await m.syncNow({ force: true })
+      expect(store.blobs.has(`2019/images/${PHOTO.hash}.jpg`)).toBe(true)
+      await dbm.setEntryImages('e1', [])
+      await dbm.saveEdit((await row('e1'))!, { text: 'private', images: [], time: DAY })
+      expect((await row('e1'))!.day).toBe('2026-11-08')
+      await m.syncNow({ force: true })
+      await dbm.deleteEntry('e1')
+      await m.purgeDeleted(['e1'])
+      expect([...store.blobs.keys()]).toEqual([])
+    })
+
+    it('stays when the erase breaks off, and goes with a later sync', async () => {
+      const store = await connectedWith([makeEntry('private', DAY, 'e1', [PHOTO])])
+      await photosHere(PHOTO)
+      await m.syncNow({ force: true })
+      await dbm.setEntryImages('e1', [])
+      await dbm.deleteEntry('e1')
+      const { removeBlob } = store
+      store.removeBlob = async () => { throw new Error('connection lost') }
+      expect(await m.purgeDeleted(['e1'])).toEqual({ erased: 1, photosLeft: 1 })
+      store.removeBlob = removeBlob
+      await m.syncNow()
+      expect(store.blobs.size).toBe(0)
+    })
+
+    it('without a storage: this device’s copy goes, and Start over forgets what was remembered', async () => {
+      await load()
+      for (const e of [makeEntry('private', DAY, 'e1', [PHOTO]), makeEntry('mine', DAY + 1, 'e2', [B])]) await dbm.db.entries.put(e)
+      await photosHere(PHOTO, B)
+      await dbm.setEntryImages('e1', [])
+      await dbm.setEntryImages('e2', [])
+      await dbm.deleteEntry('e1')
+      await m.purgeDeleted(['e1'])
+      expect(await dbm.db.blobs.toCollection().primaryKeys()).toEqual([B.hash])
+      expect(await remembered()).toEqual(['had:e2'])
+      await dbm.eraseLocalJournal()
+      expect(await remembered()).toEqual([])
+    })
+  })
+
   describe('erased on another device while this one has writing that was never sent (N2)', () => {
     const FILE = '2026/2026-11-08.md'
     const PATH = '2026/images/aaaaaaaaaaaaaaaa.jpg'

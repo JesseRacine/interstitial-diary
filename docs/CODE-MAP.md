@@ -39,7 +39,8 @@ src/
                         addEntry(text, images, at?) saves at an earlier time for catch-up entries;
                         saveEdit / saveNote: save an edit box, or return the newer version that stopped it;
                         cached originals (touchOriginal, saveFetchedOriginal, evictOriginals*, getOriginalsLimit),
-                        photoUsage, localImageSizes, removeLocalImagesUnlessUsed
+                        photoUsage, localImageSizes, removeLocalImagesUnlessUsed;
+                        photos taken out of an entry, for erasing it later: rememberTakenOut, withEveryPhoto (`had:*` in meta)
     draft.ts            the unsaved new entry: kept in memory and localStorage (readDraft, writeDraft, clearDraft, draftPhotoHashes)
     versions.ts         replaced versions of entries, kept 30 days (KEEP_DAYS, withOldPhotos; saved, brought back and expired in db.ts, onlyCopies there)
     newNotes.ts         a new note not saved yet (+ Add note), kept with the unfinished edits (keepNewNote, renameInNewNotes)

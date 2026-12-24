@@ -21,6 +21,7 @@ Sync and merge code can lose people's journal entries. A data-loss bug already h
      never the photo on screen, and only after storage was asked once more (isStored); no answer means no drop. Other than
      that they go only with what used them: `cleanup.ts`, `purgeLocal` ("Delete permanently"), and photos only a deleted or expired old version used (`dropVersions`).
      Time never deletes one that no storage has (`onlyCopies`): only the person does.
+   - Anything that takes a photo out of an entry calls `rememberTakenOut` (`db.ts`), or "Delete permanently" can't find its file later.
    - What decides whether a photo is in use looks at `entriesWithOldPhotos`, not at the bare entries.
    - Image files in storage are **never deleted automatically**. The only deletions are in `storage/cleanup.ts`: the
      user-confirmed cleanup of photos of deleted entries, and photos of entries the user erased for good on any device

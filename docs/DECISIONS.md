@@ -120,3 +120,5 @@
   finishes, and "nothing was erased" is true when it is said. Accepted: once a photo could not be removed, the entry can't be restored any more.
 - 2026-12-24: Erasing after Stop warns that the storage used before can still have a copy, and does not refuse (N5). The user agreed ("Go ahead with N5"). Why: someone who left Dropbox for good must
   still be able to erase here. The rest goes at the first sync after connecting again.
+- 2026-12-24: "Delete permanently" also removes photos that were taken out of the entry earlier (N4). Queued by the user, both parts. Claude's choice while building it: what is remembered stays on
+  each device (`meta`), not in the files. Why: no change to the file format, and the names of private photos are not written anywhere new.

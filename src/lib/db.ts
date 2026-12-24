@@ -90,6 +90,34 @@ const editEntry = (e: Entry, changes: Partial<Pick<Entry, 'text' | 'images'>>): 
 // Everything below that changes an entry reads and writes it in one transaction: a sync (applySynced) that lands in between
 // would have its version overwritten without anyone knowing. (updateEntry relies on saveEdit's transaction.)
 
+/** A photo an entry used to have, and a day the entry was on then (the photo's file is in the folder of its year). */
+interface PastPhoto {
+  image: ImageRef
+  day: string
+}
+
+/** In `meta`, on this device only: the photos (PastPhoto[]) that were taken out of the entry, until it is erased for good. */
+const pastPhotosKey = (id: string) => `had:${id}`
+
+/**
+ * Remember the photos of `old` that are not among `left`. Taking a photo out keeps its file in storage, and then nothing
+ * names it any more: "Delete permanently" of the entry must still find it (withEveryPhoto). It does not count as a use of
+ * the photo. Call it in the transaction that changes the entry.
+ */
+async function rememberTakenOut(old: Entry, left: readonly ImageRef[] = []): Promise<void> {
+  const stays = new Set(left.map((i) => i.hash))
+  const gone = (old.images ?? []).filter((i) => !stays.has(i.hash))
+  if (!gone.length) return
+  const past = await getMeta<PastPhoto[]>(pastPhotosKey(old.id), [])
+  for (const image of gone) {
+    for (const day of [old.day, old.fileDay, old.prevDay]) {
+      const known = (p: PastPhoto) => p.image.hash === image.hash && p.image.ext === image.ext && p.day.slice(0, 4) === day?.slice(0, 4)
+      if (day && !past.some(known)) past.push({ image, day })
+    }
+  }
+  await setMeta(pastPhotosKey(old.id), past)
+}
+
 /**
  * Text is required; images are optional. `at` (catch-up, see catchUp.ts) writes the entry at an earlier time instead of
  * now; a time in the future (or not a time) saves nothing. Such an entry's `updatedAt` is still now: it was written now.
@@ -127,6 +155,7 @@ export async function updateEntry(id: string, text: string, images: ImageRef[], 
   if (retimed && !isAllowedTime(createdAt, Date.now())) return false
   if (!retimed && t === e.text && sameImages(e, { images })) return false
   const changes = { text: t, images }
+  await rememberTakenOut(e, images)
   await db.entries.put(retimed ? retimeEntry({ ...e, ...changes }, createdAt, nextStamp(e.updatedAt)) : editEntry(e, changes))
   return true
 }
@@ -151,7 +180,7 @@ export async function saveEdit(base: EditBase, edit: { text: string; images: Ima
     createdAt: edit.time === undefined ? base.createdAt : retimedCreatedAt(base.createdAt, edit.time),
   }
   // One transaction: a sync cannot put a newer version in between the check and the save.
-  return db.transaction('rw', db.entries, async () => {
+  return db.transaction('rw', db.entries, db.meta, async () => {
     const now = await db.entries.get(base.id)
     if (same(mine, base)) return null
     if (!now || now.deleted) return GONE
@@ -192,9 +221,10 @@ export async function saveEditAsNew(edit: OpenEdit): Promise<Entry | null> {
 
 /** Replace an entry's images (add, remove or reorder). */
 export async function setEntryImages(id: string, images: ImageRef[]): Promise<void> {
-  return db.transaction('rw', db.entries, async () => {
+  return db.transaction('rw', db.entries, db.meta, async () => {
     const e = await db.entries.get(id)
     if (!e) return
+    await rememberTakenOut(e, images)
     await db.entries.put(editEntry(e, { images }))
   })
 }
@@ -226,15 +256,17 @@ export async function restoreEntry(id: string): Promise<boolean> {
  * alone. A version whose text or photos are replaced is kept as an old version, in the same transaction; an entry that was
  * erased for good takes its old versions with it. Changes to it that were never sent are kept aside first (keepErased), and
  * photos still wanted for that, or by an unfinished edit, count as not in storage: the other device removed them there.
+ * Photos the new version does not have are remembered (rememberTakenOut), until the entry is erased.
  * Returns the ids that were left alone.
  */
 export async function applySynced(updates: Entry[], base: ReadonlyMap<string, number>): Promise<string[]> {
-  return db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
+  return db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, db.meta, async () => {
     const current = await db.entries.bulkGet(updates.map((u) => u.id))
     const now = Date.now()
     const put: Entry[] = []
     const kept: OldVersion[] = []
     const skipped: string[] = []
+    const replaced: [Entry, Entry][] = []
     updates.forEach((u, i) => {
       const old = current[i]
       if (old?.updatedAt !== base.get(u.id)) {
@@ -242,15 +274,18 @@ export async function applySynced(updates: Entry[], base: ReadonlyMap<string, nu
         return
       }
       put.push(u)
+      if (old && !u.purged) replaced.push([old, u])
       if (old && worthKeeping(old, u)) kept.push(oldVersion(old, 'sync', now))
       if (u.purged && old && !old.purged && !old.deleted && old.dirty) keepErased(old)
     })
+    for (const [old, u] of replaced) await rememberTakenOut(old, u.images)
     await db.versions.bulkPut(kept)
     await db.entries.bulkPut(put)
     const erased = put.filter((e) => e.purged).map((e) => e.id)
     if (erased.length) {
       await db.blobs.where('hash').anyOf(editPhotoHashes()).modify({ onRemote: 0 })
       await dropVersions(await db.versions.where('entryId').anyOf(erased).toArray())
+      await db.meta.bulkDelete(erased.map(pastPhotosKey))
     }
     return skipped
   })
@@ -259,7 +294,10 @@ export async function applySynced(updates: Entry[], base: ReadonlyMap<string, nu
 /** Delete these old versions, and their photos from this device unless something else uses them. */
 async function dropVersions(rows: OldVersion[]): Promise<void> {
   if (!rows.length) return
-  await db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
+  await db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, db.meta, async () => {
+    // Remembered when they were replaced, but not by an app from before that was done.
+    const entries = await db.entries.bulkGet(rows.map((v) => v.entryId))
+    for (const [n, e] of entries.entries()) if (e && !e.purged) await rememberTakenOut({ ...e, images: rows[n].images }, e.images)
     await db.versions.bulkDelete(rows.map((v) => v.key))
     await removeLocalImagesUnlessUsed(rows.flatMap((v) => (v.images ?? []).map((i) => i.hash)), { keepRestorable: true })
   })
@@ -294,7 +332,7 @@ export async function onlyCopies(): Promise<Set<string>> {
 
 /** Delete the old versions whose time is up (KEEP_DAYS), but never one with the only copy of a photo: the person decides. */
 export async function expireVersions(now = Date.now()): Promise<void> {
-  await db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
+  await db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, db.meta, async () => {
     const expired = await db.versions.where('replacedAt').belowOrEqual(expiredBefore(now)).toArray()
     if (!expired.length) return
     const stay = await onlyCopies()
@@ -308,10 +346,11 @@ export async function expireVersions(now = Date.now()): Promise<void> {
  * bring back, or the entry was erased for good.
  */
 export async function bringBack(key: string): Promise<boolean> {
-  return db.transaction('rw', db.entries, db.versions, async () => {
+  return db.transaction('rw', db.entries, db.versions, db.meta, async () => {
     const v = await db.versions.get(key)
     const e = v && (await db.entries.get(v.entryId))
     if (!v || !e || e.purged) return false
+    await rememberTakenOut(e, v.images)
     if (worthKeeping(e, v)) await db.versions.put(oldVersion(e, 'here', Date.now()))
     await db.entries.put({ ...editEntry(e, { text: v.text, images: v.images ?? [] }), deleted: 0 })
     await db.versions.delete(key)
@@ -323,10 +362,21 @@ export async function bringBack(key: string): Promise<boolean> {
 export const entriesWithOldPhotos = (): Promise<Entry[]> =>
   db.transaction('r', db.entries, db.versions, async () => withOldPhotos(await db.entries.toArray(), await db.versions.toArray()))
 
-/** The same for these entries only, as they are given (not read again). */
-export async function addOldPhotos(entries: Entry[]): Promise<Entry[]> {
+/**
+ * For erasing these entries for good: they (as given, not read again) with the photos of their old versions, and after them a
+ * copy of an entry for each photo that was taken out of it, on the day it was on then.
+ */
+export async function withEveryPhoto(entries: Entry[]): Promise<Entry[]> {
   if (!entries.length) return entries
-  return withOldPhotos(entries, await db.versions.where('entryId').anyOf(entries.map((e) => e.id)).toArray())
+  const ids = entries.map((e) => e.id)
+  return db.transaction('r', db.versions, db.meta, async () => {
+    const versions = await db.versions.where('entryId').anyOf(ids).toArray()
+    const past = await db.meta.bulkGet(ids.map(pastPhotosKey))
+    const copies = entries.flatMap((e, n) =>
+      ((past[n]?.value ?? []) as PastPhoto[]).map(({ image, day }): Entry => ({ ...e, day, fileDay: undefined, prevDay: undefined, images: [image] })),
+    )
+    return [...withOldPhotos(entries, versions), ...copies]
+  })
 }
 
 /**
@@ -338,12 +388,13 @@ export async function addOldPhotos(entries: Entry[]): Promise<Entry[]> {
  * which files to remove from storage first (`noteErased` in storage/cleanup.ts), because afterwards nothing names them.
  */
 export async function purgeLocal(ids: string[], requireSynced: boolean): Promise<number> {
-  return db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
+  return db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, db.meta, async () => {
     const rows = (await db.entries.bulkGet(ids)).filter((e): e is Entry => !!e && !!e.deleted && !e.purged && !(requireSynced && e.dirty))
     await db.entries.bulkPut(rows.map((e) => ({ ...scrubEntry(e), dirty: 1 as const })))
-    const versions = db.versions.where('entryId').anyOf(rows.map((e) => e.id))
-    const photos = withOldPhotos(rows, await versions.toArray()).flatMap((e) => (e.images ?? []).map((i) => i.hash))
-    await versions.delete()
+    const erased = rows.map((e) => e.id)
+    const photos = (await withEveryPhoto(rows)).flatMap((e) => (e.images ?? []).map((i) => i.hash))
+    await db.versions.where('entryId').anyOf(erased).delete()
+    await db.meta.bulkDelete(erased.map(pastPhotosKey))
     await removeLocalImagesUnlessUsed(photos, { keepRestorable: true })
     return rows.length
   })
@@ -518,7 +569,7 @@ export async function photoUsage(): Promise<PhotoUsage> {
 
 /**
  * "Start over" on this device: delete every entry (incl. deleted ones' tombstones and old versions), every photo original and
- * thumbnail, and what was remembered about syncing them (`sync:*`, `images:*`, `erase:*`, `missing:*`). Settings, the chosen storage and the
+ * thumbnail, and what was remembered about syncing them (`sync:*`, `images:*`, `erase:*`, `missing:*`), and which photos entries used to have (`had:*`). Settings, the chosen storage and the
  * backup/reminder dates stay. Can't be undone; only storage/manager.ts calls it, after the user confirmed or after
  * another device started over. What stays: the photos in `keep.photos` (the unsaved new entry's), and the live entries
  * that `keep.entry` says yes to, with their old versions and photos, to be sent. Photos that stay count as not in storage.
@@ -534,7 +585,7 @@ export async function eraseLocalJournal(keep: { photos?: ReadonlySet<string>; en
     await db.blobs.where('hash').noneOf(photos).delete()
     await db.blobs.toCollection().modify({ onRemote: 0 })
     await db.thumbs.where('hash').noneOf(photos).delete()
-    const keys = (await db.meta.toCollection().primaryKeys()).filter((k) => /^(sync|images|erase|missing):/.test(String(k)))
+    const keys = (await db.meta.toCollection().primaryKeys()).filter((k) => /^(sync|images|erase|missing|had):/.test(String(k)))
     await db.meta.bulkDelete(keys)
   })
 }
