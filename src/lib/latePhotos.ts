@@ -27,6 +27,15 @@ export const latePhotos = (since: MissingSince, missing: readonly string[], now:
 export const LATE_HELP =
   'Open the app on the device that added it, and leave it open until it says “Saved”. If that device is gone, or its app data was cleared, the photo may be lost.'
 
+/**
+ * The question before a photo is taken out of its entry. `arrived` false: the full photo is not here and was not found in
+ * storage. The device that added it sends only photos that are in an entry, so removing it means it never comes.
+ */
+export const removeQuestion = (arrived: boolean): string =>
+  arrived
+    ? 'Remove this photo from the entry? The photo file itself is kept.'
+    : 'Remove this photo from the entry? It doesn’t seem to have arrived in storage yet. Once removed, it won’t be sent any more, and only the device that added it may still have it. To keep it, first open the app there and wait until it says “Saved”.'
+
 /** For Settings, after "N photos from another device haven't arrived yet". */
 export const lateNote = (late: number, missing: number): string =>
   `${late === missing ? 'Missing' : `${late} of them missing`} for 3 days or more: open the app on the device that added ${late === 1 ? 'it' : 'them'} and leave it open until it says “Saved”. If that device is gone, ${late === 1 ? 'the photo' : 'they'} may be lost.`

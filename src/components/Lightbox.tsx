@@ -5,8 +5,8 @@ import { clockLabel } from '../lib/clock'
 import { confirmDialog, isDialogOpen } from '../lib/dialog'
 import { type Entry, type ImageRef, entryImages, homeDay, longDayLabel } from '../lib/entry'
 import { isDisplayable } from '../lib/images'
-import { LATE_HELP } from '../lib/latePhotos'
-import { holdOriginal, loadOriginal, useImageLate } from '../storage/manager'
+import { LATE_HELP, removeQuestion } from '../lib/latePhotos'
+import { holdOriginal, loadOriginal, useImageLate, useImageMissing } from '../storage/manager'
 import { FIT, type View, clampView, fitSize, panBy, zoomAt } from '../lib/zoom'
 import { useThumbUrl } from './useThumbUrl'
 
@@ -82,6 +82,7 @@ export function Lightbox({ entry, index, onIndex, onClose }: {
   const displayable = image ? isDisplayable(image) : false
   const src = displayable ? (originalUrl ?? thumb) : null
   const late = useImageLate(image?.hash ?? '')
+  const missing = useImageMissing(image?.hash ?? '')
   const note = originalNote(original, displayable, late)
 
   const stage = useRef<HTMLDivElement>(null)
@@ -203,7 +204,8 @@ export function Lightbox({ entry, index, onIndex, onClose }: {
   }
 
   const removeImage = async () => {
-    if (!(await confirmDialog('Remove this photo from the entry? The photo file itself is kept.', { confirmLabel: 'Remove' }))) return
+    const arrived = original.kind === 'ok' || (original.kind !== 'not-found' && !missing)
+    if (!(await confirmDialog(removeQuestion(arrived), { confirmLabel: 'Remove' }))) return
     const rest = images.filter((_, n) => n !== i)
     await setEntryImages(entry.id, rest)
     if (!rest.length) onClose()

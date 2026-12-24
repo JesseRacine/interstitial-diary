@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lateNote, latePhotos, noteMissing } from './latePhotos'
+import { lateNote, latePhotos, noteMissing, removeQuestion } from './latePhotos'
 
 const DAY = 24 * 3_600_000
 
@@ -18,6 +18,12 @@ describe('photos that do not arrive', () => {
     expect(latePhotos(since, ['a', 'b'], 3 * DAY - 1)).toEqual([])
     expect(latePhotos(since, ['a', 'b'], 3 * DAY)).toEqual(['a'])
     expect(latePhotos(since, ['a', 'b'], 4 * DAY)).toEqual(['a', 'b'])
+  })
+
+  it('asks before removing a photo, and does not say the file is kept when it never arrived', () => {
+    expect(removeQuestion(true)).toMatch(/is kept/)
+    expect(removeQuestion(false)).toMatch(/won’t be sent any more/)
+    expect(removeQuestion(false)).not.toMatch(/is kept/)
   })
 
   it('words the note in Settings for one, some and all of them', () => {

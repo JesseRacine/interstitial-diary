@@ -15,7 +15,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 33 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 930 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 937 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-24** (both repos, build 32; C1 to C9 are fixed since): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
 - **C9 fixed, 2026-12-24, app repo `510b13e`, pushed, in the build 33 apps.** When closing an export file fails in the Android app, `finish()` in
@@ -295,13 +295,20 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Sync interview, 2026-12-24** (build 33; no code changed): two agents playing users asked 26 questions in three rounds, one with the code answered, the moderator checked with
   tests. Eleven problems confirmed (N1 to N11; 15 failing tests, controls pass), some smaller ones only read, four questions open. Tests use stores in memory: nothing was tried
   with real Dropbox, on devices or in the native apps. Details: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md); the queue is under Next steps.
+- **N1 fixed, 2026-12-24, not pushed** (937 tests). A photo that was never sent, and that another device took out of the entry, is no longer deleted after 30 days: the
+  old version with it stays, says why (Settings > Replaced versions, and "Older version"), and goes when the person brings it back (then it is sent) or deletes it (the question
+  warns). Removing a photo that has not arrived says that it will not be sent any more, instead of "The photo file itself is kept". Failing-then-passing tests (database, and
+  with the real sync on a store in memory), mutation-checked; `npm run simulate`: 2,000 runs, 1 failed (seed 1798137478), and that seed fails the
+  same way without this change (see N4 under Next steps); the simulation hardly reaches the 30 days, so the tests are what covers this. In the pane on 127.0.0.1:5173 with made-up data, "Files inside this
+  browser" and a version 40 days old: it stayed after a reload, one whose photo was stored went; all wordings at phone width, dark. Not tried with two real devices, real
+  Dropbox or in the native apps. A photo already deleted by the old rule cannot come back. It counts on a device once that device has the new build.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **1. Fix what the sync interview found. Start here with N1** (all queued by the user, 2026-12-24; nothing is fixed yet). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
+  **1. Fix what the sync interview found. Start here with N11** (all queued by the user, 2026-12-24; N1 is fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
      Failing tests, same ids: [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt) (its top says how to run them; move each into the real test file with its fix). The approaches are Claude's
      recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
      Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
-     1. **N1 (say first)** The only copy of a photo that was never sent can be deleted 30 days after another device took it out of the entry. Never delete a photo that no storage has (`onRemote: 0`) in `dropVersions`
+     1. **N1: done, not pushed** (see Current state). It was: the only copy of a photo that was never sent can be deleted 30 days after another device took it out of the entry. Never delete a photo that no storage has (`onRemote: 0`) in `dropVersions`
         (`lib/db.ts`); the question in `Lightbox.tsx` says so when the photo has not arrived. To work out: how the person gets rid of such a photo, and what happens with no storage connected (then every photo is `onRemote: 0`).
      2. **N11** Photos that did arrive show as missing. In `wantedFiles` (`storage/attachments.ts`) send each photo's thumbnail next to the photo itself, not all thumbnails last.
      3. **N2 (say first)** Unsent writing in an entry erased elsewhere disappears without a word. Keep that text on the device and ask: save as a new entry, or erase. Also for an open edit box, which changes the choice of
@@ -311,6 +318,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      5. **N5 (say first; after N3)** Erasing after Stop leaves photos in Dropbox. Keep the list of photos for the storage used before, and say in `DeletedEntriesCard.tsx` that Dropbox and the other devices still have the entry until this
         device is connected again. Warn, not refuse: someone who left Dropbox for good must still be able to erase here.
      6. **N4 (after N3)** A photo taken out of an entry before the erase stays in Dropbox. First: old versions' photos in `noteErased` (test N4). Then **(say first)**: remember on the device which photos an entry used to have (test N4b).
+        Perhaps related, found by the simulation 2026-12-24, not looked into: seed 1798137478, `.thumbs/0000000000000002.webp was deleted for good, but is still in storage`. From the
+        steps it looks like two entries had the photo: one was erased, and the other lost the photo later. Not caused by N1 (build 33's code fails it too).
      7. **N6** Start over forgets what was erased for good. Read the ids of `purged.json` before emptying and write them back after (`eraseStorage`, `storage/startOver.ts`); mind the devices' own rows (`eraseLocalJournal`).
      8. **N7** A wrong date deletes the older versions at once. Delete only what was already too old at an earlier start on another day, or count days on which the app was open. Start: `expireVersions` (`lib/db.ts`).
      9. **N8** The old journal comes back after Start over without a question about it (a folder chosen again; another account in between). Ask whenever this device synced there before and finds a marker it has not seen. Start:
@@ -586,3 +595,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (C7 to C9 fixed; build 33 live, both apps built, installed on the Pixel; 930 tests pass; only notes commits are not pushed). Next: the sync interview, brief under Next steps.
 - 2026-12-24: sync interview at build 33 (no code changed, nothing pushed): eleven problems confirmed by tests, written up in docs/SYNC-FINDINGS-2026-12-24.md and queued. Next: N1 (ask the user first).
 - 2026-12-24: Session wrapped up (sync interview done; the user queued all its fixes, two small limits written down instead; no code changed; 930 tests pass; only notes commits are not pushed, build 33 is live). Next: N1, its starting point is under Next steps.
+- 2026-12-24: N1 fixed (old versions with the only copy of a photo stay; honest question before removing a photo that has not arrived). 937 tests pass, not pushed. Next: N11.

@@ -50,7 +50,7 @@ export function ManualCard() {
               permanently.</li>
             <li><strong>Older version</strong> on an entry means its text was replaced by a newer one from another device. The old text is
               kept for 30 days on this device: read it there or in Settings &gt; Replaced versions, and tap <strong>Bring back</strong> to
-              use it again.</li>
+              use it again. One with a photo that is not in your storage stays until you bring it back or delete it.</li>
           </ul>
 
           <h4>Tags, people, places and restaurants</h4>

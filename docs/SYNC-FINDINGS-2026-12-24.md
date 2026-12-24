@@ -1,6 +1,6 @@
 # Sync interview: findings (2026-12-24, build 33)
 
-_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. Nothing is fixed yet. The
+_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 is fixed; the rest is not yet. The
 interview before this one: [DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)._
 
 **How it was found:** two agents without the code played users (an unlucky traveler, a careful PC user who erases things) and
@@ -16,6 +16,7 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
 ## Confirmed, worst first
 
 ### N1. Removing a photo that has not arrived yet can delete the only copy
+- **Fixed 2026-12-24** with (a): the old version stays until the person brings it back or deletes it (DESIGN.md "Replaced versions").
 - **What:** the phone's text is sent but its photo is not (app closed, bad signal). On the laptop the photo shows "Not synced yet" and the person
   removes it. The phone takes over that version, so it never sends the photo. It keeps it with the "Older version" for 30 days, then
   deletes it. The laptop had said "The photo file itself is kept."

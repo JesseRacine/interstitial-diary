@@ -109,4 +109,35 @@ describe('photos of old versions', () => {
     for (const v of await m.db.versions.toArray()) await m.deleteVersion(v.key)
     expect(await photos()).toEqual([IMG_B.hash])
   })
+
+  it('a photo that no storage has is not deleted by time: its copy stays, and is named, until the person deletes it', async () => {
+    await m.db.blobs.update(IMG_A.hash, { onRemote: 0 }) // never sent
+    await m.db.entries.put(makeEntry('has B', T, 'e2', [IMG_B]))
+    await arrives({ text: 'taken out', images: undefined }) // the copy has A
+    await arrives({ text: 'theirs' })
+    await arrives({ text: 'taken out' }, 'e2') // no photo lost
+    const later = Date.now() + 31 * DAY_MS
+    await m.expireVersions(later)
+    await m.expireVersions(later)
+    expect(await copies()).toEqual(['three paragraphs']) // the others are gone
+    expect(await photos()).toEqual([IMG_A.hash, IMG_B.hash])
+    const [v] = await m.db.versions.toArray()
+    expect(await m.onlyCopies()).toEqual(new Set([v.key]))
+    await m.deleteVersion(v.key)
+    expect(await photos()).toEqual([IMG_B.hash])
+  })
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['it was sent after all', () => m.db.blobs.update(IMG_A.hash, { onRemote: 1 })],
+    ['another entry uses it', () => m.db.entries.put(makeEntry('also has A', T, 'e2', [IMG_A]))],
+    ['a deleted entry that can be restored uses it', () => m.db.entries.put({ ...makeEntry('also has A', T, 'e2', [IMG_A]), deleted: 1 })],
+    ['this device does not have it either', () => m.db.blobs.delete(IMG_A.hash)],
+  ])('time does delete the copy when %s', async (_why, change) => {
+    await m.db.blobs.update(IMG_A.hash, { onRemote: 0 })
+    await arrives({ text: 'taken out', images: undefined })
+    await change()
+    expect(await m.onlyCopies()).toEqual(new Set())
+    await m.expireVersions(Date.now() + 31 * DAY_MS)
+    expect(await copies()).toEqual([])
+  })
 })

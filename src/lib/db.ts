@@ -264,9 +264,36 @@ export async function deleteVersion(key: string): Promise<void> {
   if (v) await dropVersions([v])
 }
 
-/** Delete the old versions whose time is up (KEEP_DAYS). */
+/**
+ * The keys of the old versions that hold a photo which may be nowhere else: this device has it, no storage confirmed it,
+ * and no entry (nor a deleted one that can be restored) or unsaved text here uses it. Only photos of entries are sent, so
+ * it would never leave this device. When several versions have the same photo, only the newest one counts.
+ */
+export async function onlyCopies(): Promise<Set<string>> {
+  return db.transaction('r', db.entries, db.versions, db.blobs, async () => {
+    const found = new Set<string>()
+    const versions = (await db.versions.orderBy('replacedAt').reverse().toArray()).filter((v) => v.images?.length)
+    if (!versions.length) return found
+    const unsent = new Set(await db.blobs.where('onRemote').equals(0).primaryKeys())
+    if (!unsent.size) return found
+    const elsewhere = draftPhotoHashes()
+    for (const e of await db.entries.toArray()) if (!e.purged) for (const i of e.images ?? []) elsewhere.add(i.hash)
+    for (const v of versions) {
+      if (v.images!.some((i) => unsent.has(i.hash) && !elsewhere.has(i.hash))) found.add(v.key)
+      for (const i of v.images!) elsewhere.add(i.hash)
+    }
+    return found
+  })
+}
+
+/** Delete the old versions whose time is up (KEEP_DAYS), but never one with the only copy of a photo: the person decides. */
 export async function expireVersions(now = Date.now()): Promise<void> {
-  await dropVersions(await db.versions.where('replacedAt').belowOrEqual(expiredBefore(now)).toArray())
+  await db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
+    const expired = await db.versions.where('replacedAt').belowOrEqual(expiredBefore(now)).toArray()
+    if (!expired.length) return
+    const stay = await onlyCopies()
+    await dropVersions(expired.filter((v) => !stay.has(v.key)))
+  })
 }
 
 /**

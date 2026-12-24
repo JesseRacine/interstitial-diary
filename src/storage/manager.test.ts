@@ -1451,6 +1451,35 @@ describe('manager: a photo that does not arrive', () => {
   })
 })
 
+describe('manager: a photo that was never sent, taken out of its entry on another device (N1)', () => {
+  const PHOTO = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }
+  const PATH = '2026/images/aaaaaaaaaaaaaaaa.jpg'
+  const FILE = '2026/2026-11-08.md'
+
+  it('outlives the 30 days of the old version, and is sent when that is brought back', async () => {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
+    await load()
+    await m.initStorage()
+    const store = h.stores['local:L']
+    const writeBlob = store.writeBlob
+    store.writeBlob = async () => { throw new Error('connection lost') } // the text goes out, the photo does not
+    await dbm.db.blobs.put({ hash: PHOTO.hash, blob: new Blob(['x']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 1 })
+    await dbm.db.entries.put(makeEntry('bus station', DAY, 'e1', [PHOTO]))
+    await m.syncNow({ force: true })
+    expect(store.files.get(FILE)!.content).toContain(PHOTO.hash)
+    store.files.set(FILE, { content: `# x\n\n## 09:00 <!-- id:e1 created:${DAY} updated:${Date.now() + 1000} -->\nbus station\n`, rev: 'laptop' })
+    store.writeBlob = writeBlob
+    await m.syncNow({ force: true })
+    expect(store.blobs.has(PATH)).toBe(false) // no entry has it any more, so it is not sent
+    await dbm.expireVersions(Date.now() + 31 * 86_400_000)
+    expect(await dbm.db.blobs.count()).toBe(1)
+    expect(await dbm.bringBack((await dbm.db.versions.toCollection().first())!.key)).toBe(true)
+    await m.syncNow({ force: true })
+    expect(store.blobs.has(PATH)).toBe(true)
+  })
+})
+
 describe('manager: opening a photo that was left in another year', () => {
   it('finds it, and the next sync puts it in the folder of the entry’s own year', async () => {
     const { memoryStore } = await import('./memory')

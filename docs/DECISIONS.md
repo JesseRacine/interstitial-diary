@@ -112,3 +112,5 @@
   missed it refuses Start over and other erasing instead of following and going on. Why: the person agreed to erase what that window showed.
 - 2026-12-24: All fixes from the sync interview (N1 to N11) are queued, chosen by the user. How each is built is Claude's recommendation so far (PROGRESS.md "Next steps"), not a choice of the user's. Left out by
   Claude, told to the user: code against N10, a clock set right before the first upload, and keeping a lost date change. Why: rare, and each would add to the sync.
+- 2026-12-24: An old version with the only copy of a photo stays past its 30 days, until the person deletes it (N1). Claude's choice, told to the user before building. Why keep the whole
+  version and not just the photo: it is where the person sees the photo and can bring it back or delete it. Rejected: sending photos of old versions too (uses Dropbox space).

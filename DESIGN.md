@@ -210,6 +210,11 @@ compares with the current text), and an entry that has one gets an **Older versi
   Delete, with "Delete permanently" of the entry (on every device, at its next sync), and with Start over.
 - Its photos count as the entry's own wherever photos are cleaned up (`withOldPhotos`). When a copy goes, photos nothing else
   uses leave this device; files in storage are not touched by that.
+- **Time never deletes the only copy of a photo** (N1, 2026-12-24; `onlyCopies` in `db.ts`): only photos of entries are sent, so one
+  that another device took out of the entry before it was sent is nowhere else. The old version with it (the newest one, when
+  several have the photo) stays past the 30 days, says so in both places, and goes with Bring back (then the photo is sent) or
+  Delete (which warns). "Not in storage" is `onRemote: 0`, so after choosing another storage this also holds for photos that
+  only old versions use. "Delete permanently" and Start over still remove them.
 
 **"This device hasn't synced since …"** (`src/lib/behind.ts`, `BehindNotice.tsx`; 2026-12-23): a notice above the journal
 when a storage is connected and the last sync that worked was a day or more ago, because editing an out-of-date entry replaces
@@ -660,7 +665,8 @@ search bar. Results are sorted by relevance when there are keywords, otherwise n
   files), dropping, or the Photo button; up to 10 per entry, a warning over 100 MB, text still required. In a bubble: one
   photo at its ratio (max 320×260), 2–4 as a grid of squares, 5+ as four with "+N". Clicking opens the **lightbox**:
   original after the thumbnail, ←/→ within the entry, wheel/pinch/double-click zoom, drag to pan, Esc or Back to
-  close (it is a history entry), Save (download original), Remove (takes it off the entry; the file is kept). An
+  close (it is a history entry), Save (download original), Remove (takes it off the entry; the file is kept, and when the photo has not
+  arrived the question says instead that it will not be sent any more: `removeQuestion` in `lib/latePhotos.ts`). An
   original that isn't on this device is downloaded from storage when opened (the thumbnail shows meanwhile); if
   storage doesn't have it yet, a note says so with "Try again". Formats the browser can't show (HEIC, AVIF) show a
   placeholder with Save.

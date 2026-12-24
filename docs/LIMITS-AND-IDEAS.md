@@ -13,6 +13,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   (DESIGN.md "Unfinished edits"), but it takes "Continue editing" to go on.
 - Replaced versions (DESIGN.md) are only on the device whose text was replaced. If that device's data was cleared, or it never
   opens the app again, nobody has the old text. Replaced notes on people and places are listed in Settings only.
+- An old version with a photo that is not in storage stays, with its text, until the person deletes it (N1, DESIGN.md "Replaced versions"). After
+  choosing another storage that can be true of several at once: photos only old versions use are not sent to the new one.
 - **A wrong clock can pick the winner.** When two devices change the same entry before they sync, the newest edit wins by the
   clock of the device it was made on. A device whose clock is ahead can win with an older edit or deletion; one that is
   behind can lose with a newer one. (Time zones and summer time do not matter, and an edit made after seeing the other version
