@@ -33,6 +33,9 @@ export function dayFromPath(path: string): string | null {
 
 export const emptySyncState = (): SyncState => ({ revs: {} })
 
+/** No photos and no text (a damaged file can hold zero bytes): not something the app writes, so never an edit. */
+const isBlank = (e: Entry) => !e.images?.length && !e.text.replaceAll('\0', '').trim()
+
 /** Same content as far as the files and the UI are concerned; anything else must be saved locally. */
 export const sameVersion = (a: Entry, b: Entry) =>
   a.updatedAt === b.updatedAt && a.deleted === b.deleted && a.text === b.text && sameImages(a, b) && !a.purged === !b.purged
@@ -85,7 +88,7 @@ export async function syncOnce(
 
   const pulled = new Map<string, string>() // day -> file text as read
   const seenIn = new Map<string, string>() // entry id -> the day file it was read from (the earliest, if in more than one)
-  const remoteEntries: Entry[] = []
+  let remoteEntries: Entry[] = []
   for (const [path, rev] of remote) {
     const day = dayFromPath(path)
     if (!day) continue
@@ -101,6 +104,13 @@ export async function syncOnce(
       if (!seen || day < seen) seenIn.set(r.id, day)
     }
   }
+
+  // An entry whose text is gone in the file is damage: as if it were missing there, so what this device has is written back. Not when the blank one is newer than what is here: then a device with that version puts its text back.
+  // (Otherwise two devices would take turns writing the file.)
+  remoteEntries = remoteEntries.filter((r) => {
+    const l = localById.get(r.id)
+    return !(l && !l.deleted && r.updatedAt <= l.updatedAt && isBlank(r))
+  })
 
   // Edits made directly in a file (e.g. in Notepad) keep the old "updated" stamp in the id comment.
   // Same stamp + different text or images can only mean an outside edit, so give it a fresh stamp and let it win.

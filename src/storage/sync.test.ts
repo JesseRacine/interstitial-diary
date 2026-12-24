@@ -227,6 +227,93 @@ describe('syncOnce', () => {
     expect(b.live()).toEqual(['v2 from app'])
   })
 
+  describe('a damaged day file', () => {
+    const path = '2026/2026-11-08.md'
+    const HEAD = /## 10:00 <!--.*-->/
+
+    /** Two entries on two devices, then the file is changed by `damage`. */
+    async function damaged(damage: (s: string) => string) {
+      const store = memoryStore()
+      const a = device([makeEntry('first', at(8, 9), 'x'), makeEntry('second\nline two', at(8, 10), 'y')])
+      const b = device()
+      await a.sync(store)
+      await b.sync(store)
+      const good = store.files.get(path)!.content
+      const bad = damage(good)
+      expect(bad).not.toBe(good)
+      await store.write(path, bad)
+      return { store, a, b, good }
+    }
+
+    it.each<[string, (s: string) => string]>([
+      ['a heading whose text is gone', (s) => s.replace('second\nline two', '')],
+      ['only zero bytes for a text', (s) => s.replace('second\nline two', '\0'.repeat(9))],
+      ['cut off after a heading', (s) => s.slice(0, s.indexOf('second'))],
+      ['cut off inside a heading', (s) => s.slice(0, s.indexOf('## 10:00') + 20)],
+      ['a heading without its end', (s) => s.replace(HEAD, (h) => h.replace(' -->', ''))],
+      ['a heading without ##', (s) => s.replace(HEAD, (h) => h.slice(3))],
+      ['a heading with a damaged stamp', (s) => s.replace(HEAD, (h) => h.replace('updated:', 'updted:'))],
+    ])('%s: the entries stay as they were and the file is repaired', async (_what, damage) => {
+      const { store, a, b, good } = await damaged(damage)
+      expect(await a.sync(store)).toMatchObject({ updatedLocally: 0, written: 1 })
+      expect(a.live()).toEqual(['first', 'second\nline two'])
+      expect(store.files.get(path)!.content).toBe(good)
+      await b.sync(store)
+      expect(b.live()).toEqual(a.live())
+      expect(await a.sync(store)).toMatchObject({ written: 0 })
+    })
+
+    it('an edit below a damaged heading still counts', async () => {
+      const { store, a } = await damaged((s) => s.replace(HEAD, (h) => h.replace(' -->', '')).replace('second', 'second, edited'))
+      await a.sync(store)
+      expect(a.live()).toEqual(['first', 'second, edited\nline two'])
+    })
+
+    it('a damaged stamp does not beat a later edit made here', async () => {
+      const { store, a } = await damaged((s) => s.replace(HEAD, (h) => h.replace('updated:', 'updted:')))
+      a.edit('y', 'edited here', S(1))
+      await a.sync(store)
+      expect(a.live()).toEqual(['edited here', 'first'])
+    })
+
+    it('a text blanked in a version newer than this device has: the device that wrote it brings it back', async () => {
+      const { store, a, b } = await damaged((s) => `${s}\n`)
+      a.edit('y', 'newest', S(1))
+      await a.sync(store)
+      await store.write(path, store.files.get(path)!.content.replace('newest', ''))
+      for (const d of [b, a, b, a]) await d.sync(store)
+      expect([a.live(), b.live()]).toEqual([['first', 'newest'], ['first', 'newest']])
+      expect([(await a.sync(store)).written, (await b.sync(store)).written]).toEqual([0, 0])
+    })
+
+    it('an entry that builds up to 27 blanked on another device: the two do not take turns writing the file', async () => {
+      const { store, a, b } = await damaged((s) => `${s}\n`)
+      a.edit('y', '', S(1))
+      for (const d of [a, b, a, b]) await d.sync(store)
+      expect([(await a.sync(store)).written, (await b.sync(store)).written]).toEqual([0, 0])
+      expect(b.live()).toEqual(a.live())
+    })
+
+    it('a device that does not have the entry does not fight over a blank one', async () => {
+      const { store, a } = await damaged((s) => s.replace('second\nline two', ''))
+      const c = device()
+      expect(await c.sync(store)).toMatchObject({ written: 0 })
+      await a.sync(store)
+      await c.sync(store)
+      expect(c.live()).toEqual(['first', 'second\nline two'])
+      expect([(await a.sync(store)).written, (await c.sync(store)).written]).toEqual([0, 0])
+    })
+
+    it('a text removed above photos is still an edit', async () => {
+      const store = memoryStore()
+      const a = device([makeEntry('caption', at(8, 9), 'x', [{ hash: '3f9a2c1b7d04e8aa', ext: 'jpg', w: 1, h: 1 }])])
+      await a.sync(store)
+      await store.write(path, store.files.get(path)!.content.replace('caption\n', ''))
+      await a.sync(store)
+      expect(a.local.entries.get('x')).toMatchObject({ text: '', images: [{ hash: '3f9a2c1b7d04e8aa' }] })
+    })
+  })
+
   it('removing an entry by hand is not treated as a deletion', async () => {
     const store = memoryStore()
     const a = device([makeEntry('keep me', at(8, 9), 'x'), makeEntry('other', at(8, 10), 'y')])

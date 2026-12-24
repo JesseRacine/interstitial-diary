@@ -28,7 +28,9 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - A new note typed on a person's or place's page (+ Add note) is lost when that page leaves the screen before Save.
 - The unsaved new entry with two windows open: each window has its own, and the last one changed is the one kept for the next
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.
-- Removing an entry from a file by hand doesn't delete it (by design; see DESIGN.md).
+- Removing an entry from a file by hand doesn't delete it (by design; see DESIGN.md). Nor does removing only its text.
+- A day file with changed or cut-short text is taken as edited by hand; the old text is under "Older version" for 30 days. A
+  heading line deleted completely puts that entry's text into the entry above it, and the entry itself comes back too.
 - Dates and times follow US conventions (user's choice, 2026-11-19): month-first dates, American spelling, weeks that start
   on Sunday (not a setting). Times follow the device's 12/24-hour setting, read once per page load. The saved Markdown
   files keep `## 09:14` and a day-first `#` title on purpose (DESIGN.md "Day file"). If the user ever wants a setting

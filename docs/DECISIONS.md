@@ -78,3 +78,7 @@
   again undid Start over, and clearing everything lost entries that existed nowhere else. Accepted: an old entry with an unsent
   change comes back. Rejected: asking at every sign-in, clearing unsent entries too, and treating Stop as a new device.
   Claude's choices while building it: unsent deletions are not kept, and an unknown account keeps everything, as before.
+- 2026-12-23: Sync guards only against clear damage in a day file: a blanked entry is written back, and a broken heading line
+  that still shows its id is read as that entry's heading. No notice when a change made in a file is taken over. Both
+  chosen by the user. Why: a stray key or a shortened text looks like a real edit, and the old text is kept for 30 days.
+  Rejected: also refusing an entry that lost more than half its text (it would undo real edits), and no guard.

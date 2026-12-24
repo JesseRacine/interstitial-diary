@@ -141,6 +141,9 @@ and the purged list, so entries whose deletion that device never heard of come b
 in again "safe". A signed-in device's unsent entries are erased at its next sync (a known limit).
 
 ### R7. A damaged day file is taken for a hand edit
+- **Fixed 2026-12-23 for clear damage** (the user's choice; DESIGN.md "File format" and "Sync rules"). The text below is how it was
+  at build 27.
+
 Same stamp and different text means "edited by hand" (`sync.ts` 92-102), with no check for damage: a stray key or half
 an entry deleted in Notepad replaces the good text on every device; a kept heading with no text gives a blank entry; a
 damaged heading line glues the text onto the entry above and the entry appears twice. Whole missing entries are put

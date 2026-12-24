@@ -94,6 +94,38 @@ describe('markdown day files', () => {
     expect(back.find((e) => e.id === 'b')?.tags).toEqual(['work'])
   })
 
+  it('round-trips text that looks like a heading with its id, damaged or not', () => {
+    const texts = ['## 10:00 <!-- id:b created:1794132000000', '10:00 <!-- id:b created:1 updated:2 -->\nmore', '<!-- id:b', '\\<!-- id:b', 'id:b created:1']
+    for (const text of texts) {
+      const back = parseDay(serializeDay(DAY, [makeEntry(text, at(9), 'a')]), DAY)
+      expect(back.map((e) => [e.id, e.text])).toEqual([['a', text]])
+    }
+  })
+
+  describe('a damaged heading that still shows its id', () => {
+    const C = at(10)
+    const U = at(11)
+    it.each<[string, string, number, number]>([
+      ['the end of the comment is gone', `## 10:00 <!-- id:b created:${C} updated:${U}`, C, U],
+      ['half the end is gone', `## 10:00 <!-- id:b created:${C} updated:${U} --`, C, U],
+      ['the start of the comment is gone', `## 10:00 id:b created:${C} updated:${U} -->`, C, U],
+      ['the ## is gone', `10:00 <!-- id:b created:${C} updated:${U} -->`, C, U],
+      ['the space after ## is gone', `##10:00 <!-- id:b created:${C} updated:${U} -->`, C, U],
+      ['the time is damaged', `## 1x:00 <!-- id:b created:${C} updated:${U} -->`, C, U],
+      ['the edit stamp cannot be read', `## 10:00 <!-- id:b created:${C} updted:${U} -->`, C, C],
+      ['a stamp has a digit too many', `## 10:00 <!-- id:b created:${C} updated:${U}5`, C, C],
+      ['the creation stamp cannot be read: the time on the line, and it loses to any other version', `## 10:05 <!-- id:b creted:${C} updated:${U} -->`, at(10, 5), 1],
+    ])('%s', (_what, heading, created, updated) => {
+      const back = parseDay(`# x\n\n## 09:00 <!-- id:a created:${at(9)} updated:${at(9)} -->\nfirst\n\n${heading}\nsecond\n`, DAY)
+      expect(back.map((e) => [e.id, e.text, e.createdAt, e.updatedAt])).toEqual([['a', 'first', at(9), at(9)], ['b', 'second', created, updated]])
+    })
+
+    it('keeps text that ended up on the heading line, and gives no entry when there is no text', () => {
+      const back = parseDay(`## 10:00 <!-- id:b created:${C} updated:${U} -->glued on\nmore\n\n## 11:00 <!-- id:c crea`, DAY)
+      expect(back.map((e) => [e.id, e.text])).toEqual([['b', 'glued on\nmore']])
+    })
+  })
+
   it('leaves deleted entries out', () => {
     const md = serializeDay(DAY, [{ ...entries[0], deleted: 1 }, entries[1]])
     expect(md).not.toContain('Second entry')

@@ -9,7 +9,8 @@ import { type Entry, type ImageRef, entryImages, fileDayHeading, homeDay, parseD
  *   Finished email triage. Next: draft report. #work
  *
  * Headings written by hand without the id comment ("## 14:30") are accepted too.
- * Body lines that would look like an entry heading are escaped with a leading backslash.
+ * Body lines that would look like an entry heading are escaped with a leading backslash. A damaged heading line that still
+ * shows its id is read as the heading of that entry (`brokenHead`), so its text does not end up in the entry above it.
  *
  * Images: a trailing block of image lines (blank lines allowed between them) after the text, one per image,
  * pointing into the year's images folder. `WxH` in the alt text is optional (0 = not known yet).
@@ -24,7 +25,10 @@ import { type Entry, type ImageRef, entryImages, fileDayHeading, homeDay, parseD
  */
 
 const HEAD_RE = /^## (\d{1,2}):(\d{2})(?:\s*<!--\s*id:(\S+)\s+created:(\d+)\s+updated:(\d+)\s*-->)?\s*$/
-const LOOKS_LIKE_HEAD = /^\\*## /
+/** The start of a heading's id comment, up to the id; without its `<!--` only when `created:` follows. */
+const ID_COMMENT = String.raw`(?:<!--\s*id:|[<!-]*\s?id:(?=[\w-]+\s+created:\d))`
+const BROKEN_HEAD_RE = new RegExp(String.raw`^(?:## .*?|[#\d:\s]*)${ID_COMMENT}([\w-]+)(.*)$`)
+const LOOKS_LIKE_HEAD = new RegExp(String.raw`^\\*(?:## |[#\d:\s]*${ID_COMMENT}[\w-])`)
 const IMAGE_RE = /^!\[(?:(\d+)x(\d+))?\]\(images\/([0-9a-f]{8,64})\.([a-z0-9]{1,5})\)\s*$/
 const LOOKS_LIKE_IMAGE = /^\\*!\[(?:\d+x\d+)?\]\(images\/[0-9a-f]{8,64}\.[a-z0-9]{1,5}\)\s*$/
 
@@ -83,9 +87,39 @@ function hash(s: string): string {
   return (h >>> 0).toString(36)
 }
 
+/** Local time on `day`, as ms. */
+function timeOn(day: string, hours: number, minutes: number): number {
+  const d = parseDayKey(day)
+  d.setHours(hours, minutes, 0, 0)
+  return d.getTime()
+}
+
+interface Head { id: string | null; hh: string; mm: string; created: number; updated: number; broken?: boolean }
+
+/**
+ * A heading line that is damaged but still shows its id, with any text that ended up on the same line. A stamp is only
+ * taken when it has its 13 digits. Without them the version must never beat a good one: an unreadable edit stamp counts as
+ * "never edited", and without a creation stamp (then the time is a guess too) it is older than anything.
+ */
+function brokenHead(line: string, day: string): { head: Head; rest: string } | null {
+  const m = line.match(BROKEN_HEAD_RE)
+  if (!m) return null
+  const [, id, tail] = m
+  const stamp = (name: string) => Number(tail.match(new RegExp(`${name}:(\\d{13})(?!\\d)`))?.[1] ?? 0)
+  const time = line.match(/^\D*(\d{1,2}):(\d{2})\b/)
+  const [hh, mm] = time && Number(time[1]) < 24 && Number(time[2]) < 60 ? [time[1], time[2]] : ['12', '00']
+  const created = stamp('created')
+  const end = tail.indexOf('-->')
+  const rest = end >= 0 ? tail.slice(end + 3) : (tail.match(/updated:\d+[\s>-]*(.*)$/)?.[1] ?? '')
+  return {
+    head: { id, hh, mm, created: created || timeOn(day, Number(hh), Number(mm)), updated: created ? stamp('updated') || created : 1, broken: true },
+    rest,
+  }
+}
+
 export function parseDay(md: string, day: string): Entry[] {
   const out: Entry[] = []
-  let head: RegExpMatchArray | null = null
+  let head: Head | null = null
   let body: string[] = []
 
   const flush = () => {
@@ -94,13 +128,12 @@ export function parseDay(md: string, day: string): Entry[] {
     // before images existed (stripping first would give an existing entry a new id and a duplicate).
     const full = body.join('\n').trim()
     const { text, images } = splitImages(full)
-    const [, hh, mm, id, created, updated] = head
+    const { hh, mm, id, created, updated, broken } = head
     if (id) {
-      out.push(withDerived({ id, createdAt: Number(created), updatedAt: Number(updated), text, images, deleted: 0, dirty: 0 }))
+      if (broken && !full) return // cut off: nothing to read
+      out.push(withDerived({ id, createdAt: created, updatedAt: updated, text, images, deleted: 0, dirty: 0 }))
     } else if (full) {
-      const d = parseDayKey(day)
-      d.setHours(Number(hh), Number(mm), 0, 0)
-      const createdAt = d.getTime()
+      const createdAt = timeOn(day, Number(hh), Number(mm))
       const genId = `h${day.replace(/-/g, '')}${hh.padStart(2, '0')}${mm}${hash(full)}`
       out.push(withDerived({ id: genId, createdAt, updatedAt: createdAt, text, images, deleted: 0, dirty: 0 }))
     }
@@ -108,10 +141,15 @@ export function parseDay(md: string, day: string): Entry[] {
 
   for (const line of md.replace(/\r\n?/g, '\n').split('\n')) {
     const m = line.match(HEAD_RE)
+    const broken = m ? null : brokenHead(line, day)
     if (m) {
       flush()
-      head = m
+      head = { id: m[3] ?? null, hh: m[1], mm: m[2], created: Number(m[4]), updated: Number(m[5]) }
       body = []
+    } else if (broken) {
+      flush()
+      head = broken.head
+      body = [broken.rest]
     } else if (head) {
       body.push(line.startsWith('\\') && LOOKS_LIKE_HEAD.test(line) ? line.slice(1) : line)
     }

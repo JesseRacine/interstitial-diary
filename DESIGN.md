@@ -290,7 +290,12 @@ A heading without the comment (typed by hand) is accepted too.
   although the screens show US dates (see "Dates and times on screen" below): changing it would rewrite every day file,
   and devices on different versions would keep undoing each other's headings.
 - An entry is everything from its `## HH:MM` heading to the next one. Body lines starting with `## ` are escaped
-  with a leading `\` when written, and unescaped when read.
+  with a leading `\` when written, and unescaped when read. So are lines that start with a heading's id comment (since
+  2026-12-23, build 28; an older build shows that `\` as text).
+- **A damaged heading line that still shows its id** (2026-12-23; `brokenHead` in `lib/markdown.ts`: the end or start of the
+  comment, the `##`, the time or a stamp is damaged) is read as that entry's heading, so its text does not end up in the
+  entry above. Text below it counts as usual. A stamp that cannot be read never beats another version. With no text below
+  it, it gives no entry. A heading line that is gone, or without its id, cannot be told from text typed by hand.
 - Hand-written headings get a stable id from day + time + text hash. After the next sync the file is rewritten with
   proper id comments.
 - CRLF line endings are accepted.
@@ -308,7 +313,10 @@ Each run:
 1. **List** files. Read `.meta/tombstones.json` and every day file whose `rev` differs from the last sync.
 2. **Detect hand edits:** a file entry whose `updated` stamp equals the local one but whose text differs was edited
    outside the app. It gets a fresh `updatedAt` so it wins. Images count too (`sameImages`): adding or removing an
-   image line by hand is an edit, so a removed line is not written back.
+   image line by hand is an edit, so a removed line is not written back. **An entry with no text and no photos in the file is
+   damage, not an edit** (2026-12-23): it counts as missing there and is written back, unless its stamp is newer than what
+   this device has (a device with that version then puts its text back). Shorter or changed text is always taken as an edit;
+   the text it replaces is kept for 30 days ("Replaced versions").
 3. **Merge** by id: newest `updatedAt` wins; on a tie, a deletion wins; a tombstone beats any version not edited after it;
    an id listed in `.meta/purged.json` (or purged on this device) always ends as a scrubbed deleted entry, whatever
    version turns up (also one edited after the deletion).
