@@ -9,7 +9,7 @@ import { BlobCollisionError, type BlobStore } from './types'
  * Image passes, backend-agnostic like sync.ts. They run in their own try/catch around syncOnce (see manager.ts), so an
  * image problem never blocks or fails the text sync.
  *
- * pushImages runs BEFORE syncOnce, so normally an original is in storage before the day file that refers to it.
+ * pushImages runs AFTER syncOnce: a photo can take minutes, and the text must not wait for it (see syncAll.ts).
  * An original is written once per year folder that has a live entry using it (<year>/images/<hash>.<ext>), plus its
  * thumbnail (.thumbs/<hash>.webp). Paths confirmed to exist are remembered per storage module (`confirmed`), so a
  * sync with nothing new does no file access at all.
@@ -109,8 +109,8 @@ export async function pushImages(
       report.pending++
       report.errors.push(e instanceof Error ? e.message : String(e))
       if (e instanceof RequestTimeoutError) {
-        // The connection has stalled: trying the rest would only wait for each of them. Leave them for the next sync, so the
-        // text sync (which follows) is not held up any longer.
+        // The connection has stalled: trying the rest would only wait for each of them. Leave them for the next sync, so
+        // text written meanwhile (which waits for this run to end) is not held up any longer.
         report.pending += jobs.length - i - 1
         report.stalled = true
         break

@@ -85,3 +85,7 @@
 - 2026-12-23: Every Dropbox upload carries a checksum (`content_hash`), so Dropbox refuses a file that arrived damaged. Chosen
   by the user. Why: Dropbox's docs don't rule out a damaged upload and recommend it, and the app would not have noticed. Claude's
   choice while building it: a refused file waits for the next sync instead of being sent again at once.
+- 2026-12-23: A sync sends the **text first, then the photos** (it was the other way around). Chosen by the user. Why: with short visits on a
+  slow connection a photo that never finished held back all text, in both directions. Accepted: another device can show an
+  entry before its photo is there. Claude's choices while building it: what the text sync did is saved before the photos start, and
+  photos are still sent when the text sync fails (except after a timeout).

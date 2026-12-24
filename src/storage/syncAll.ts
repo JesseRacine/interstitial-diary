@@ -1,5 +1,6 @@
 import { type ImageLocal, type PullReport, type PushReport, pullImages, pushImages } from './attachments'
 import { parsePurged } from '../lib/purge'
+import { RequestTimeoutError } from './backends/timeout'
 import { type EraseReport, erasePhotos, noteErased } from './cleanup'
 import { PURGED_PATH, syncOnce } from './sync'
 import { type BlobStore, type FileStore, type LocalStore, type SyncReport, type SyncState, supportsBlobs } from './types'
@@ -7,13 +8,16 @@ import { type BlobStore, type FileStore, type LocalStore, type SyncReport, type 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
- * One full sync run: push images → text sync → remove erased photos → pull images. Each image pass has its own error handling.
- * - Originals are written before the day files that refer to them.
+ * One full sync run: text sync → push images → remove erased photos → pull images. Each image pass has its own error handling.
+ * - The text goes first: a photo can take minutes on a slow connection, and the app is often closed before that. So another
+ *   device can see an entry before its photo is in storage ("Not synced yet").
+ * - `onText` is called (and awaited) as soon as the text sync worked, to save its state: the app may be closed during the photos.
  * - Thumbnails are pulled after the text sync, so entries that just arrived get theirs in the same run.
- * - An image failure never blocks the text sync and never makes it fail; it is reported in `images`/`pulled` instead.
- * - A text sync failure still throws, exactly as syncOnce does (and the pull pass is skipped).
+ * - An image failure never fails the run; it is reported in `images`/`pulled` instead.
+ * - A text sync failure still throws, exactly as syncOnce does (and the pull pass is skipped). The photos are sent first all
+ *   the same, so a day file that keeps failing does not strand them; not when the storage stopped answering.
  * - When a day file had vanished from storage, the photos may have too: everything known about them is forgotten before
- *   the day file is written back (afterwards nothing would show that something was lost), and they are pushed again.
+ *   the day file is written back (afterwards nothing would show that something was lost), so all are looked for again.
  * - Photos of entries erased for good on another device are not pushed, and what was there already is removed after the
  *   text sync (cleanup.ts `erasePhotos`).
  */
@@ -24,6 +28,7 @@ export async function syncAll(
   prev: SyncState,
   confirmed: ReadonlySet<string>,
   onProgress?: (text: string) => void,
+  onText?: (state: SyncState) => Promise<void>,
 ): Promise<{
   state: SyncState
   report: SyncReport
@@ -32,37 +37,39 @@ export async function syncAll(
   erased: EraseReport
   confirmed: Set<string>
 }> {
-  let imageReport: PushReport | null = null
   let pulled: PullReport | null = null
   let nextConfirmed = new Set(confirmed)
   const blobs = supportsBlobs(store)
-  const push = async (s: BlobStore) => {
-    const before: number = imageReport?.written ?? 0
+  const push = async (s: BlobStore): Promise<PushReport> => {
     try {
       onProgress?.('Checking photos')
       const r = await pushImages(images, s, nextConfirmed, onProgress, async () => new Set(parsePurged(await s.read(PURGED_PATH))))
-      imageReport = { ...r.report, written: before + r.report.written }
       nextConfirmed = r.confirmed
+      return r.report
     } catch (e) {
-      imageReport = { written: before, pending: 0, errors: [message(e)] }
+      return { written: 0, pending: 0, errors: [message(e)] }
     }
   }
-  if (blobs) await push(store)
-  onProgress?.('Saving entries')
-  let lostDay = false
-  const { state, report } = await syncOnce(local, store, prev, async () => {
-    lostDay = true
+  const onLostDay = async () => {
+    nextConfirmed = new Set()
     if (!blobs) return
     try {
       await images.forgetStored()
     } catch (e) {
       console.warn('Could not mark the photos to be checked again:', e) // the text goes on; the photos are still checked below
     }
-  }, (entries) => noteErased(images.erase, entries))
-  if (blobs && lostDay) {
-    nextConfirmed = new Set()
-    if (!(imageReport as PushReport | null)?.stalled) await push(store) // a stalled connection: the next sync does it
   }
+  onProgress?.('Saving entries')
+  let text: Awaited<ReturnType<typeof syncOnce>>
+  try {
+    text = await syncOnce(local, store, prev, onLostDay, (entries) => noteErased(images.erase, entries))
+  } catch (e) {
+    if (blobs && !(e instanceof RequestTimeoutError)) await push(store)
+    throw e
+  }
+  const { state, report } = text
+  await onText?.(state)
+  const imageReport = blobs ? await push(store) : null
   let erased: EraseReport = { removed: 0, errors: [] }
   try {
     const r = await erasePhotos(images.erase, () => local.snapshot(), store, nextConfirmed)

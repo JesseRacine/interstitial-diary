@@ -177,18 +177,11 @@ back (tested). **Decide:** whether any guard is wanted (for example, never accep
 - **O2. Android Back pressed twice while typing:** from Tauri's source and Android's docs the app goes to the
   background on Android 12 or newer and the text is still there. The user's check on the Pixel: type a few words, press
   Back twice, reopen; the same while editing an entry.
-- **O3. A slow photo holding back text for days: CONFIRMED by a test, 2026-12-23, not fixed** (`attachments.test.ts`,
-  "KNOWN PROBLEM (O3)", with a store in memory; not measured on a real phone or real Dropbox).
-  - **What happens:** photos go first, one at a time. If the app is closed before the photo has finished, no text was
-    sent, and the next opening begins with the same photo again. Four openings in the test: no day file written, not even
-    for an entry without a photo, and an entry from the other device didn't arrive either. With a quick photo, the same
-    short opening sends and gets everything.
-  - **When:** only while each opening is shorter than the upload. Left open, the text goes once the photo is done or given
-    up (`requestTimeoutMs`: 2 minutes plus 50 seconds per MB, so about 5 minutes for 4 MB).
-  - **Not lost:** the entries stay on the device and count as waiting. They would be lost only with the device.
-  - **Fix idea (the user decides):** text first, then photos. The price: another device can show an entry before its photo is
-    there ("Not synced yet", which it already handles when an upload fails). `lostDay` would then need one push, not two.
-    DESIGN.md "Images in a sync run" and the test "writes originals and thumbnails before the day file" change with it.
+- **O3. A slow photo holding back text for days. Confirmed and fixed 2026-12-23** (text first, then photos: the user's choice;
+  DESIGN.md "Images in a sync run"). How it was at build 29: photos went first, one at a time. If the app was closed before the photo had finished,
+  no text was sent or fetched, not even for entries without a photo, and the next opening began with the same photo again.
+  Nothing was lost on the device. Shown by a test with a store in memory, not on a real phone.
+  Left: an entry written during a photo upload waits for it (docs/LIMITS-AND-IDEAS.md).
 - **O4. Restoring files from Dropbox's "Deleted files" after Start over:** should be read in again (the devices and the
   lists are empty then). Never tried; try it with the fake Dropbox or the memory store.
 

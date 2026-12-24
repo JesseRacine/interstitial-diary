@@ -373,13 +373,23 @@ Cloud storage may keep file versions of its own (Dropbox: about 30 days); the ap
 
 ### Images in a sync run (`storage/syncAll.ts`, `storage/attachments.ts`)
 
-A run is **push images → text sync → remove photos of erased entries → pull images**. Both image passes are backend-agnostic like `sync.ts`, run only
+A run is **text sync → push images → remove photos of erased entries → pull images**. Both image passes are backend-agnostic like `sync.ts`, run only
 if the module has the blob methods, and sit in their own try/catch: an image problem never blocks or fails the text
 sync. It is counted, shown, and retried next run. Image files are never deleted automatically (the exceptions are the
 user-confirmed cleanup in Settings, see "Platform plan and data safety", and "Delete permanently" above), not even when the
 entry using them is deleted, and `list()` never returns them (it runs every sync).
 
-1. **Push** (`pushImages`, before the text so originals land before the day files that refer to them): every
+The text goes first because a photo can take minutes on a slow connection and the app is often closed before that; until build
+29 photos went first, and then no text got through in either direction. The price: a day file can name a photo that is not in
+storage yet (the other device shows "Not synced yet" and looks again at each sync). What the text sync did is saved right after it
+(`onText`: `sync:<backendId>`, `lastSync:<backendId>`), so closing the app during the photos loses nothing. If the text sync fails,
+the photos are still sent, so a day file that keeps failing does not strand them (not after a timeout).
+
+1. **Text sync** (the rules above). If a day file this device had synced is gone from storage while its entries are
+   live, photos may be gone too: before the file is written back, the list of confirmed paths and every `onRemote` are reset
+   (`ImageLocal.forgetStored`), so the push looks for all of them again. Only the device that finds the file missing
+   notices: once it is written back, other devices see nothing unusual.
+2. **Push** (`pushImages`): every
    original this device holds is written to each `<year>/images/` folder whose live entries use it, plus
    `.thumbs/<hash>.webp`. `writeBlob` never overwrites: the same size is accepted, a different file with that name is
    an error. Paths confirmed in storage are remembered per module (`images:<backendId>` in `meta`), so a quiet sync
@@ -387,10 +397,6 @@ entry using them is deleted, and `list()` never returns them (it runs every sync
    the mark (`ImageLocal.unsaved`) is always looked for, even if its paths were confirmed earlier (attached again after
    the cache dropped it, or found missing before a drop). Choosing a new storage resets that list and every
    `blobs.onRemote`.
-2. **Text sync** (the rules above). If a day file this device had synced is gone from storage while its entries are
-   live, photos may be gone too: before the file is written back, the list and every `onRemote` are reset
-   (`ImageLocal.forgetStored`), and after the text the push runs again. Only the device that finds the file missing
-   notices: once it is written back, other devices see nothing unusual.
 3. **Pull** (`pullImages`): every image a live entry uses gets a thumbnail on this device. It downloads
    `.thumbs/<hash>.webp` (small, so eagerly; the original's size comes from the image line); if storage has none but
    this device has the original, it makes one in the worker and writes it back. An image that is nowhere yet (the

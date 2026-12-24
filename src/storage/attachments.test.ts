@@ -38,7 +38,7 @@ function device(entries: Entry[], originals: Record<string, Blob> = {}, thumbs: 
     local, images, onRemote, thumbs, sizes,
     get thumbnailCalls() { return thumbnailCalls },
     async sync(store: FileStore) {
-      const r = await syncAll(local, images, store, state, confirmed)
+      const r = await syncAll(local, images, store, state, confirmed, undefined, async (s) => { state = s })
       state = r.state
       confirmed = r.confirmed
       return r
@@ -58,11 +58,11 @@ function loggingStore() {
 }
 
 describe('pushing images to storage', () => {
-  it('writes originals and thumbnails before the day file that refers to them', async () => {
+  it('writes the day file first, then originals and thumbnails', async () => {
     const { store, log } = loggingStore()
     const d = device([makeEntry('photo', at(2026, 8, 9), 'x', [A])], { [A.hash]: bytes(10) }, { [A.hash]: bytes(3) })
     const r = await d.sync(store)
-    expect(log).toEqual(['2026/images/aaaaaaaaaaaaaaaa.jpg', '.thumbs/aaaaaaaaaaaaaaaa.webp', '2026/2026-11-08.md'])
+    expect(log).toEqual(['2026/2026-11-08.md', '2026/images/aaaaaaaaaaaaaaaa.jpg', '.thumbs/aaaaaaaaaaaaaaaa.webp'])
     expect(r.images).toEqual({ written: 2, pending: 0, errors: [] })
     expect(d.onRemote.has(A.hash)).toBe(true)
     expect(await store.readBlob('2026/images/aaaaaaaaaaaaaaaa.jpg')).toBe((await d.images.original(A.hash)))
@@ -75,7 +75,7 @@ describe('pushing images to storage', () => {
     const late = { ...makeEntry('new year’s eve', new Date(2027, 0, 1, 1).getTime(), 'ny', [A]), fileDay: '2026-12-31' }
     const d = device([late], { [A.hash]: bytes(10) }, { [A.hash]: bytes(3) })
     await d.sync(store)
-    expect(log).toEqual(['2026/images/aaaaaaaaaaaaaaaa.jpg', '.thumbs/aaaaaaaaaaaaaaaa.webp', '2026/2026-12-31.md'])
+    expect(log).toEqual(['2026/2026-12-31.md', '2026/images/aaaaaaaaaaaaaaaa.jpg', '.thumbs/aaaaaaaaaaaaaaaa.webp'])
     expect(d.onRemote.has(A.hash)).toBe(true)
   })
 
@@ -98,16 +98,16 @@ describe('pushing images to storage', () => {
     expect(d.onRemote.has(A.hash)).toBe(true)
   })
 
-  it('reports what it is doing: checking photos, which file it is sending, then saving entries', async () => {
+  it('reports what it is doing: saving entries, checking photos, then which file it is sending', async () => {
     const seen: string[] = []
     const store = memoryStore()
     const d = device([makeEntry('photo', at(2026, 8, 9), 'x', [A])], { [A.hash]: bytes(10) }, { [A.hash]: bytes(3) })
     await syncAll(d.local, d.images, store, emptySyncState(), new Set(), (t) => seen.push(t))
     expect(seen).toEqual([
+      'Saving entries',
       'Checking photos',
       'Sending photo file 1 of 2 (10 B)',
       'Sending photo file 2 of 2 (3 B)',
-      'Saving entries',
       'Checking thumbnails',
     ])
   })
@@ -128,39 +128,37 @@ describe('pushing images to storage', () => {
     expect(d.onRemote.size).toBe(0)
   })
 
-  // O3 in docs/DROPBOX-SYNC-FINDINGS.md. This records a known weakness, not a wish: when it is fixed, turn the middle part around.
-  it('KNOWN PROBLEM (O3): a photo that never finishes before the app is closed holds back all text, in both directions', async () => {
+  // O3 in docs/DROPBOX-SYNC-FINDINGS.md: photos used to go first, so none of this text got through.
+  it('a photo that never finishes before the app is closed holds back no text, in either direction', async () => {
     const store = memoryStore()
     const PHOTO_DAY = '2026/2026-11-08.md'
-    const TEXT_DAY = '2026/2026-11-09.md'
-    await device([makeEntry('from the other device', at(2026, 7, 9), 'theirs')]).sync(store)
-    const d = device(
-      [makeEntry('photo', at(2026, 8, 9), 'x', [A]), makeEntry('only text', at(2026, 9, 9), 'y')],
-      { [A.hash]: bytes(10) }, { [A.hash]: bytes(3) },
-    )
-    /** The app is opened, syncs, and is closed after a moment: a sync that is still busy then is dropped, its result never saved. */
+    const other = device([makeEntry('from the other device', at(2026, 7, 9), 'theirs')])
+    await other.sync(store)
+    const d = device([makeEntry('photo', at(2026, 8, 9), 'x', [A])], { [A.hash]: bytes(10) }, { [A.hash]: bytes(3) })
+    /** The app is opened, syncs, and is closed after a moment: a sync that is still busy then is dropped. */
     const open = () => Promise.race([
       d.sync(store).then(() => 'finished'),
       new Promise<string>((r) => setTimeout(() => r('closed'), 20)),
     ])
 
     const writeBlob = store.writeBlob.bind(store)
-    let started = 0
-    store.writeBlob = () => { started++; return new Promise(() => {}) } // too slow for any of these openings
-    for (let opening = 1; opening <= 4; opening++) {
-      expect(await open()).toBe('closed')
-      expect(started).toBe(opening) // every opening begins with the same photo again
-      expect(store.files.has(PHOTO_DAY)).toBe(false)
-      expect(store.files.has(TEXT_DAY)).toBe(false) // an entry without a photo waits too
-      expect(d.local.entries.has('theirs')).toBe(false) // and so does what the other device wrote
-    }
-    expect(d.local.entries.get('y')?.dirty).toBe(1) // nothing is lost here: it still counts as waiting
-
-    store.writeBlob = writeBlob // the same short opening with a quick photo: everything goes
-    expect(await open()).toBe('finished')
+    store.writeBlob = () => new Promise(() => {}) // too slow for any of these openings
+    expect(await open()).toBe('closed')
     expect(store.files.has(PHOTO_DAY)).toBe(true)
-    expect(store.files.has(TEXT_DAY)).toBe(true)
+    expect(d.local.entries.get('x')?.dirty).toBe(0)
     expect(d.local.entries.has('theirs')).toBe(true)
+    expect(await d.images.unsaved()).toEqual([A.hash]) // the photo itself still counts as waiting
+    expect((await other.sync(store)).pulled?.missing).toEqual([A.hash]) // there: the entry, with "Not synced yet"
+    expect(other.local.entries.get('x')?.images).toEqual([A])
+
+    d.local.entries.set('y', makeEntry('only text', at(2026, 9, 9), 'y')) // written at the next opening, with the photo still stuck
+    expect(await open()).toBe('closed')
+    expect(store.files.has('2026/2026-11-09.md')).toBe(true)
+
+    store.writeBlob = writeBlob // a better connection: the photo follows, and the other device picks it up
+    expect(await open()).toBe('finished')
+    expect(await d.images.unsaved()).toEqual([])
+    expect((await other.sync(store)).pulled).toMatchObject({ fetched: 1, missing: [] })
   })
 
   it('an ordinary photo failure is not flagged as stalled and the other files are still tried', async () => {
@@ -187,6 +185,15 @@ describe('pushing images to storage', () => {
     store.write = async () => { throw new Error('read-only') }
     const d = device([makeEntry('photo', at(2026, 8, 9), 'x', [A])], { [A.hash]: bytes(10) })
     await expect(d.sync(store)).rejects.toThrow('read-only')
+    expect(store.blobs.size).toBe(1) // the photo is sent all the same: a day file that keeps failing must not strand it
+  })
+
+  it('a storage that stops answering during the text sync is not asked to take photos as well', async () => {
+    const store = memoryStore()
+    store.list = async () => { throw new RequestTimeoutError('Dropbox', 45_000) }
+    const d = device([makeEntry('photo', at(2026, 8, 9), 'x', [A])], { [A.hash]: bytes(10) })
+    await expect(d.sync(store)).rejects.toThrow('did not answer')
+    expect(store.blobs.size).toBe(0)
   })
 
   it('stores a photo once per year that uses it; the thumbnail once', async () => {

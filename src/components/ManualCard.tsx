@@ -185,8 +185,9 @@ export function ManualCard() {
             <li>The files are Markdown, one per day (<code>2026/2026-11-08.md</code>), each entry under a
               <code>## 14:30</code> heading. You can edit them by hand. Deleting an entry, or all of its text, from a file by hand
               does not delete it; delete in the app.</li>
-            <li>With Dropbox, Settings shows what is happening (“Checking…”, “Saving…”, “Sending photo file 1 of 2”). Photos are sent one by one
-              before the entry&apos;s text, so a slow photo upload holds the text back; after a problem it retries by itself. A change made on
+            <li>With Dropbox, Settings shows what is happening (“Checking…”, “Saving…”, “Sending photo file 1 of 2”). The text goes
+              first, then the photos one by one, so your other device can show an entry before its photo is there (“Not synced yet”).
+              Leave the app open until it says “Saved” to get the photos across; after a problem it retries by itself. A change made on
               another device shows when you switch back to the app.</li>
             <li>When saving fails, the status at the top says why (“No connection”, “Dropbox is full”) and how many changes are still
               waiting; they stay on this device and are sent when it works again. On a phone the same warning shows above the text while you type.</li>

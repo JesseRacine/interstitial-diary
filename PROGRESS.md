@@ -12,7 +12,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 29 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 786 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 788 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -161,15 +161,15 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   there stays, and it is sent again at the next sync (`contentHash`, `upload` in `backends/dropbox-store.ts`; DESIGN.md
   "Dropbox notes"). The hash was checked against openssl; the refusal only with the fake Dropbox. Not tried: real Dropbox
   accepting the hash (check 55), the native apps.
+- **O3 fixed, 2026-12-23, committed locally, not pushed** (788 tests; build 30 would be next). A sync now sends the text first, then the photos
+  (the user's choice), so a slow photo no longer holds back text; what the text sync did is saved before the photos start
+  (`syncAll.ts`, `onText` in `manager.ts`; DESIGN.md "Images in a sync run"). Tried in the pane on 127.0.0.1:5173 with the fake
+  Dropbox and a photo upload that hangs: the text was there, the pill said "Saving…", then the photo followed. Not tried: closing the
+  app during a real upload, real Dropbox, two real devices, the native apps.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **First: O3, a slow photo can hold back text: confirmed by a test 2026-12-23, not fixed; the user decides about the order.**
-    If the app is closed before a photo has finished uploading, no text goes out or comes in, and the next opening starts with
-    the same photo again (`storage/attachments.test.ts`, "KNOWN PROBLEM (O3)"; only with a store in memory). Nothing is lost on
-    the device. Proposed: text first, then photos (`storage/syncAll.ts`), at the price that another device can show an entry
-    before its photo is there. **Don't change the order without the user's yes.** Details: findings doc, O3.
-  - **Then O4** (a test): restoring from Dropbox's "Deleted files" after Start over: are the files read in again? Use the
+  - **First: O4** (a test): restoring from Dropbox's "Deleted files" after Start over: are the files read in again? Use the
     fake Dropbox or the memory store (findings doc, O4).
   - **O2** is the user's one-minute check on the Pixel (Android Back twice while typing, then the same while editing an
     entry; is the text still there?).
@@ -188,6 +188,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **56 Text before photos** (after build 30 is pushed; with Dropbox): on the phone save an entry with a big photo and close the app right
+    away, while it says "Saving…". The other device should show the text, with "Not synced yet" for the photo. Open the phone app
+    again and wait for "Saved": the photo should follow.
   - **55 Saving still works** (build 29; with Dropbox): save an entry with a photo. The pill should go to "Saved",
     and the entry and photo should open on the other device. (Every upload now carries a checksum Dropbox compares.)
   - **54 Start over and Stop** (build 28; **test data only, never the real journal: Start over erases everything in
@@ -360,3 +363,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: Session wrapped up (builds 28 and 29 live, O1 done). Queued: O3, then O4; the app rebuild after check 55.
 - 2026-12-23: O3 confirmed by a test (no app code changed): a photo that never finishes before the app is closed holds back all
   text. The user decides about "text first". Check 55 and O2 not tried yet; the user wants to keep developing.
+- 2026-12-23: O3 fixed and committed locally: text first, then photos (the user's choice). Next in the queue: O4.

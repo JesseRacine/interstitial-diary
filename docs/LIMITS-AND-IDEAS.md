@@ -28,6 +28,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - A new note typed on a person's or place's page (+ Add note) is lost when that page leaves the screen before Save.
 - The unsaved new entry with two windows open: each window has its own, and the last one changed is the one kept for the next
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.
+- An entry written while a photo is being sent waits until that photo is done or given up (one sync at a time), or until the app is
+  opened again: a sync starts with the text. And a photo that never finishes in one visit starts from the beginning at the next.
 - Removing an entry from a file by hand doesn't delete it (by design; see DESIGN.md). Nor does removing only its text.
 - A day file with changed or cut-short text is taken as edited by hand; the old text is under "Older version" for 30 days. A
   heading line deleted completely puts that entry's text into the entry above it, and the entry itself comes back too.

@@ -1012,6 +1012,35 @@ describe('manager: connect and reconnect', () => {
     expect(retries).toEqual([20_000])
   })
 
+  it('the app closed while a photo is still being sent: what the text sync did is remembered at the next start', async () => {
+    await load()
+    const store = (await import('./memory')).memoryStore()
+    const writeBlob = store.writeBlob
+    store.writeBlob = () => new Promise(() => {}) // never finishes while this window is open
+    h.stores['local:L'] = store
+    const ref = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 3 }
+    await dbm.db.entries.put(makeEntry('with a photo', DAY, 'e1', [ref]))
+    await dbm.db.blobs.put({ hash: ref.hash, blob: new Blob([new Uint8Array(10)]), mime: 'image/jpeg', size: 10, onRemote: 0, addedAt: 1 })
+    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
+    await load()
+    void m.initStorage()
+    await until(() => m.storageState().activity?.startsWith('Sending photo') ?? false, 'the photo is being sent')
+    const at = m.storageState().lastSync!
+    expect(at).toBeGreaterThan(0)
+    expect(m.storageState().status).toBe('syncing') // not "Saved" yet
+
+    const reads: string[] = []
+    const read = store.read
+    store.read = async (p) => { reads.push(p); return read(p) }
+    store.writeBlob = writeBlob
+    await load()
+    expect(await dbm.getMeta('lastSync:local', null)).toBe(at)
+    await m.initStorage()
+    expect(reads).not.toContain('2026/2026-11-08.md') // known from before, not taken as changed by someone else
+    expect(store.blobs.has('2026/images/aaaaaaaaaaaaaaaa.jpg')).toBe(true)
+    expect(await dbm.db.blobs.get(ref.hash)).toMatchObject({ onRemote: 1 })
+  })
+
   it('remembers after a restart when it last synced, also when it cannot sync now; a new storage starts afresh', async () => {
     await load()
     await m.initStorage()
@@ -1193,12 +1222,15 @@ describe('manager: choosing another storage while a sync is running', () => {
     await dbm.db.entries.put(makeEntry('first', DAY, 'e1'))
     await load()
     await m.initStorage()
+    const before = await dbm.getMeta('lastSync:local', null)
+    await aMoment()
     const hold = holdListing(h.stores['local:L'])
     const syncing = m.syncNow({ force: true })
     await hold.reached
     await m.disconnect()
     hold.release()
     await syncing
-    expect(m.storageState()).toMatchObject({ backendId: null, status: 'off', activity: null })
+    expect(m.storageState()).toMatchObject({ backendId: null, status: 'off', activity: null, lastSync: null })
+    expect(await dbm.getMeta('lastSync:local', null)).toBe(before) // its result is not saved either
   })
 })

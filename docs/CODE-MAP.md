@@ -96,7 +96,7 @@ src/
     cleanup.ts          "remove photos of deleted entries": unusedImages / planCleanup / removeUnusedImages
                         (the ONLY deletion of image files; user-confirmed; see DESIGN.md);
                         noteErased / erasePhotos: photos of entries erased for good on another device
-    syncAll.ts          one sync run: pushImages -> syncOnce -> erasePhotos -> pullImages (image passes in their own try/catch)
+    syncAll.ts          one sync run: syncOnce -> pushImages -> erasePhotos -> pullImages (image passes in their own try/catch)
     manager.ts          runtime singleton: active backend, auto-sync, status for the UI, `exclusive` jobs,
                         loadOriginal (lightbox), trimOriginals, applyOriginalsLimit, missingImages,
                         planImageCleanup / removeImagesOfDeletedEntries; compareAccount / askOtherAccount / askStartedOver (a sign-in

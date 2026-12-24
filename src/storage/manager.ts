@@ -191,12 +191,18 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: send nothing more
         const prev = await getMeta<SyncState>(syncKey(id), emptySyncState())
         const confirmed = new Set(await getMeta<string[]>(imagesKey(id), []))
-        const r = await syncAll(dexieLocal, imagesFor(id), current, prev, confirmed, (activity) => set({ activity }))
+        let at = 0
+        const r = await syncAll(dexieLocal, imagesFor(id), current, prev, confirmed, (activity) => set({ activity }), async (synced) => {
+          if (store !== current) return // disconnected meanwhile
+          // Saved before the photos are sent: that can take minutes, and the app may be closed before it is done. The time is
+          // the text's too: what is written during the photos is later than this sync (see `unsentTo`).
+          at = Date.now()
+          await setMeta(syncKey(id), synced)
+          await setMeta(lastSyncKey(id), at)
+          if (store === current) set({ lastSync: at })
+        })
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: its result is nobody's
         await setMeta(imagesKey(id), [...r.confirmed])
-        await setMeta(syncKey(id), r.state)
-        const at = Date.now()
-        await setMeta(lastSyncKey(id), at)
         bookmark = mark
         set({
           status: 'ok', message: null, activity: null, lastSync: at, lastReport: r.report, clockOff: current.clockOff?.() ?? null,
