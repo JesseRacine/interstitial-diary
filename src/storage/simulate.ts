@@ -531,7 +531,10 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
     const unsent = await d.data.db.blobs.where('onRemote').equals(0).primaryKeys() // photos that only deleted entries or older versions use
     for (const hash of await d.data.db.thumbs.toCollection().primaryKeys()) if (!(await storage.hasBlob(thumbPath(hash)))) unsent.push(hash)
     const sent = new Set((await rowsOf(d)).filter((e) => !e.deleted).map(wordOf))
+    // The app starts again then and reads the saved storage; here it keeps running, so it keeps the one it has open.
+    const storageRow = (await d.data.db.meta.get('storage'))!
     await writeRows(d, d.older)
+    await d.data.db.meta.put(storageRow)
     // Entries, and deletions, from before a start-over can come along.
     if (await readMarker(storage)) {
       for (const e of await rowsOf(d)) unsure.add(e.id)

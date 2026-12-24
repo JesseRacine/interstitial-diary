@@ -55,6 +55,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.
 - Two windows open: choosing a storage, Start over and the photo cleanup wait until the other window has sent its photos. A folder
   that stops answering in one window holds up the other one too, until that window is closed.
+- Two windows open: Stop in one does not break off a sync the other is in the middle of (its photos too), and the other one's
+  badge changes only at its next sync or when it comes back into view.
 - An entry written while a photo is being sent waits until that photo is done or given up (one sync at a time), or until the app is
   opened again: a sync starts with the text. And a photo that never finishes in one visit starts from the beginning at the next.
 - Removing an entry from a file by hand doesn't delete it (by design; see DESIGN.md). Nor does removing only its text.

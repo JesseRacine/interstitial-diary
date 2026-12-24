@@ -108,3 +108,5 @@
   turns rewriting it for ever, and the file format stays as it is. Rejected: writing the time zone into the file.
 - 2026-12-24: Two windows of one device take turns at syncing (C1), with two locks: text, and photos. Claude's choice while building it. Why:
   with one lock an entry could wait minutes for the other window's photos. A window that finds more to do than text waits for both.
+- 2026-12-24: Stop, or another storage chosen, in one window counts for all windows of the device (C2). Claude's choice while building it: a window that
+  missed it refuses Start over and other erasing instead of following and going on. Why: the person agreed to erase what that window showed.

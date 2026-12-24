@@ -1643,9 +1643,9 @@ describe('manager: two windows of one device', () => {
   let second: Window
 
   /** A browser tab and the installed app, say: one database, one saved sync state, each with its own copy of the code. */
-  async function twoWindows() {
+  async function twoWindows(chosen: { connectedAt?: number } = { connectedAt: 1 }) {
     await load()
-    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
+    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, ...chosen })
     await load()
     await m.initStorage()
     first = { m, dbm }
@@ -1760,6 +1760,90 @@ describe('manager: two windows of one device', () => {
     held.release()
     await Promise.all([syncing, other])
     expect(second.m.storageState()).toMatchObject({ status: 'off', activity: null, lastSync: null })
+  })
+
+  const OFF = { backendId: null, label: null, status: 'off', activity: null, lastSync: null }
+  const written = () => disk().files.get(FILE)?.content ?? ''
+
+  it('Stop in one window stops the other one too: what is written there later is not sent', async () => {
+    await twoWindows()
+    await first.m.disconnect()
+    await second.dbm.db.entries.put(makeEntry('after Stop', DAY, 'e1'))
+    await second.m.syncNow()
+    expect(written()).toBe('')
+    expect(second.m.storageState()).toMatchObject(OFF)
+    expect(await second.dbm.db.entries.get('e1')).toMatchObject({ dirty: 1 })
+  })
+
+  it.each([['', { connectedAt: 1 }], [' (storage saved by an old version)', {}]])('Stop in one window shows in the other one when it comes back into view%s', async (_what, chosen) => {
+    await twoWindows(chosen)
+    for (const w of [first, second]) await w.m.syncNow()
+    expect(second.m.storageState().status).toBe('ok')
+    await first.m.disconnect()
+    page.doc.dispatchEvent(new Event('visibilitychange'))
+    await until(() => second.m.storageState().status === 'off', 'the second window is off')
+    expect(second.m.storageState()).toMatchObject(OFF)
+  })
+
+  it('Stop in one window is noticed by the cheap check of the other one too', async () => {
+    await twoWindows()
+    Object.assign(disk(), { changes: { bookmark: async () => 'b', changedSince: async () => false } })
+    await second.m.syncNow({ force: true })
+    const last = await second.dbm.getMeta('lastSync:local', null)
+    await first.m.disconnect()
+    await aMoment()
+    await second.m.syncNow()
+    expect(second.m.storageState()).toMatchObject(OFF)
+    expect(await second.dbm.getMeta('lastSync:local', null)).toBe(last)
+  })
+
+  it('Stop in the window that is syncing: the one waiting for its turn sends nothing after it', async () => {
+    await twoWindows()
+    await first.dbm.db.entries.put(makeEntry('from before', DAY, 'e1'))
+    const held = hold('write')
+    const syncing = first.m.syncNow({ force: true })
+    await held.reached
+    await second.dbm.db.entries.put(makeEntry('after Stop', DAY + 1, 'e2'))
+    const other = second.m.syncNow({ force: true })
+    await aMoment()
+    await first.m.disconnect()
+    held.release()
+    await Promise.all([syncing, other])
+    expect(written()).not.toContain('after Stop')
+    expect(second.m.storageState()).toMatchObject(OFF)
+  })
+
+  it('a window that is behind when another folder was chosen goes on with the new one, not the old one', async () => {
+    await twoWindows()
+    h.localName = 'M'
+    await first.m.connect('local')
+    await second.dbm.db.entries.put(makeEntry('for the new folder', DAY, 'e1'))
+    await second.m.syncNow()
+    expect(written()).toBe('')
+    expect(h.stores['local:M'].files.get(FILE)?.content).toContain('for the new folder')
+    expect(second.m.storageState()).toMatchObject({ label: 'Local M', status: 'ok' })
+  })
+
+  it('...and sends nothing to the old one when the new one needs permission first', async () => {
+    await twoWindows()
+    h.localName = 'M'
+    await first.m.connect('local')
+    h.openRefuses = true
+    await second.dbm.db.entries.put(makeEntry('not for the old folder', DAY, 'e1'))
+    for (let i = 0; i < 2; i++) await second.m.syncNow({ force: true })
+    expect(written()).toBe('')
+    expect(second.m.storageState()).toMatchObject({ backendId: 'local', status: 'needs-permission' })
+  })
+
+  it('starting over in a window that missed Stop erases nothing, neither in the storage nor here', async () => {
+    await twoWindows()
+    await first.dbm.db.entries.put(makeEntry('keep me', DAY, 'e1'))
+    await first.m.syncNow({ force: true })
+    await first.m.disconnect()
+    await expect(second.m.startOver()).rejects.toThrow('another window')
+    expect(written()).toContain('keep me')
+    expect(await second.dbm.db.entries.count()).toBe(1)
+    await until(() => second.m.storageState().status === 'off', 'the second window is off')
   })
 
   it('a sync that fails does not keep the other window waiting', async () => {

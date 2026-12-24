@@ -56,7 +56,7 @@ const dexieCleanup: CleanupLocal = {
 interface SavedStorage {
   backendId: string
   config: unknown
-  /** When it was chosen; another tab or the installed app sees a change and reopens it (see `pickUpOtherTab`). */
+  /** When it was chosen; another tab or the installed app sees a change and follows it (see `changedElsewhere`). */
   connectedAt?: number
 }
 
@@ -182,6 +182,28 @@ export function canSkipFullSync(s: StorageState, hasBookmark: boolean, missing: 
 class NeedsWholeTurn extends Error {}
 const needWholeTurn = async () => { throw new NeedsWholeTurn() }
 
+/**
+ * Whether another window of this device pressed Stop or chose another storage since this one opened its own. All windows share
+ * the saved storage, but each has its own open store. A storage saved by an old version has no `connectedAt`, on both sides.
+ */
+async function changedElsewhere(): Promise<boolean> {
+  const saved = await getMeta<SavedStorage | null>('storage', null)
+  return (saved?.backendId ?? null) !== state.backendId || saved?.connectedAt !== connectedAt
+}
+
+/** Do here what the other window did: stop, or open the storage chosen there. Doesn't sync. The old store is let go of first. */
+async function followOtherWindow() {
+  const saved = await getMeta<SavedStorage | null>('storage', null)
+  letGoOfStore()
+  if (!saved) return set(OFF)
+  set({ lastSync: null, lastReport: null, imagesFailed: 0, imageError: null, signInError: null, clockOff: null, activity: null })
+  try {
+    await openStore(saved, false)
+  } catch (e) {
+    set(failed(e))
+  }
+}
+
 let waitingForOthers = false
 /** Only the text was synced, because another window was busy with photos: do the rest as soon as that one is done. */
 async function syncAfterOthers() {
@@ -218,6 +240,13 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
       set({ status: 'syncing', activity: wait ? 'Waiting for another window' : 'Starting' })
       let turn: Turn | null = null
       try {
+        const changed = await changedElsewhere()
+        if (store !== current) { set({ activity: null }); break } // Stop was pressed here meanwhile
+        if (changed) {
+          await followOtherWindow()
+          again = true // with the storage chosen there, if any
+          continue
+        }
         if (!force && bookmark && current.changes && canSkipFullSync(state, true, missingImages.size)) {
           set({ activity: null })
           if (!(await current.changes.changedSince(bookmark))) {
@@ -229,7 +258,9 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         }
         turn = await takeTurn(wait)
         wait = false
+        const changedMeanwhile = await changedElsewhere()
         if (store !== current) { set({ activity: null }); break } // disconnected while waiting
+        if (changedMeanwhile) { again = true; continue } // in the other window: see above
         const mark = current.changes ? await current.changes.bookmark() : null // before reading anything, so a change made during this sync still shows up next time
         await waitForStartOver(id, current) // the note first, then the marker: see eraseStorage
         await followStartOver(id, current, turn.whole) // before reading the sync state: clearing resets it
@@ -396,7 +427,7 @@ export async function startOver(): Promise<void> {
   if (state.backendId && !store) {
     throw new Error(`Allow access to ${state.label ?? 'your storage'} first, so it can be emptied too.`)
   }
-  await exclusive(() => whileErasing(async () => {
+  await exclusiveHere(() => whileErasing(async () => {
     const id = state.backendId
     if (id && store) {
       const seen = await readSeen(id)
@@ -438,6 +469,15 @@ async function exclusive<T>(job: () => Promise<T>): Promise<T> {
   return p
 }
 
+/** `exclusive`, for a job that erases something: not when another window changed the storage, which the person here can't have seen. */
+const exclusiveHere = <T>(job: () => Promise<T>): Promise<T> => exclusive(async () => {
+  if (await changedElsewhere()) {
+    void pickUpOtherTab()
+    throw new Error('The storage was changed or stopped in another window, so nothing was erased. Check it here, then try again.')
+  }
+  return job()
+})
+
 /**
  * Before deciding which photos are unused, bring the entries up to date: another device may have started using a photo
  * (its entry arrives in this sync). Without that, or with a storage that can't be reached, nothing is decided.
@@ -469,7 +509,7 @@ export async function planImageCleanup(): Promise<ImageCleanupPlan> {
  */
 export async function removeImagesOfDeletedEntries(approved: string[]): Promise<CleanupResult> {
   await bringEntriesUpToDate()
-  const result = await exclusive(async () => {
+  const result = await exclusiveHere(async () => {
     const id = state.backendId
     const confirmed = new Set(id ? await getMeta<string[]>(imagesKey(id), []) : [])
     const r = await removeUnusedImages(dexieCleanup, store, new Set(approved), confirmed)
@@ -490,7 +530,7 @@ export async function removeImagesOfDeletedEntries(approved: string[]): Promise<
 export async function purgeDeleted(ids: string[]): Promise<number> {
   await bringEntriesUpToDate()
   const synced = !!state.backendId
-  const count = await exclusive(async () => {
+  const count = await exclusiveHere(async () => {
     const all = await entriesWithOldPhotos()
     const wanted = new Set(ids)
     const target = all.filter((e) => wanted.has(e.id) && e.deleted && !e.purged && !(synced && e.dirty))
@@ -616,9 +656,13 @@ export function loadOriginal(ref: Pick<ImageRef, 'hash' | 'ext'>, day: string): 
   return p
 }
 
-async function openSaved(saved: SavedStorage, interactive: boolean) {
+/** Open the saved storage, without syncing. True when it is open. */
+async function openStore(saved: SavedStorage, interactive: boolean): Promise<boolean> {
   const backend = backendById(saved.backendId)
-  if (!backend) return set({ status: 'error', message: `Unknown storage “${saved.backendId}”` })
+  if (!backend) {
+    set({ status: 'error', message: `Unknown storage “${saved.backendId}”` })
+    return false
+  }
   connectedAt = saved.connectedAt
   set({ backendId: backend.id })
   // Not awaited yet: asking for a folder's permission must follow the click right away.
@@ -627,14 +671,19 @@ async function openSaved(saved: SavedStorage, interactive: boolean) {
   })
   const r = await backend.open(saved.config as never, interactive)
   await known
+  if (state.backendId !== backend.id || connectedAt !== saved.connectedAt) return false // stopped, or another one chosen, meanwhile
   if (r.ok) {
     store = r.store
     bookmark = null
     set({ label: r.label, status: 'ok', message: null })
-    await syncNow()
   } else {
     set({ label: backend.name, status: r.reason === 'needs-permission' ? 'needs-permission' : 'error', message: r.message ?? null })
   }
+  return r.ok
+}
+
+async function openSaved(saved: SavedStorage, interactive: boolean) {
+  if (await openStore(saved, interactive)) await syncNow()
 }
 
 let started = false
@@ -845,16 +894,16 @@ async function askStartedOver(r: SignedIn, marker: ResetMarker) {
 
 /**
  * When this window comes back into view: if another tab (or, on Android, the browser tab a sign-in returned to) chose
- * a storage meanwhile, open that one here too. Everything else was already done by that tab, in the shared database.
+ * a storage or pressed Stop meanwhile, do the same here. Everything else was already done by that tab, in the shared
+ * database. A window with a storage open also looks before each sync (syncNow).
  */
 async function pickUpOtherTab() {
   try {
-    const saved = await getMeta<SavedStorage | null>('storage', null)
-    if (!saved?.connectedAt || saved.connectedAt === connectedAt) return
+    if (!(await changedElsewhere())) return
     while (running) await running
-    clearMissing()
-    set({ lastSync: null, lastReport: null, imagesFailed: 0, imageError: null, signInError: null, clockOff: null })
-    await openSaved(saved, false)
+    if (!(await changedElsewhere())) return // this window's own change, or a sync followed it already
+    await followOtherWindow()
+    await syncNow()
   } catch (e) {
     console.warn('Could not check for storage chosen in another tab:', e)
   }
@@ -873,12 +922,23 @@ export function dismissSignInError() {
   set({ signInError: null })
 }
 
-export async function disconnect() {
+/** The state without a storage. */
+const OFF: Partial<StorageState> = {
+  backendId: null, label: null, status: 'off', message: null, lastSync: null, lastReport: null, imagesFailed: 0, imageError: null,
+  activity: null, clockOff: null,
+}
+
+/** From here on this window sends nothing to the storage it had open. */
+function letGoOfStore() {
   store = null
   bookmark = null
   connectedAt = undefined
   clearTimeout(timer)
   clearMissing()
+}
+
+export async function disconnect() {
+  letGoOfStore()
   await replaceSaved(null)
-  set({ backendId: null, label: null, status: 'off', message: null, lastSync: null, lastReport: null, imagesFailed: 0, imageError: null, clockOff: null })
+  set(OFF)
 }

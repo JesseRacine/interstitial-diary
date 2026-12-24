@@ -371,6 +371,12 @@ While one window sends photos, another one syncs only its text, and does its pho
 photos too when it finds more to do than text: a start-over to follow, a day file that vanished, photos of entries erased for good.
 The browser frees the locks of a window that closes. Without Web Locks everything runs as before.
 
+**Stop, or another storage chosen, in one window counts for all** (2026-12-24, `changedElsewhere` in `manager.ts`). Each window has its
+own open store, so before each sync, again when its turn comes, and when it comes back into view, it compares the saved storage
+(module and `connectedAt`) with its own. When they differ it lets go of its store first, then stops too or opens the new one; if that one
+can't be opened yet, nothing goes to the old one. Start over, the photo cleanup and Delete permanently erase nothing in such a window: they say so,
+and the person tries again. A sync that was already past the check when Stop was pressed in another window is finished, photos included.
+
 ### Delete permanently (`lib/purge.ts`, `purgeDeleted` in `storage/manager.ts`, Settings > Deleted entries)
 
 Delete is soft: the entry waits in Settings > **Deleted entries**, where it can be restored (`restoreEntry`: `deleted: 0`
@@ -561,7 +567,7 @@ device first); "Folder on this computer" can't reach other copies of that folder
 - **Sign-in:** OAuth code flow with PKCE (no client secret) and `token_access_type=offline`, as a **full-page redirect**
   (a popup's `opener` is unreliable from an installed Android app). The verifier and `state` wait in the IndexedDB meta
   table (`oauth:pending`, 30 min), so the return can be finished in whichever tab of the origin it lands in; a window
-  that becomes visible reopens a storage another tab chose (`connectedAt` in the saved storage). The URL is cleaned
+  that becomes visible, or is about to sync, follows a storage another tab chose (`connectedAt` in the saved storage). The URL is cleaned
   after the return. A failed return shows "Sign-in not finished" and leaves the old storage as it was.
 - **Saved config:** `{ refreshToken, accountId }` only; the access token stays in memory, refreshed when about to expire
   or after a 401. A refused refresh (`invalid_grant`, e.g. the app was removed in Dropbox) becomes `NotAllowedError`,

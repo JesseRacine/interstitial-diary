@@ -14,9 +14,16 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 32 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 909 tests pass (with the local, unpushed C1 fix), `npx tsc -b` clean, lint 0 errors (4 old warnings).
-- **Code review, 2026-12-24** (both repos, build 32; C1 is fixed since, the rest is open): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
+  "Write for this day"). 917 tests pass (with the local, unpushed C1 and C2 fixes), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+- **Code review, 2026-12-24** (both repos, build 32; C1 and C2 are fixed since, the rest is open): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
+- **C2 fixed, 2026-12-24, committed locally, not pushed** (917 tests). Stop, or another storage chosen, in one window now counts for the other windows of
+  that device: each looks before every sync and when it comes back into view (`changedElsewhere` in `storage/manager.ts`; DESIGN.md "Two windows of one
+  device"). Found along the way and fixed too: a window that could not open the newly chosen storage went on writing to the old one, and Start over in a window
+  that missed Stop would have emptied the stopped storage; now it refuses. The two-window tests failed before and pass now; the safeguards were
+  mutation-checked. `npm run simulate`: first 1 of 2,000 failed, a flaw of the simulation (it put older app data back under a running app); corrected, the same
+  2,000 seeds have 0 failures. Tried in the pane on 127.0.0.1:5173 with two tabs and "Files inside this browser". Not tried: the installed app next to a
+  browser tab, real Dropbox, the native apps. A sync already running in the other window when Stop is pressed is still finished (docs/LIMITS-AND-IDEAS.md).
 - **C1 fixed, 2026-12-24, committed locally, not pushed** (909 tests). Two windows of one device take turns at syncing, so an
   entry saved in one is no longer left out of the storage by the other (`storage/turns.ts`; DESIGN.md "Two windows of one device"). Text does not wait
   for the other window's photos. The two-window test failed before and passes now; the safeguards were mutation-checked; `npm run simulate` had 2,000 runs, 0 failed (its devices have one window each).
@@ -256,15 +263,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **First: the fixes from the code review of 2026-12-24** (queued by the user; where, proof and fix idea of each:
-  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 is done, C2 is next. One per turn, in this order:
+  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 and C2 are done, C3 is next. One per turn, in this order:
   1. **C1: two windows syncing at once: done 2026-12-24** (Current state above).
-  2. **C2: Stop in one window does not stop another** (`pickUpOtherTab` in `src/storage/manager.ts`). Start: read
-     `.claude/rules/data-safety.md` and C2 in that doc, then write the failing test in `src/storage/manager.test.ts`, in "manager: two windows of one device"
-     (`twoWindows()`, `hold()` are there): `disconnect()` in the first window, save an entry, `syncNow` in the second, and it must not reach the storage.
-     Seen while fixing C1, not tried: `syncNow` can compare the saved `connectedAt` right after `takeTurn` (no other window can be choosing a storage then,
-     because `adopt` runs in `exclusive`; `disconnect` takes no turn). It also matters after another account is chosen in the same module: the window that is
-     behind would save its sync state under the same `sync:<id>` as the new account's. Storage saved by old versions has no `connectedAt`, and an existing
-     test wants such a window to go on. Run `npm run simulate` afterwards.
+  2. **C2: Stop in one window does not stop another: done 2026-12-24** (Current state above).
   3. **C3: a photo pasted or dropped while writing a Note is lost from the note** (`Capture.tsx`).
   4. **C4: thumbnails of different sizes give an error at every sync** (`pushImages` in `storage/attachments.ts`).
   5. **C5 and C6, small screen bugs:** canceling Delete closes a tracked item's page; the Journal tab goes back to an old day.
@@ -519,3 +520,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: code review of both repos (nine findings, docs/REVIEW-2026-12-24.md); no code changed, nothing pushed. The user queued the fixes. Next: C1 (two windows syncing at once).
 - 2026-12-24: C1 fixed (two windows of one device take turns at syncing); committed locally, not pushed. Next: C2 (Stop in one window does not stop another).
 - 2026-12-24: Session wrapped up (C1 fixed; 909 tests pass; two commits not pushed, the live site is still build 32). Next: C2, its starting point is under Next steps.
+- 2026-12-24: C2 fixed (Stop, or another storage chosen, in one window counts for all windows of the device); committed locally, not pushed. Next: C3 (a photo pasted while writing a Note is lost).
