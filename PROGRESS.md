@@ -20,7 +20,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   - `f5e6046` **Time zones:** an entry stays in the day file it was written to when devices are in different time zones
     (local-only `fileDay`, `homeDay` in `lib/entry.ts`; DESIGN.md "Time zones"). The design choice (remember the file on
     each device, no file format change) was **confirmed by the user** on 2026-12-17 (UTC was weighed and rejected; docs/DECISIONS.md).
-    Left as it was: the photo cleanup (`cleanup.ts`) still builds paths from `day`.
+    The photo cleanup, left as it was then, looks in other years too since 2026-12-24 (`99b9e60`).
   - `f8dddb6` **Storage switch during a sync:** `adopt` in `manager.ts` runs through `exclusive` (waits for the sync), each
     sync pass reads the store and its id together, and a sync that ends after Disconnect saves and shows nothing. Side
     effect: "Choose again" waits for a hung sync (Dropbox requests time out; a folder that stops answering does not).
@@ -242,19 +242,17 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   permanently" refused during a start-over) is corrected too. Copies left behind earlier are not looked for (docs/LIMITS-AND-IDEAS.md). Not tried in the
   pane, with real Dropbox, on two real devices or in the native apps.
 - **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S1 (`0178f3e`), S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`), lost photo (`aaacb11`), erased
-  photo (`99b9e60`) and old copy fixes change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
+  photo (`99b9e60`) and old copy (`35d1b96`) fixes change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **Queued by the user, 2026-12-24, in this order** (fixes before the new feature):
-  1. **An erased photo can stay in storage:** done 2026-12-24, see Current state.
-  2. **Deleted text can stay readable in another day's file:** done 2026-12-24, see Current state.
-  3. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
+  **Queued by the user, 2026-12-24** (the two fixes that came before it are done, see Current state):
+  1. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
      page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
      `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
-     `npm test`. **Not decided yet, ask before building:** Claude proposed the top 5 people and top 5 places, without events and plain tags; the user
-     said "Not now" (2026-12-24), so it was not started.
+     `npm test`, then look at it in the pane (docs/TESTING-IN-PANE.md). **Ask before building:** Claude proposed the top 5 people and top 5 places, without
+     events and plain tags. The user said "Not now" earlier on 2026-12-24; asked again after the two fixes, they wrapped up without answering.
 
-  After 1 and 2 also run `npm run simulate`. The fixes under Current state stay unpushed: the user said "Not now" to a push (2026-12-24).
+  The fixes under Current state stay unpushed: the user said "Not now" to a push (2026-12-24). It would be build 32.
 
   Proposed, not picked by the user (ask first):
   1. **Month review**, like the Week review (docs/LIMITS-AND-IDEAS.md).
@@ -360,7 +358,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 31 (`e31bf27`, 2026-12-23); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 31 (`e31bf27`, 2026-12-23); everything after it is local (17 commits on 2026-12-24, fixes included). App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -489,3 +487,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: the user wants fixes before the new feature. Queued: the erased photo that stays in storage, then deleted text left in another day's file, then "Mentioned together with".
 - 2026-12-24: fixed: an erased photo could stay in another year's folder in storage. Committed locally, not pushed. Next in the queue: deleted text left in another day's file.
 - 2026-12-24: fixed: a deleted or moved entry's text could stay in another day's file. Committed locally, not pushed. Next in the queue: "Mentioned together with" (ask first).
+- 2026-12-24: Session wrapped up (the erased photo and the old copy fixed; 902 tests pass; nothing pushed, the live site is still build 31). Next: "Mentioned together with", to be decided with the user.

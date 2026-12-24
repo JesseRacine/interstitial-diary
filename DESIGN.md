@@ -349,9 +349,8 @@ everything that builds a file path uses `homeDay(e)` = `fileDay ?? day`: the day
 the year folder of a photo (`attachments.ts`, the viewer's download). The screens keep showing `day`, each device in its
 own time. Giving the entry a new time on another day moves it to that day's file as usual (`prevDay` is then its old
 file). An entry found in two day files (builds up to 26 could leave that) is kept in the earlier one, and
-the other file is rewritten without it. Before build 25, two devices in different zones moved such an entry between two files on every sync. Not changed: the photo
-cleanup (`cleanup.ts`) still builds paths from `day`, so across a New Year in two zones it can leave one photo file
-behind; it never removes a wrong one.
+the other file is rewritten without it. Before build 25, two devices in different zones moved such an entry between two files on every sync.
+The photo cleanup looks in the other years too ("Delete permanently" below).
 
 **Deliberate limits:**
 - **Removing an entry from a file by hand does not delete it**: it is written back. Sync apps (pCloud Drive,
