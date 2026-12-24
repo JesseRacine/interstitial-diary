@@ -347,6 +347,17 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
   const act = (d: Device) =>
     on(d, async () => {
       const { data, edits } = d
+      // Unsent writing of an entry that was deleted for good on another device: the app asks what to do with it.
+      for (const kept of edits.allEdits().filter(edits.isErased)) {
+        saw('unsent writing of an erased entry')
+        if (chance(0.7)) {
+          await change(d, 'save erased as new', async () => {
+            const e = await data.saveEditAsNew(kept)
+            typed.set(wordOf(kept), e!.id)
+          })
+        }
+        edits.dropEdit(kept.base.id)
+      }
       const rows = await rowsOf(d)
       const live = rows.filter((e) => !e.deleted)
       const inTrash = rows.filter((e) => e.deleted && !e.purged)
@@ -675,6 +686,9 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
 
   meanwhile = null
   failing = false
+  await settle()
+  // Questions nobody answered hold on to photos: the answer is "Erase".
+  for (const d of devices) for (const kept of d.edits.allEdits().filter(d.edits.isErased)) d.edits.dropEdit(kept.base.id)
   await settle()
   // Before the new device comes: it would tidy up what the others left behind.
   const inFiles: Entry[] = []

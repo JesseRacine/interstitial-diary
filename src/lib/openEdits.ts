@@ -7,7 +7,8 @@ import { type Entry, type ImageRef, sameImages } from './entry'
  *
  * Pressing Edit again goes on with the kept edit, from the version it started from (`base`), so saveEdit still notices a
  * version that arrived since. Edits whose box is not on screen are "waiting": UnfinishedEdits.tsx lists them.
- * A new note that was not saved yet is kept here too, under an id of its own (newNotes.ts).
+ * A new note that was not saved yet is kept here too, under an id of its own (newNotes.ts). So is writing that was saved here
+ * but never sent, when its entry was erased for good on another device (keepErased): the person says what happens to it.
  */
 
 /** The version of the entry that an edit started from. */
@@ -86,6 +87,15 @@ function change(fn: (edits: Edits) => void): void {
   changed()
 }
 
+// Another window changed the saved copy: show the same here. Not when this window has edits that could not be saved.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if ((e.key !== KEY && e.key !== null) || unsaved) return
+    memory = load()
+    changed()
+  })
+}
+
 /** For `useSyncExternalStore`, with `hasEdit` or `waitingEdits`. */
 export function subscribe(listener: () => void): () => void {
   listeners.add(listener)
@@ -115,6 +125,24 @@ export function keepEdit({ base, text, photos, time }: OpenEdit): void {
 /** Forget an edit: saved, canceled or discarded. */
 export function dropEdit(id: string): void {
   if (current().has(id) || load().has(id)) change((edits) => { edits.delete(id) })
+}
+
+const ERASED = 'erased:'
+
+/** Whether this is unsent writing of an entry that was erased for good elsewhere, not an edit box. */
+export const isErased = ({ base }: { base: EditBase }): boolean => base.id.startsWith(ERASED)
+
+/**
+ * This entry has changes that were never sent, and another device erased it for good: keep the text and photo references
+ * until the person saves them as a new entry or erases them. Not when an unfinished edit of the entry already holds it all.
+ */
+export function keepErased(e: Entry): void {
+  const text = e.text.trim()
+  if (!text) return
+  const holdsAll = (x: OpenEdit | undefined) =>
+    !!x && x.text.includes(text) && (e.images ?? []).every((i) => x.photos.some((p) => p.hash === i.hash))
+  if (holdsAll(current().get(e.id)) || holdsAll(load().get(e.id))) return
+  keepEdit({ base: { id: ERASED + e.id, text: '', createdAt: e.createdAt }, text: e.text, photos: e.images ?? [], time: null })
 }
 
 /** Photos that were still being prepared when their edit box left the screen. */

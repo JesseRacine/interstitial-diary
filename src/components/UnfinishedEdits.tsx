@@ -6,7 +6,7 @@ import { useLive } from '../lib/hooks'
 import { isNewNote } from '../lib/newNotes'
 import { noteOf } from '../lib/notes'
 import { oneAtATime } from '../lib/oneAtATime'
-import { type OpenEdit, dropEdit, subscribe, waitingEdits } from '../lib/openEdits'
+import { type OpenEdit, dropEdit, isErased, subscribe, waitingEdits } from '../lib/openEdits'
 import { tagLabel } from '../lib/tagKinds'
 
 /** The start of a text on one line, for the notice. */
@@ -17,7 +17,8 @@ const snippet = (text: string) => {
 
 /**
  * Edits that were left unfinished (lib/openEdits.ts): where to go on with each. When the entry was deleted meanwhile, its
- * text is offered back as a new entry. A new note that was not saved yet (lib/newNotes.ts) is listed too. One whose entry was erased for good is forgotten: that text should be gone.
+ * text is offered back as a new entry. A new note that was not saved yet (lib/newNotes.ts) is listed too. When the entry
+ * was erased for good on another device, the person chooses: save what is here as a new entry, or erase it too.
  */
 export function UnfinishedEdits({ onGoTo, onOpenNotes }: { onGoTo: (e: Entry) => void; onOpenNotes: (key: string) => void }) {
   const waiting = useSyncExternalStore(subscribe, waitingEdits)
@@ -32,18 +33,21 @@ export function UnfinishedEdits({ onGoTo, onOpenNotes }: { onGoTo: (e: Entry) =>
   useEffect(() => {
     for (const { base, text } of waiting) {
       const row = rows.get(base.id)
-      if (row?.purged || (rows.has(base.id) && (!row || row.deleted) && !text.trim())) dropEdit(base.id)
+      if (rows.has(base.id) && (!row || row.deleted) && !text.trim()) dropEdit(base.id)
     }
   }, [waiting, rows])
 
   const discard = async (edit: OpenEdit) => {
     if (await confirmDialog(`Discard this unfinished ${isNewNote(edit) ? 'note' : 'edit'}?`, { confirmLabel: 'Discard', danger: true })) dropEdit(edit.base.id)
   }
+  const erase = async (edit: OpenEdit) => {
+    if (await confirmDialog('Erase this text here too? This can’t be undone.', { confirmLabel: 'Erase', danger: true })) dropEdit(edit.base.id)
+  }
   const saveAsNew = (edit: OpenEdit) => once(async () => {
     if (await saveEditAsNew(edit)) dropEdit(edit.base.id)
   })
 
-  const shown = waiting.filter((e) => rows.has(e.base.id) && !rows.get(e.base.id)?.purged)
+  const shown = waiting.filter((e) => rows.has(e.base.id))
   if (!shown.length) return null
   return (
     <div className="unfinished-edits">
@@ -63,13 +67,19 @@ export function UnfinishedEdits({ onGoTo, onOpenNotes }: { onGoTo: (e: Entry) =>
           )
         }
         if (!row || row.deleted) {
+          const what = note ? 'note' : 'entry'
+          const erased = isErased(edit) || !!row?.purged
+          const photos = edit.photos.length
           return (
             <div key={edit.base.id} className="notice warn" role="alert">
-              The {note ? 'note' : 'entry'} you were editing was deleted. Your text is still here:
+              {isErased(edit)
+                ? `This ${what} was deleted permanently on another device, but it was changed here and that was never sent. The text is still on this device:`
+                : `The ${what} you were editing was deleted${erased ? ' permanently' : ''}. Your text is still here:`}
               <blockquote>{note ? note.note : edit.text}</blockquote>
+              {erased && photos > 0 && <div className="muted">With {photos === 1 ? '1 photo' : `${photos} photos`}</div>}
               <div className="row">
-                <button type="button" className="primary" onClick={() => void saveAsNew(edit)}>Save as a new {note ? 'note' : 'entry'}</button>
-                {discardButton}
+                <button type="button" className="primary" onClick={() => void saveAsNew(edit)}>Save as a new {what}</button>
+                {erased ? <button type="button" className="ghost danger" onClick={() => void erase(edit)}>Erase</button> : discardButton}
               </div>
             </div>
           )

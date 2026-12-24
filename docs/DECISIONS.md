@@ -114,3 +114,5 @@
   Claude, told to the user: code against N10, a clock set right before the first upload, and keeping a lost date change. Why: rare, and each would add to the sync.
 - 2026-12-24: An old version with the only copy of a photo stays past its 30 days, until the person deletes it (N1). Claude's choice, told to the user before building. Why keep the whole
   version and not just the photo: it is where the person sees the photo and can bring it back or delete it. Rejected: sending photos of old versions too (uses Dropbox space).
+- 2026-12-24: Unsent writing in an entry that another device erased for good is kept on this device until the person saves it as a new entry or erases it (N2). Chosen by the
+  user. It also replaces the choice of 2026-12-23 that an unfinished edit is forgotten then. Accepted: the private text stays on that one device until the question is answered.

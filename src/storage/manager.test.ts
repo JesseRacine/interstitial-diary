@@ -1077,6 +1077,99 @@ describe('manager: delete permanently', () => {
     expect(await dbm.db.thumbs.count()).toBe(0)
   })
 
+  describe('erased on another device while this one has writing that was never sent (N2)', () => {
+    const FILE = '2026/2026-11-08.md'
+    const PATH = '2026/images/aaaaaaaaaaaaaaaa.jpg'
+    const edits = () => import('../lib/openEdits') // the copy that this app start uses
+    /** The other device erased e1: its text and photo are out of the storage. */
+    const eraseElsewhere = async (store: Awaited<ReturnType<typeof connectedWith>>) => {
+      store.files.delete(FILE)
+      store.files.set('.meta/purged.json', { content: '["e1"]', rev: 'other-device' })
+      store.blobs.clear()
+      await m.syncNow({ force: true })
+    }
+    const photoHere = () => dbm.db.blobs.put({ hash: PHOTO.hash, blob: new Blob(['a']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 1 })
+
+    it('keeps the text and photo here and asks; the entry itself is erased; saved as new, both are sent', async () => {
+      const store = await connectedWith([])
+      await photoHere()
+      await dbm.db.entries.put(makeEntry('short', DAY, 'e1', [PHOTO]))
+      await m.syncNow({ force: true })
+      expect((await dbm.db.blobs.get(PHOTO.hash))!.onRemote).toBe(1)
+      await dbm.updateEntryText('e1', 'two pages written on vacation')
+      await eraseElsewhere(store)
+      expect(await row('e1')).toMatchObject({ text: '', purged: 1 })
+      expect(JSON.stringify([...store.files.values()])).not.toContain('two pages')
+      const e = await edits()
+      const [kept] = e.waitingEdits()
+      expect(kept).toMatchObject({ text: 'two pages written on vacation', photos: [PHOTO], base: { createdAt: DAY } })
+      expect(e.isErased(kept)).toBe(true)
+      await m.syncNow({ force: true })
+      expect(e.waitingEdits()).toHaveLength(1)
+      expect(await dbm.db.blobs.count()).toBe(1)
+      expect(store.blobs.size).toBe(0) // nothing goes to the storage before the answer
+
+      const saved = (await dbm.saveEditAsNew(kept))!
+      e.dropEdit(kept.base.id)
+      await m.syncNow({ force: true })
+      expect(saved.id).not.toBe('e1')
+      expect(store.files.get(FILE)!.content).toContain('two pages')
+      expect(store.files.get(FILE)!.content).not.toContain('id:e1 ')
+      expect(store.blobs.has(PATH)).toBe(true) // the other device had removed it
+      expect(await row('e1')).toMatchObject({ text: '', purged: 1 })
+    })
+
+    it('Erase: nothing is left, the photo included', async () => {
+      const store = await connectedWith([])
+      await photoHere()
+      await dbm.db.entries.put(makeEntry('short', DAY, 'e1', [PHOTO]))
+      await m.syncNow({ force: true })
+      await dbm.updateEntryText('e1', 'two pages')
+      await eraseElsewhere(store)
+      const e = await edits()
+      e.dropEdit(e.waitingEdits()[0].base.id)
+      await m.syncNow({ force: true })
+      expect([await dbm.db.blobs.count(), store.blobs.size, e.allEdits().length]).toEqual([0, 0, 0])
+    })
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['nothing was changed', async () => {}],
+      ['it was deleted here too', async () => { await dbm.updateEntryText('e1', 'two pages'); await dbm.deleteEntry('e1') }],
+    ])('asks nothing when %s', async (_what, change) => {
+      const store = await connectedWith([makeEntry('short', DAY, 'e1')])
+      await m.syncNow({ force: true })
+      await change()
+      await eraseElsewhere(store)
+      expect(await row('e1')).toMatchObject({ text: '', purged: 1 })
+      expect((await edits()).allEdits()).toEqual([])
+    })
+
+    it('an unfinished edit stays, its photo is sent again when it is saved, and text it already holds is not kept twice', async () => {
+      const store = await connectedWith([])
+      await photoHere()
+      await dbm.db.entries.put(makeEntry('short', DAY, 'e1', [PHOTO]))
+      await m.syncNow({ force: true })
+      await dbm.updateEntryText('e1', 'page one')
+      const e = await edits()
+      e.keepEdit({ base: (await row('e1'))!, text: 'page one and page two', photos: [PHOTO], time: null })
+      await eraseElsewhere(store)
+      expect(e.allEdits().map((x) => x.text)).toEqual(['page one and page two'])
+      await dbm.saveEditAsNew(e.allEdits()[0])
+      e.dropEdit('e1')
+      await m.syncNow({ force: true })
+      expect(store.blobs.has(PATH)).toBe(true)
+    })
+
+    it('an unfinished edit that lacks some of the saved text does not replace it: both are kept', async () => {
+      const store = await connectedWith([makeEntry('short', DAY, 'e1')])
+      await dbm.updateEntryText('e1', 'two pages')
+      const e = await edits()
+      e.keepEdit({ base: (await row('e1'))!, text: 'two', photos: [], time: null })
+      await eraseElsewhere(store)
+      expect(e.allEdits().map((x) => x.text).sort()).toEqual(['two', 'two pages'])
+    })
+  })
+
   it('erases nothing when the storage can’t be reached or a photo can’t be removed', async () => {
     const store = await connectedWith([makeEntry('secret', DAY, 'e1', [PHOTO])])
     store.blobs.set('2026/images/aaaaaaaaaaaaaaaa.jpg', new Blob(['a']))

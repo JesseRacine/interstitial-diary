@@ -115,4 +115,22 @@ describe('unfinished edits', () => {
     expect(m.hasEdit('e1')).toBe(false)
     expect(saved.size).toBe(0)
   })
+
+  it('another window sees at once what this one keeps or forgets, and an edit it could not save is not lost by that', async () => {
+    const page = new EventTarget()
+    vi.stubGlobal('window', page)
+    await restart()
+    const told = () => page.dispatchEvent(Object.assign(new Event('storage'), { key: 'openEdits' }))
+    expect(m.waitingEdits()).toEqual([])
+    saved.set('openEdits', JSON.stringify([edit()])) // written by the other window
+    told()
+    expect(m.waitingEdits()).toEqual([edit()])
+    saved.delete('openEdits')
+    told()
+    expect(m.waitingEdits()).toEqual([])
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('full') }, removeItem: () => {} })
+    m.keepEdit(edit())
+    told()
+    expect(m.waitingEdits()).toEqual([edit()])
+  })
 })

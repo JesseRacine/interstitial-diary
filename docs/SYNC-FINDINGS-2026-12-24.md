@@ -1,6 +1,6 @@
 # Sync interview: findings (2026-12-24, build 33)
 
-_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 and N11 are fixed; the rest is not yet. The
+_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1, N2 and N11 are fixed; the rest is not yet. The
 interview before this one: [DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)._
 
 **How it was found:** two agents without the code played users (an unlucky traveler, a careful PC user who erases things) and
@@ -28,6 +28,7 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
   about how the person ever gets rid of such a photo.
 
 ### N2. Unsent writing in an entry that was erased elsewhere disappears without a word
+- **Fixed 2026-12-24** with (a), also for an open edit box (DESIGN.md "Unfinished edits"; what is left: LIMITS-AND-IDEAS.md). The text is kept with the unfinished edits, so test N2, which looks elsewhere, still fails.
 - **What:** an old laptop, offline, has two new pages and photos in an entry. "Delete permanently" was used on that entry on the PC. When the laptop syncs, the
   new text and photos are erased too: no older version, no message. The traveler's worst worry; the PC user accepts that the erase wins, but not the silence.
 - **Partly chosen:** that an erase always wins is the design (DESIGN.md "Sync rules" 3). That nobody is told is not written down as a choice, and it

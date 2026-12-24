@@ -15,6 +15,10 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   opens the app again, nobody has the old text. Replaced notes on people and places are listed in Settings only.
 - An old version with a photo that is not in storage stays, with its text, until the person deletes it (N1, DESIGN.md "Replaced versions"). After
   choosing another storage that can be true of several at once: photos only old versions use are not sent to the new one.
+- **Unsent writing in an entry erased elsewhere is asked about only when the deletion and the erase arrive together** (N2, DESIGN.md "Unfinished
+  edits"). When this device synced in between, the entry was already under Deleted entries here, with that text; the erase then takes it without
+  a question. The same for a replaced version. A star, a tag rename or another time that was not sent brings the question too. The kept text is in
+  `localStorage`: if that is full or blocked, it is only there until the app closes.
 - **A wrong clock can pick the winner.** When two devices change the same entry before they sync, the newest edit wins by the
   clock of the device it was made on. A device whose clock is ahead can win with an older edit or deletion; one that is
   behind can lose with a newer one. (Time zones and summer time do not matter, and an edit made after seeing the other version

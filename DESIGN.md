@@ -250,7 +250,14 @@ scrolling away) and a restart. It never syncs. Save, Cancel, Esc, "Keep the newe
 - It goes on from the version it started from, so a newer version that arrived since still stops the save (above).
 - Entry deleted meanwhile (`GONE` from `saveEdit`, or the box disappeared): the notice shows the text with **Save as a new
   entry** (`saveEditAsNew`: with its photos, at the picked or the old entry's time).
-- Entry erased for good, here or on another device: the edit is forgotten too, because it holds the same text.
+- Entry erased for good **here**: the edit is forgotten too, because it holds the same text. Erased **on another device** (N2, 2026-12-24):
+  the notice asks: **Save as a new entry**, or **Erase** (which asks once more).
+- **Writing that was saved here but never sent** (`dirty`), in an entry that another device erased for good, is asked about in the same
+  place: `applySynced` puts its text and photo references with the unfinished edits (`keepErased`, id `erased:<entry id>`) before the
+  entry is scrubbed, unless an unfinished edit already holds all of it. The erased entry stays erased everywhere; saved as new it has an
+  id of its own. Nothing of it goes to the storage before the answer. Its photos lose their "in storage" mark, because the other device
+  removed them there, so they are sent again. Until the answer the private text stays on this device.
+- Another window shows the same edits at once (the `storage` event).
 - Its photos count as in use (`draftPhotoHashes`); one still being prepared when the box went is added (`addLatePhotos`).
   Start over forgets the edits on the device that starts over; a device that follows keeps them.
 - A **new note** typed on a person's or place's page (**+ Add note**) is kept the same way (`src/lib/newNotes.ts`): one per page, under
