@@ -14,9 +14,14 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 32 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 922 tests pass (with the local, unpushed C1 to C6 fixes), `npx tsc -b` clean, lint 0 errors (4 old warnings).
-- **Code review, 2026-12-24** (both repos, build 32; C1 to C6 are fixed since, the rest is open): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
+  "Write for this day"). 924 tests pass (with the local, unpushed C1 to C7 fixes), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+- **Code review, 2026-12-24** (both repos, build 32; C1 to C7 are fixed since, the rest is open): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
+- **C7 fixed, 2026-12-24, committed locally, not pushed** (924 tests). The same new photo twice in one batch is attached once and the box says "… is already
+  attached" instead of a raw `ConstraintError`. `attachImage` looks again when it writes: a copy that arrived meanwhile stays as it is, a different file under
+  the same name is still refused, and a copy that was removed meanwhile is written again (before, the entry would have been left without its photo). Failing-then-passing
+  tests; `npm run simulate`: 2,000 runs, 0 failed (it does not attach photos this way). Tried in the pane on 127.0.0.1:5173 with a made-up drop of one picture
+  twice; not on a phone or in the native apps.
 - **C5 and C6 fixed, 2026-12-24, committed locally, not pushed.** Canceling Delete on a tracked item's page keeps the page open (`TrackingView.tsx`). The Journal
   tab opens at the newest entry again after a day was opened from the calendar, a search or a page (`App.tsx`: that day is forgotten when the journal leaves the
   screen). No automated test (the repo has no component tests): both were reproduced in the pane on 127.0.0.1:5173 before the fix and gone after it; opening
@@ -275,17 +280,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **First: the fixes from the code review of 2026-12-24** (queued by the user; where, proof and fix idea of each:
-  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C6 are done, C7 is next. One per turn, in this order:
+  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C7 are done, C8 is next. One per turn, in this order:
   1. **C1: two windows syncing at once: done 2026-12-24** (Current state above).
   2. **C2: Stop in one window does not stop another: done 2026-12-24** (Current state above).
   3. **C3: a photo pasted or dropped while writing a Note is lost: done 2026-12-24** (Current state above).
   4. **C4: thumbnails of different sizes give an error at every sync: done 2026-12-24** (Current state above).
   5. **C5 and C6, small screen bugs: done 2026-12-24** (Current state above).
-  6. **C7: the same new photo twice in one batch shows a raw `ConstraintError`** (`attachImage` in `src/lib/attach.ts`). **Start here.** The look at
-     `db.blobs` comes before the thumbnail is made, so two calls at once both find nothing and both `add`. Failing test first, in `src/lib/attach.test.ts`:
-     `Promise.all` of two `attachImage` with the same bytes; both must be `ok`, with one row in `db.blobs`. Fix idea: look again inside the transaction; a row of
-     the same size is fine and stays as it is (its `onRemote` too), another size is still refused. Then, in the pane, drop the same new picture twice in one go:
-     the box should say it "is already attached" (`useDraftImages.ts` has those words).
+  6. **C7: the same new photo twice in one batch: done 2026-12-24** (Current state above).
   7. **C8: a sync landing at the same instant can be overwritten** (`src/lib/db.ts`; read only, not reproduced). `deleteEntry`, `restoreEntry`, `setEntryImages`,
      `updateEntryText`, `renameEvent` and `setTracking` read, then write, outside one transaction; `updateEntry` does too, but `saveEdit` wraps it. Wrap each in
      `db.transaction('rw', db.entries, ...)` as `saveEdit` does. Read `.claude/rules/data-safety.md` first. Failing test in `src/lib/db.test.ts`: let `applySynced` with a
@@ -293,7 +294,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   8. **C9, app repo:** delete a half-written export (`MainActivity.kt`; leave the user's uncommitted app id edits out of the commit). Can only be built in Actions.
 
   **When the fixes are done (proposed, ask first): push as build 33** (docs/PUSHING.md: raise `BUILD_NUMBER`, scan for personal data), then rebuild both apps. Everything
-  since build 32 is only local: C1 to C6. A window still on build 32 takes no turns, so C1 and C2 count once every window has the new build.
+  since build 32 is only local: C1 to C7. A window still on build 32 takes no turns, so C1 and C2 count once every window has the new build.
   The minor notes at the end of that doc have no fix decided: ask first.
 
   **Then, queued by the user 2026-12-24, each in a fresh session:**
@@ -550,3 +551,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: C4 fixed (a thumbnail another device made counts as done); committed locally, not pushed. Next: C5 and C6 (small screen bugs).
 - 2026-12-24: C5 and C6 fixed (canceled Delete, old day in the Journal tab); committed locally, not pushed. Next: C7 and C8 (small, in `lib/attach.ts` and `lib/db.ts`).
 - 2026-12-24: Session wrapped up (C2 to C6 fixed; 922 tests pass; nothing pushed, the live site is still build 32). Next: C7, then C8; starting points under Next steps.
+- 2026-12-24: C7 fixed (the same new photo twice in one batch); committed locally, not pushed. Next: C8.

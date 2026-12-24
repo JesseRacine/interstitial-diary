@@ -43,6 +43,43 @@ describe('attachImage', () => {
     expect((await db.blobs.get(first.ref.hash))?.onRemote).toBe(1)
   })
 
+  it('the same new photo twice at once: both are fine, one copy is kept', async () => {
+    // Each thumbnail waits until both are asked for, so both calls have looked and found nothing.
+    let asked = 0
+    let bothAsked = () => {}
+    const both = new Promise<void>((resolve) => { bothAsked = resolve })
+    const thumb: Thumbnailer = async (blob) => {
+      if (++asked === 2) bothAsked()
+      await both
+      return fakeThumb()(blob)
+    }
+    const [a, b] = await Promise.all([attachImage(new Blob([JPEG]), thumb), attachImage(new Blob([JPEG]), thumb)])
+    expect(a.ok).toBe(true)
+    expect(b).toEqual(a)
+    expect(await db.blobs.count()).toBe(1)
+  })
+
+  // What another window or a sync can do to the photo's row while its thumbnail is being made.
+  it('a row that arrives meanwhile stays as it is; one of another size is refused, one that goes is written again', async () => {
+    const hash = await hashBytes(JPEG)
+    const attachWhile = (change: () => Promise<unknown>) =>
+      attachImage(new Blob([JPEG]), async (b) => { await change(); return fakeThumb()(b) })
+    const row = { hash, blob: new Blob([JPEG]), mime: 'image/jpeg', size: JPEG.length, onRemote: 1 as const, addedAt: 1 }
+
+    expect((await attachWhile(() => db.blobs.add(row))).ok).toBe(true)
+    expect(await db.blobs.get(hash)).toMatchObject({ onRemote: 1, addedAt: 1 })
+
+    await db.thumbs.clear()
+    expect((await attachWhile(() => db.blobs.delete(hash))).ok).toBe(true)
+    expect(await db.blobs.get(hash)).toMatchObject({ size: JPEG.length, onRemote: 0 })
+
+    await db.blobs.clear()
+    await db.thumbs.clear()
+    expect((await attachWhile(() => db.blobs.add({ ...row, size: 3 }))).ok).toBe(false)
+    expect((await db.blobs.get(hash))?.size).toBe(3)
+    expect(await db.thumbs.count()).toBe(0)
+  })
+
   it('stores formats it cannot show, without a thumbnail', async () => {
     const thumb = fakeThumb()
     const r = await attachImage(new Blob([HEIC]), thumb)

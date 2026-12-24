@@ -1,4 +1,4 @@
-import { db } from './db'
+import { type BlobRow, db } from './db'
 import type { ImageRef } from './entry'
 import { type Thumbnailer, makeThumbnail } from './imageClient'
 import { hashBytes, sniffImageType } from './images'
@@ -18,11 +18,12 @@ export async function attachImage(file: Blob, thumbnailer: Thumbnailer = makeThu
   if (!type) return { ok: false, reason: 'This file is not an image the app can store (JPEG, PNG, GIF, WebP, HEIC or AVIF).' }
   const hash = await hashBytes(bytes)
 
+  // Same name, different bytes: never overwrite the photo that is already there.
+  const isOther = (row: BlobRow | undefined) => !!row && row.size !== bytes.byteLength
+  const refused: AttachResult = { ok: false, reason: `Could not store this image: its name ${hash} is already used by a different file.` }
+
   const existing = await db.blobs.get(hash)
-  if (existing && existing.size !== bytes.byteLength) {
-    // Same name, different bytes: never overwrite the photo that is already there.
-    return { ok: false, reason: `Could not store this image: its name ${hash} is already used by a different file.` }
-  }
+  if (isOther(existing)) return refused
   const blob = existing?.blob ?? new Blob([bytes], { type: type.mime })
 
   let thumb = await db.thumbs.get(hash)
@@ -31,12 +32,17 @@ export async function attachImage(file: Blob, thumbnailer: Thumbnailer = makeThu
     if (t) thumb = { hash, blob: t.thumb, w: t.w, h: t.h }
   }
 
-  await db.transaction('rw', db.blobs, db.thumbs, async () => {
-    if (!existing) {
+  // Look again: while the thumbnail was made, the same photo may have been added (twice in one batch, another window) or removed.
+  const stored = await db.transaction('rw', db.blobs, db.thumbs, async () => {
+    const now = await db.blobs.get(hash)
+    if (isOther(now)) return false
+    if (!now) {
       await db.blobs.add({ hash, blob, mime: type.mime, size: bytes.byteLength, onRemote: 0, addedAt: Date.now() })
     }
     if (thumb) await db.thumbs.put(thumb)
+    return true
   })
+  if (!stored) return refused
 
   return {
     ok: true,
