@@ -14,9 +14,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 32 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 917 tests pass (with the local, unpushed C1 and C2 fixes), `npx tsc -b` clean, lint 0 errors (4 old warnings).
-- **Code review, 2026-12-24** (both repos, build 32; C1 and C2 are fixed since, the rest is open): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
+  "Write for this day"). 918 tests pass (with the local, unpushed C1, C2 and C3 fixes), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+- **Code review, 2026-12-24** (both repos, build 32; C1 to C3 are fixed since, the rest is open): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
+- **C3 fixed, 2026-12-24, committed locally, not pushed** (918 tests). A photo pasted or dropped while writing a Note is not taken any more, and the box says
+  "A note is text only, so 1 was left out." Text copied together with a picture of itself (from Word, say) pastes as text there. An unsaved
+  note from build 32 or older that has a photo keeps the photo in the box when the note is saved. The rule is tested (`fitImageLimit`); the box itself was
+  tried in the pane on 127.0.0.1:5173 with made-up paste and drop events. **For the user to check** once it is live: Note, paste a screenshot, see the message.
 - **C2 fixed, 2026-12-24, committed locally, not pushed** (917 tests). Stop, or another storage chosen, in one window now counts for the other windows of
   that device: each looks before every sync and when it comes back into view (`changedElsewhere` in `storage/manager.ts`; DESIGN.md "Two windows of one
   device"). Found along the way and fixed too: a window that could not open the newly chosen storage went on writing to the old one, and Start over in a window
@@ -263,10 +267,10 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **First: the fixes from the code review of 2026-12-24** (queued by the user; where, proof and fix idea of each:
-  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 and C2 are done, C3 is next. One per turn, in this order:
+  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C3 are done, C4 is next. One per turn, in this order:
   1. **C1: two windows syncing at once: done 2026-12-24** (Current state above).
   2. **C2: Stop in one window does not stop another: done 2026-12-24** (Current state above).
-  3. **C3: a photo pasted or dropped while writing a Note is lost from the note** (`Capture.tsx`).
+  3. **C3: a photo pasted or dropped while writing a Note is lost: done 2026-12-24** (Current state above).
   4. **C4: thumbnails of different sizes give an error at every sync** (`pushImages` in `storage/attachments.ts`).
   5. **C5 and C6, small screen bugs:** canceling Delete closes a tracked item's page; the Journal tab goes back to an old day.
   6. **C7 and C8, small:** the same photo twice in one batch; read and write in one transaction in `lib/db.ts`.
@@ -521,3 +525,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: C1 fixed (two windows of one device take turns at syncing); committed locally, not pushed. Next: C2 (Stop in one window does not stop another).
 - 2026-12-24: Session wrapped up (C1 fixed; 909 tests pass; two commits not pushed, the live site is still build 32). Next: C2, its starting point is under Next steps.
 - 2026-12-24: C2 fixed (Stop, or another storage chosen, in one window counts for all windows of the device); committed locally, not pushed. Next: C3 (a photo pasted while writing a Note is lost).
+- 2026-12-24: C3 fixed (a note takes no photos and says so); committed locally, not pushed. Next: C4 (thumbnails of different sizes give an error at every sync).

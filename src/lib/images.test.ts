@@ -78,6 +78,10 @@ describe('fitImageLimit', () => {
     expect(fitImageLimit(0, 3, 1)).toEqual({ take: 1, message: 'A tracked item keeps one photo, so 2 were left out.' })
     expect(fitImageLimit(1, 1, 1)).toEqual({ take: 0, message: 'A tracked item keeps one photo, so 1 was left out.' })
   })
+  it('takes none for a note and says why', () => {
+    expect(fitImageLimit(0, 1, 0)).toEqual({ take: 0, message: 'A note is text only, so 1 was left out.' })
+    expect(fitImageLimit(0, 2, 0)).toEqual({ take: 0, message: 'A note is text only, so 2 were left out.' })
+  })
 })
 
 describe('formatBytes', () => {

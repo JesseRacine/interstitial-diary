@@ -68,7 +68,7 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
   const noting = mode === 'note'
   const [name, setName] = useState(kept.name)
   const nameRef = useRef<HTMLInputElement>(null)
-  const max = track ? 1 : photos.max
+  const max = track ? 1 : noting ? 0 : photos.max
   const draft: DraftImages = { ...photos, max, add: (files) => photos.add(files, max) }
   const focus = () => inputRef.current?.focus()
   const input = useImageInput(draft, focus)
@@ -97,6 +97,7 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
     setWhoPicked(!!prefill)
     setWhoSel(0)
     setSavedNote(null)
+    draft.clearNotice()
     setMode('note')
     setTimeout(() => (prefill ? focus() : whoRef.current?.focus()))
   }
@@ -105,7 +106,7 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
     setWhoPicked(true)
     focus()
   }
-  const leaveMode = () => { setMode('entry'); focus() }
+  const leaveMode = () => { draft.clearNotice(); setMode('entry'); focus() }
 
   const pending = useRef<number | null>(text ? text.length : null) // caret at the end of a kept draft or shared text
   useEffect(() => { if (initialText) onPrefilled?.() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -149,6 +150,7 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
   // Leaving Note mode first, since a note ignores the switch.
   useEffect(() => {
     if (!writeFor) return
+    draft.clearNotice()
     setMode('entry')
     pickDay(writeFor.day)
     setTimeout(focus)
@@ -171,7 +173,7 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
     if (track && !('error' in parsedName)) {
       saved = await addEntry(trackingEntryText(parsedName.title, text), draft.refs.slice(0, 1), at ?? undefined)
     } else if (noting && noteKey) {
-      saved = await addEntry(noteText(noteKey, text)) // text only: the Note button is off while photos are attached
+      saved = await addEntry(noteText(noteKey, text)) // text only: the form takes no photos (max above)
     } else {
       saved = await addEntry(text, draft.refs, at ?? undefined)
     }
@@ -190,10 +192,12 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
     if (catching && day) { // keep the order written: the next one follows this one
       setGuess(nextCatchUpTime(day, dayTimes, saved.createdAt))
     }
-    writeDraft({ mode: 'entry', text: '', name: '', who: '', photos: [] }) // now, not after a render: the box may be gone from the screen already
+    // A note unsaved since build 32 or older can have photos, which it can't keep: they stay in the box.
+    const left = noting ? draft.refs : []
+    writeDraft({ mode: 'entry', text: '', name: '', who: '', photos: left }) // now, not after a render: the box may be gone from the screen already
     setText('')
     setCaret(0)
-    draft.reset()
+    draft.reset(left)
     onSaved()
     focus() // stay ready for the next entry (see the Save button's onMouseDown)
   }
@@ -331,7 +335,7 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
       </div>
 
       <DraftChips draft={draft} />
-      {input.dragging && <p className="capture-notice drop-hint">Drop photos to attach them</p>}
+      {input.dragging && <p className="capture-notice drop-hint">{noting ? 'A note is text only: photos can’t be added' : 'Drop photos to attach them'}</p>}
       {savedNote && (
         <p className="capture-notice note-saved" role="status">
           Saved as a note for {tagLabel(savedNote)}
@@ -344,7 +348,7 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
         {!noting && <AttachButton draft={draft} onPicked={focus} />}
         <button type="button" className={`ghost track-toggle${track ? ' on' : ''}`} aria-pressed={track} disabled={!track && tooManyPhotos}
           title={!track && tooManyPhotos ? 'A tracked item keeps one photo: remove the extra photos first' : 'Keep an eye on something: a name, a note and one photo'}
-          onClick={() => (track ? leaveMode() : setMode('track'))}>
+          onClick={() => { if (track) return leaveMode(); draft.clearNotice(); setMode('track') }}>
           <span aria-hidden="true">📌</span> <span>Track</span>
         </button>
         <button type="button" className={`ghost note-toggle${noting ? ' on' : ''}`} aria-pressed={noting} disabled={!noting && draft.images.length > 0}

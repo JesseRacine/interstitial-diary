@@ -114,7 +114,8 @@ export function ManualCard() {
               Journal tab tap <strong>📝 Note</strong> next to Track, pick who or where it is about (type a few letters and choose),
               write the fact and Save.</li>
             <li>A name that is not known yet makes a new person; put <code>~</code> in front for a new place or <code>$</code> for a new restaurant. If the box already
-              names one person, place or restaurant when you tap Note, it is filled in for you. Notes are text only.</li>
+              names one person, place or restaurant when you tap Note, it is filled in for you. Notes are text only: a photo you
+              paste or drop there is not added, and the box says so.</li>
             <li>A note does not show in the journal, the calendar, the week review or Photos. It shows at the top of the person’s or
               place’s page (Tags tab), newest first, where <strong>+ Add note</strong>, <strong>Edit</strong> and
               <strong> Delete</strong> are too. Three or more notes start folded: tap <strong>📝 3 notes</strong> to open or fold them. A note you leave unfinished there is kept on this device: tap <strong>Continue note</strong>. Search finds notes as well; they are marked 📝 Note.</li>

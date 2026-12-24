@@ -20,7 +20,7 @@ const fromRefs = (refs: ImageRef[]): DraftImage[] =>
 /**
  * The photos on a draft. Each new file is saved to the database as soon as it is added (attachImage), so only the
  * references live here; losing the draft never loses a photo. Thumbnails are shown through the shared cache (Thumb).
- * `max` is how many photos fit (10 for an entry, 1 while a tracked item is being written).
+ * `max` is how many photos fit (10 for an entry, 1 while a tracked item is being written, 0 for a note).
  * `onLate` gets photos that were ready only after the component left the screen.
  */
 export function useDraftImages(initial: ImageRef[] = [], max = MAX_IMAGES_PER_ENTRY, onLate?: (refs: ImageRef[]) => void) {
@@ -91,9 +91,12 @@ export function useDraftImages(initial: ImageRef[] = [], max = MAX_IMAGES_PER_EN
     setNotice(null)
   }, [commit])
 
+  /** Forget the message about the photos, e.g. when the box changes to another kind of entry. */
+  const clearNotice = useCallback(() => setNotice(null), [])
+
   const busy = images.some((i) => i.status === 'working')
   const refs = images.flatMap((i) => (i.ref ? [i.ref] : []))
-  return { images, refs, busy, notice, max, add, remove, reset }
+  return { images, refs, busy, notice, max, add, remove, reset, clearNotice }
 }
 
 export type DraftImages = ReturnType<typeof useDraftImages>
@@ -115,17 +118,18 @@ const hasFiles = (dt: DataTransfer | null) => !!dt && [...dt.types].includes('Fi
 
 /**
  * Paste and drag-and-drop handlers for a draft. Paste is only taken over when the clipboard holds files (e.g. a
- * screenshot); text pastes as usual. `dragging` is true while files hover over the element.
+ * screenshot); text pastes as usual, also when it comes with a picture of itself and no photo is allowed. `dragging` is true while files hover over the element.
  */
 export function useImageInput(draft: DraftImages, afterDrop?: () => void) {
   const [dragging, setDragging] = useState(false)
-  const { add } = draft
+  const { add, max } = draft
   const onPaste = useCallback((e: React.ClipboardEvent) => {
     const files = [...e.clipboardData.files]
     if (!files.length) return
+    if (max === 0 && e.clipboardData.getData('text/plain')) return // copied from a document, say: the text is what can be used
     e.preventDefault()
     void add(files)
-  }, [add])
+  }, [add, max])
   const dropHandlers = {
     onDragOver: (e: React.DragEvent) => {
       if (!hasFiles(e.dataTransfer)) return

@@ -154,6 +154,8 @@ ordinary entry, so sync, export, delete and Restore are the entry's own. Only pe
   and line breaks before it are fine). Anywhere else `=@sam` is plain text. The note's text is the rest, without the spaces
   and one `:` right after the marker. `=@sam` alone is an empty note. One note is about one person or place; another
   `@name` in its text is an ordinary mention (search finds it) and does not put the note on that page.
+- **No photos:** the Note form takes none (fitImageLimit with 0) and says so when one is pasted or dropped; text that comes with a picture
+  of itself pastes as text.
 - **The name is a real tag:** it is not blanked like event or tracking titles (`=` is not in the tag code's "not before"
   list), so `extractTags`, search and `replaceTag` treat it as any tag: **Rename and Merge rewrite notes for free**.
 - **Out of the journal:** `App.tsx` keeps `entries` (all: search index and results, tag statistics, backup reminder,
