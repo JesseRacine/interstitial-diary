@@ -7,7 +7,7 @@ import { fetchOriginal } from '../originals'
 import { emptySyncState } from '../sync'
 import { syncAll } from '../syncAll'
 import { BlobCollisionError, type FileStore, type SyncState } from '../types'
-import { DropboxError, dropboxStore, headerJson, refreshingToken } from './dropbox-store'
+import { DropboxError, contentHash, dropboxStore, headerJson, refreshingToken } from './dropbox-store'
 import { fakeDropbox } from './fake-dropbox'
 import { signedOutError } from './oauth'
 
@@ -215,6 +215,41 @@ describe('dropboxStore: photos', () => {
   })
 })
 
+describe('dropboxStore: an upload damaged on the way', () => {
+  const half = (_path: string, body: Uint8Array) => body.slice(0, body.length >> 1)
+
+  it('contentHash is Dropbox’s: SHA-256 per 4 MiB block, then of the joined hashes', async () => {
+    // Expected values computed independently with openssl; the empty one is the example in Dropbox's docs.
+    const MIB4 = 4 * 1024 * 1024
+    expect(await contentHash(new Uint8Array())).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
+    expect(await contentHash(new TextEncoder().encode('abc'))).toBe('4f8b42c22dd3729b519ba6f68d2da7cc5b2d606d05daed5ad5128cc03e6c6358')
+    expect(await contentHash(blob(MIB4))).toBe('b9542ed3b0adeb69b0e963f378e7eab28ad0f92a719001de2f5e01cde6c1ad3c')
+    expect(await contentHash(blob(MIB4 + 1))).toBe('426f8d9c94c401005b909c58433ddc647b3bf03720af7bb57f0b8c44dc574160')
+    expect(await contentHash(bytes(MIB4 + 1))).toBe('426f8d9c94c401005b909c58433ddc647b3bf03720af7bb57f0b8c44dc574160')
+  })
+
+  it('a cut-off day file is refused with a readable error, the good one stays, and the next try works', async () => {
+    const { fake, store } = setup()
+    await store.write('2026/2026-11-08.md', 'the good text')
+    fake.damageUploads(half)
+    await expect(store.write('2026/2026-11-08.md', 'the good text, and more')).rejects.toThrow(/arrived damaged/)
+    expect(fake.text('/2026/2026-11-08.md')).toBe('the good text')
+    fake.damageUploads(null)
+    await store.write('2026/2026-11-08.md', 'the good text, and more')
+    expect(fake.text('/2026/2026-11-08.md')).toBe('the good text, and more')
+  })
+
+  it('a cut-off photo is refused and nothing is left in its place', async () => {
+    const { fake, store } = setup()
+    fake.damageUploads(half)
+    await expect(store.writeBlob(IMG, blob(10))).rejects.toThrow(/arrived damaged/)
+    expect(await store.hasBlob(IMG)).toBeNull()
+    fake.damageUploads(null)
+    await store.writeBlob(IMG, blob(10))
+    expect(await store.hasBlob(IMG)).toEqual({ size: 10 })
+  })
+})
+
 describe('dropboxStore: tokens, limits and errors', () => {
   it('gets a new access token once when the old one has expired, then carries on', async () => {
     const s = setup()
@@ -385,7 +420,7 @@ describe('two devices syncing through the fake Dropbox (sync engine + photos)', 
     let state: SyncState = emptySyncState()
     let confirmed = new Set<string>()
     return {
-      local, thumbs, store,
+      local, thumbs, store, onRemote,
       async sync() {
         const r = await syncAll(local, images, store, state, confirmed)
         state = r.state
@@ -441,5 +476,39 @@ describe('two devices syncing through the fake Dropbox (sync engine + photos)', 
     expect(fake.text('/2026/2026-11-08.md')).toContain('photo from windows')
     expect(fake.files.has(`/2026/images/${A.hash}.jpg`)).toBe(true)
     expect(fake.files.has(`/.thumbs/${A.hash}.webp`)).toBe(true)
+  })
+
+  it('a day file damaged on the way never reaches the other device, and is sent again', async () => {
+    const fake = fakeDropbox()
+    const windows = device(fake, [makeEntry('a long entry that must arrive whole', at(8, 9), 'w1')])
+    const android = device(fake)
+    fake.damageUploads((path, body) => (path.endsWith('.md') ? body.slice(0, body.length - 12) : body))
+    await windows.sync().catch(() => {})
+    await android.sync()
+    expect(android.live()).toEqual([])
+    expect(windows.local.entries.get('w1')?.dirty).toBe(1)
+
+    fake.damageUploads(null)
+    await windows.sync()
+    await android.sync()
+    expect(android.live()).toEqual(['a long entry that must arrive whole'])
+    expect(windows.live()).toEqual(android.live())
+  })
+
+  it('a photo damaged on the way does not count as stored, does not hold back the text, and is sent again', async () => {
+    const fake = fakeDropbox()
+    const A: ImageRef = { hash: await hashBytes(bytes(40, 3)), ext: 'jpg', w: 4, h: 3 }
+    const windows = device(fake, [makeEntry('with a photo', at(8, 9), 'w1', [A])], { [A.hash]: blob(40, 3) }, { [A.hash]: blob(6, 4) })
+    fake.damageUploads((path, body) => (path.endsWith('.jpg') ? body.map((b) => b ^ 1) : body)) // the same size, other bytes
+    const r = await windows.sync()
+    expect(r.images?.errors).toHaveLength(1)
+    expect(windows.onRemote.size).toBe(0)
+    expect(fake.files.has(`/2026/images/${A.hash}.jpg`)).toBe(false)
+    expect(fake.text('/2026/2026-11-08.md')).toContain('with a photo')
+
+    fake.damageUploads(null)
+    await windows.sync()
+    expect([...windows.onRemote]).toEqual([A.hash])
+    expect(fake.files.get(`/2026/images/${A.hash}.jpg`)!.bytes).toEqual(bytes(40, 3))
   })
 })

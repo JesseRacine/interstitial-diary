@@ -1,7 +1,7 @@
 # Dropbox sync: interview findings (2026-12-23)
 
 _Read this when working on an item of the "Dropbox sync findings" queue in [../PROGRESS.md](../PROGRESS.md). It is the
-detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1 to F4, R1._
+detail behind that queue: what goes wrong, the evidence, and where a fix could start. Fixed so far: F1 to F4, R1 to R7, O1._
 
 **How it was found:** an interview at build 26. Two agents without the code played users (an everyday user, an unlucky
 one) and asked "what happens if" questions for three rounds; one agent with the code answered with file and line; the
@@ -159,6 +159,7 @@ back (tested). **Decide:** whether any guard is wanted (for example, never accep
 ## Open (investigate)
 
 - **O1. Battery or connection lost during an upload:** can Dropbox ever show a half-written day file or photo?
+  **Fixed 2026-12-23:** every upload now carries its `content_hash` (DESIGN.md "Dropbox notes"); the rest is how it was at build 28.
   **Looked at 2026-12-23 (docs and code read, nothing tried on real Dropbox): unlikely, but Dropbox doesn't promise it.**
   - **Docs** (docs.dropboxapi.com, read 2026-12-23): `files/upload` makes the file from "the contents provided in the
     request". No page read (upload, upload sessions, content hash) mentions a partly uploaded file becoming visible, and

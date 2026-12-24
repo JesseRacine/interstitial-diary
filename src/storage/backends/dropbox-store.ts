@@ -10,7 +10,8 @@ import { bodyBytes, fetchWithTimeout } from './timeout'
  * in the Dropbox-API-Arg header (non-ASCII as \uXXXX); endpoint errors are 409 with an `error_summary` to match by
  * prefix; 401 `expired_access_token` means get a new token; 429 says how long to wait in Retry-After; one upload is at
  * most 150 MiB. Paths are case-insensitive. Uploading a file with identical contents writes nothing (read 2026-12-23), so
- * the answer then has the `server_modified` of the earlier write.
+ * the answer then has the `server_modified` of the earlier write. An upload whose bytes don't match the `content_hash`
+ * sent with it is refused (409 `content_hash_mismatch`; read 2026-12-23).
  */
 
 const RPC = 'https://api.dropboxapi.com/2/'
@@ -42,7 +43,9 @@ export class DropboxError extends Error {
   constructor(status: number, summary: string, what: string) {
     super(summary.startsWith('path/insufficient_space')
       ? 'Your Dropbox is full.'
-      : `${NAME} could not ${what} (${status}${summary ? ` ${summary}` : ''}).`)
+      : summary.startsWith('content_hash_mismatch')
+        ? `Could not ${what}: it arrived damaged at ${NAME}, so it was not saved there. It will try again.`
+        : `${NAME} could not ${what} (${status}${summary ? ` ${summary}` : ''}).`)
     this.name = 'DropboxError'
     this.status = status
     this.summary = summary
@@ -52,6 +55,24 @@ export class DropboxError extends Error {
 /** JSON that is safe in an HTTP header: non-ASCII characters and DEL as \uXXXX. */
 export const headerJson = (v: unknown) =>
   JSON.stringify(v).replace(/[\u007f-￿]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+
+const HASH_BLOCK = 4 * 1024 * 1024
+
+/**
+ * Dropbox's `content_hash` (docs.dropboxapi.com "Content Hash", read 2026-12-23): SHA-256 of every 4 MiB block, then
+ * SHA-256 of those hashes joined, in hex. One block at a time, so a big photo is not read into memory whole.
+ */
+export async function contentHash(data: Blob | Uint8Array<ArrayBuffer>): Promise<string> {
+  const size = data instanceof Blob ? data.size : data.byteLength
+  const hashes = new Uint8Array(Math.ceil(size / HASH_BLOCK) * 32)
+  for (let i = 0; i * HASH_BLOCK < size; i++) {
+    const part = data.slice(i * HASH_BLOCK, (i + 1) * HASH_BLOCK)
+    const block = part instanceof Blob ? await part.arrayBuffer() : part
+    hashes.set(new Uint8Array(await crypto.subtle.digest('SHA-256', block)), i * 32)
+  }
+  const all = new Uint8Array(await crypto.subtle.digest('SHA-256', hashes))
+  return [...all].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
 
 const dbxPath = (path: string) => `/${path}`
 
@@ -176,9 +197,10 @@ export function dropboxStore(opts: DropboxStoreOptions): RemovableBlobStore {
     return expect(await content('files/download', { path: dbxPath(path) }), `read ${path}`, ['path/not_found'])
   }
 
+  /** With the content's hash, so Dropbox refuses a file that arrived damaged; it is sent again at the next sync. */
   async function upload(path: string, body: Blob | Uint8Array<ArrayBuffer>, mode: 'add' | 'overwrite'): Promise<FileMeta | null> {
     const res = await expect(
-      await content('files/upload', { path: dbxPath(path), mode, autorename: false, mute: true }, body),
+      await content('files/upload', { path: dbxPath(path), mode, autorename: false, mute: true, content_hash: await contentHash(body) }, body),
       `save ${path}`,
       mode === 'add' ? ['path/conflict'] : [],
     )

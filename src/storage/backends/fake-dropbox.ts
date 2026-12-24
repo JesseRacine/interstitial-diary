@@ -2,8 +2,10 @@
  * A small in-memory imitation of the parts of Dropbox's HTTP API that dropbox-store.ts uses, behind a `fetch`.
  * For tests only. It follows what Dropbox's docs say (409 + error_summary to match by prefix, delete_v2 using
  * `path_lookup/not_found`, case-insensitive paths, content_hash, has_more paging, 401 expired_access_token, 429 with
- * Retry-After, an upload with identical contents writes nothing) and is deliberately strict where the real API is: the root must be "" and other paths must start with "/".
+ * Retry-After, an upload with identical contents writes nothing, one that doesn't match its content_hash is refused) and is deliberately strict where the real API is: the root must be "" and other paths must start with "/".
  */
+
+import { contentHash } from './dropbox-store' // checked against openssl in dropbox-store.test.ts
 
 interface FakeFile {
   display: string // path as first written, e.g. "/2026/2026-11-08.md"
@@ -19,10 +21,7 @@ const textJson = (status: number, body: unknown, headers: Record<string, string>
 /** Real error_summary values end in a random number of dots after a slash; callers must match by prefix. */
 const err409 = (summary: string) => textJson(409, { error_summary: `${summary}/..`, error: {} })
 
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>))
-  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
+const hashOf = (bytes: Uint8Array) => contentHash(bytes as Uint8Array<ArrayBuffer>)
 
 export interface FakeCall {
   endpoint: string
@@ -39,6 +38,8 @@ export function fakeDropbox(opts: { pageSize?: number; now?: () => number } = {}
   const rateLimited: number[] = [] // Retry-After seconds for the next requests
   const changeLog: string[] = [] // every path written or deleted, in order: what a change cursor reports
   let cursorsExpired = false
+  /** What arrives of an upload's bytes; lets a test damage them on the way. */
+  let onTheWay: ((path: string, body: Uint8Array) => Uint8Array) | null = null
   /** Called before a request is handled; lets a test change things "in the meantime". */
   let beforeHandle: ((c: FakeCall) => Promise<void> | void) | null = null
 
@@ -124,7 +125,8 @@ export function fakeDropbox(opts: { pageSize?: number; now?: () => number } = {}
       case 'files/upload': {
         if (arg.autorename !== false) return textJson(400, { error_summary: 'test expects autorename: false' })
         const existing = files.get(key)
-        const hash = await sha256Hex(body)
+        const hash = await hashOf(body)
+        if (arg.content_hash != null && arg.content_hash !== hash) return err409('content_hash_mismatch')
         if (existing?.hash === hash) return textJson(200, meta(existing)) // the same contents: no new version, the old time
         if (existing && arg.mode === 'add') return err409('path/conflict/file')
         if (arg.mode !== 'add' && arg.mode !== 'overwrite') return textJson(400, { error_summary: 'unexpected mode' })
@@ -155,7 +157,8 @@ export function fakeDropbox(opts: { pageSize?: number; now?: () => number } = {}
       return textJson(401, { error_summary: 'expired_access_token/..', error: { '.tag': 'expired_access_token' } })
     }
     if (beforeHandle) await beforeHandle(call)
-    const body = isContent && init?.body ? new Uint8Array(await new Response(init.body).arrayBuffer()) : new Uint8Array()
+    let body = isContent && init?.body ? new Uint8Array(await new Response(init.body).arrayBuffer()) : new Uint8Array()
+    if (onTheWay && endpoint === 'files/upload') body = new Uint8Array(onTheWay(String(arg.path), body))
     return handle(endpoint, arg, body)
   }) as typeof fetch
 
@@ -169,10 +172,12 @@ export function fakeDropbox(opts: { pageSize?: number; now?: () => number } = {}
     /** The next n requests get 429 with this Retry-After. */
     rateLimit(n: number, retryAfter: number) { for (let i = 0; i < n; i++) rateLimited.push(retryAfter) },
     beforeHandle(fn: typeof beforeHandle) { beforeHandle = fn },
+    /** Damage uploads on the way (null: they arrive whole again). */
+    damageUploads(fn: typeof onTheWay) { onTheWay = fn },
     /** Put a file directly into the fake (as if another app wrote it). */
     async put(path: string, data: string | Uint8Array) {
       const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data
-      files.set(path.toLowerCase(), { display: path, bytes, hash: await sha256Hex(bytes), rev: ++revCounter, modified: now() })
+      files.set(path.toLowerCase(), { display: path, bytes, hash: await hashOf(bytes), rev: ++revCounter, modified: now() })
       changeLog.push(path)
     },
     /** From now on every bookmark taken earlier is refused with `reset` (the app must fall back to a full look). */

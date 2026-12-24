@@ -532,6 +532,8 @@ device first); "Folder on this computer" can't reach other copies of that folder
 - **Files:** `rev` = Dropbox `content_hash` (same content, same rev on every device). `list()` reads the root (`""`),
   then each `YYYY` folder and `.meta` one level deep (images are never walked). Text uploads use mode `overwrite`,
   photos mode `add` without autorename (a conflict re-checks the size: same = fine, else `BlobCollisionError`).
+  Every upload carries its own `content_hash` (since 2026-12-23), so Dropbox refuses a file that arrived cut off or
+  damaged: what was there stays, the entry or photo still counts as not saved, and it is sent again at the next sync.
   Arguments for upload/download go in the `Dropbox-API-Arg` header with non-ASCII as `\uXXXX`. Errors are matched by
   `error_summary` prefix (not-found is `path/not_found`, but `path_lookup/not_found` for `delete_v2`). 429/503 wait for
   `Retry-After` (up to 4 times). Paths are case-insensitive. One upload is at most 150 MiB (phone photos are far below).
