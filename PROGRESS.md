@@ -190,10 +190,12 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
   - **The queue of findings is done** except O2 and the app rebuild below. Next: ask the user what they want (the older list below, "Smaller, also seen" in the findings doc, or a push).
-  - **O2** is the user's one-minute check on the Pixel (Android Back twice while typing, then the same while editing an
-    entry; is the text still there?).
-  - **App rebuild, after check 55 passes** (Claude's advice, so the apps don't get the checksum before the real Dropbox has
-    accepted it; ask first): the native apps are still build 26 and have none of the fixes of builds 27 to 31. App repo,
+  - **O2 checked by the user on the website, 2026-12-23** (build 31, incognito, no Dropbox): text typed in a new entry was still
+    there after Back and returning; for an edit they said "looks good". Which device was not said; not tried in the Android app
+    (still build 26, without the kept drafts).
+  - **App rebuild: on hold.** The user skips the Dropbox checks (2026-12-23, worried about their files): don't press for them.
+    Claude's advice was to rebuild after check 55, so the apps don't get the checksum before the real Dropbox has
+    accepted it; rebuild only when the user asks, and say that 55 is untested. The native apps are still build 26 and have none of the fixes of builds 27 to 31. App repo,
     `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md. Checks 44 to 59 can be done on the website now.
   - Smaller things seen are listed in the findings doc ("Smaller, also seen").
 
@@ -207,10 +209,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
-  - **59 Folded notes** (build 31): open a person with 3 or more notes. They should be behind one line, "📝 3 notes ▸";
-    a tap opens them, another folds them. With 1 or 2 notes they are open.
-  - **58 Unsaved note** (build 30): on a person's page tap "+ Add note", type something, and go to Journal without saving.
-    A notice should show the note; "Go to it", then "Continue note" should bring the text back. Also after closing and opening the app.
+  - **59 Folded notes and 58 Unsaved note: passed on the website**, 2026-12-23 (the user, build 31, incognito: "I see the 3
+    notes thing", "looks good"). Not tried: the unsaved note after closing and opening the app; the native apps.
+  - **All checks below that need Dropbox: skipped by the user** (2026-12-23), so still not verified. Don't ask again.
   - **57 Photo hasn't arrived** (build 30; only if it comes up): if a photo from the other device is still missing after
     3 days, its box should say "Photo hasn't arrived", and tapping it should say what to do.
   - **56 Text before photos** (build 30; with Dropbox): on the phone save an entry with a big photo and close the app right
@@ -398,3 +399,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: pushed as build 30 on the user's request (`fc601ac`, deploy run 51495611813 green). Next: check 55 with 56, then ask about the app rebuild.
 - 2026-12-23: notes on a person's or place's page fold under one line, committed locally. The app rebuild waits for the user's photo check (55, 56).
 - 2026-12-23: pushed as build 31 on the user's request (`e31bf27`, deploy run 51498783280 green). Next: the user's photo check (55, 56), then the app rebuild.
+- 2026-12-23: the user checked O2, 58 and 59 on the website in incognito: all fine. They skip the Dropbox checks; the app rebuild is on hold.
