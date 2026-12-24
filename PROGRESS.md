@@ -28,7 +28,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **C3 fixed, 2026-12-24, committed locally, not pushed** (918 tests). A photo pasted or dropped while writing a Note is not taken any more, and the box says
   "A note is text only, so 1 was left out." Text copied together with a picture of itself (from Word, say) pastes as text there. An unsaved
   note from build 32 or older that has a photo keeps the photo in the box when the note is saved. The rule is tested (`fitImageLimit`); the box itself was
-  tried in the pane on 127.0.0.1:5173 with made-up paste and drop events. **For the user to check** once it is live: Note, paste a screenshot, see the message.
+  tried in the pane on 127.0.0.1:5173 with made-up paste and drop events. For the user: check 60, once it is live.
 - **C2 fixed, 2026-12-24, committed locally, not pushed** (917 tests). Stop, or another storage chosen, in one window now counts for the other windows of
   that device: each looks before every sync and when it comes back into view (`changedElsewhere` in `storage/manager.ts`; DESIGN.md "Two windows of one
   device"). Found along the way and fixed too: a window that could not open the newly chosen storage went on writing to the old one, and Start over in a window
@@ -275,14 +275,25 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **First: the fixes from the code review of 2026-12-24** (queued by the user; where, proof and fix idea of each:
-  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C6 are done, C7 and C8 are next. One per turn, in this order:
+  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C6 are done, C7 is next. One per turn, in this order:
   1. **C1: two windows syncing at once: done 2026-12-24** (Current state above).
   2. **C2: Stop in one window does not stop another: done 2026-12-24** (Current state above).
   3. **C3: a photo pasted or dropped while writing a Note is lost: done 2026-12-24** (Current state above).
   4. **C4: thumbnails of different sizes give an error at every sync: done 2026-12-24** (Current state above).
   5. **C5 and C6, small screen bugs: done 2026-12-24** (Current state above).
-  6. **C7 and C8, small:** the same photo twice in one batch; read and write in one transaction in `lib/db.ts`.
-  7. **C9, app repo:** delete a half-written export (`MainActivity.kt`; leave the user's uncommitted app id edits out of the commit).
+  6. **C7: the same new photo twice in one batch shows a raw `ConstraintError`** (`attachImage` in `src/lib/attach.ts`). **Start here.** The look at
+     `db.blobs` comes before the thumbnail is made, so two calls at once both find nothing and both `add`. Failing test first, in `src/lib/attach.test.ts`:
+     `Promise.all` of two `attachImage` with the same bytes; both must be `ok`, with one row in `db.blobs`. Fix idea: look again inside the transaction; a row of
+     the same size is fine and stays as it is (its `onRemote` too), another size is still refused. Then, in the pane, drop the same new picture twice in one go:
+     the box should say it "is already attached" (`useDraftImages.ts` has those words).
+  7. **C8: a sync landing at the same instant can be overwritten** (`src/lib/db.ts`; read only, not reproduced). `deleteEntry`, `restoreEntry`, `setEntryImages`,
+     `updateEntryText`, `renameEvent` and `setTracking` read, then write, outside one transaction; `updateEntry` does too, but `saveEdit` wraps it. Wrap each in
+     `db.transaction('rw', db.entries, ...)` as `saveEdit` does. Read `.claude/rules/data-safety.md` first. Failing test in `src/lib/db.test.ts`: let `applySynced` with a
+     newer version land between the read and the write; its text must not be lost. Then `npm run simulate`. Can go in the same turn as C7.
+  8. **C9, app repo:** delete a half-written export (`MainActivity.kt`; leave the user's uncommitted app id edits out of the commit). Can only be built in Actions.
+
+  **When the fixes are done (proposed, ask first): push as build 33** (docs/PUSHING.md: raise `BUILD_NUMBER`, scan for personal data), then rebuild both apps. Everything
+  since build 32 is only local: C1 to C6. A window still on build 32 takes no turns, so C1 and C2 count once every window has the new build.
   The minor notes at the end of that doc have no fix decided: ask first.
 
   **Then, queued by the user 2026-12-24, each in a fresh session:**
@@ -320,6 +331,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **60 A photo in a note** (C3, **not pushed yet**; for once build 33 is live): Journal > Note, paste a screenshot. The box should say "A note is text only, so 1
+    was left out.", and no photo should appear.
   - **59 Folded notes and 58 Unsaved note: passed on the website**, 2026-12-23 (the user, build 31, incognito: "I see the 3
     notes thing", "looks good"). Not tried: the unsaved note after closing and opening the app; the native apps.
   - **All checks below that need Dropbox: skipped by the user** (2026-12-23), so still not verified. Don't ask again.
@@ -536,3 +549,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: C3 fixed (a note takes no photos and says so); committed locally, not pushed. Next: C4 (thumbnails of different sizes give an error at every sync).
 - 2026-12-24: C4 fixed (a thumbnail another device made counts as done); committed locally, not pushed. Next: C5 and C6 (small screen bugs).
 - 2026-12-24: C5 and C6 fixed (canceled Delete, old day in the Journal tab); committed locally, not pushed. Next: C7 and C8 (small, in `lib/attach.ts` and `lib/db.ts`).
+- 2026-12-24: Session wrapped up (C2 to C6 fixed; 922 tests pass; nothing pushed, the live site is still build 32). Next: C7, then C8; starting points under Next steps.
