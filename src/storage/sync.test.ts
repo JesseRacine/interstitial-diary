@@ -547,6 +547,86 @@ describe('syncOnce', () => {
     })
   })
 
+  describe('an old copy in another day’s file', () => {
+    const OLD = '2026/2026-11-08.md'
+    const NEW = '2026/2026-11-05.md'
+    const files = (store: ReturnType<typeof memoryStore>, word: string) =>
+      [...store.files].filter(([, f]) => f.content.includes(word)).map(([p]) => p)
+    /** Two devices know the entry in its first day's file, next to another entry; one moves it, and its sync breaks off half-way. */
+    const halfMoved = async () => {
+      const store = memoryStore()
+      const a = device([makeEntry('secret', at(8, 9), 'e'), makeEntry('stays', at(8, 10), 'k')])
+      const b = device()
+      await a.sync(store)
+      await b.sync(store)
+      a.move('e', at(5, 9), S(1))
+      const write = store.write
+      store.write = async (p, c) => { if (p === OLD) throw new Error('offline'); return write(p, c) }
+      await expect(a.sync(store)).rejects.toThrow('offline')
+      store.write = write
+      expect(files(store, 'secret').sort()).toEqual([NEW, OLD])
+      return { store, a, b }
+    }
+
+    it('is removed by the first device that hears of the move, although that file did not change', async () => {
+      const { store, a, b } = await halfMoved()
+      await b.sync(store)
+      expect(files(store, 'secret')).toEqual([NEW])
+      expect(files(store, 'stays')).toEqual([OLD])
+      await a.sync(store)
+      expect(await b.sync(store)).toMatchObject({ written: 0, removed: 0 })
+      expect(await a.sync(store)).toMatchObject({ written: 0, removed: 0 })
+      expect([a.live(), b.live()]).toEqual([['secret', 'stays'], ['secret', 'stays']])
+    })
+
+    it('is removed when the deletion is all a device hears of', async () => {
+      const store = memoryStore()
+      const a = device([makeEntry('secret', at(8, 9), 'e'), makeEntry('stays', at(8, 10), 'k')])
+      await a.sync(store)
+      await store.write(TOMBSTONES_PATH, JSON.stringify({ e: S(1) }))
+      await a.sync(store)
+      expect(files(store, 'secret')).toEqual([])
+      expect(files(store, 'stays')).toEqual([OLD])
+    })
+
+    it.each<[string, (d: ReturnType<typeof device>) => void]>([
+      ['edited', (d) => d.edit('e', 'secret, edited', S(5))],
+      ['deleted', (d) => d.remove('e', S(5))],
+      ['moved again', (d) => d.move('e', at(3, 9), S(5))],
+    ])('is not left when the entry is %s here while the sync that brings the move is running', async (_what, act) => {
+      const { store, a, b } = await halfMoved()
+      await a.sync(store)
+      const read = store.read
+      store.read = async (p) => { if (p === NEW) act(b); return read(p) }
+      await b.sync(store)
+      store.read = read
+      await b.sync(store)
+      const left = b.local.entries.get('e')!.deleted ? 0 : 1
+      expect(files(store, 'secret')).toHaveLength(left)
+      await a.sync(store)
+      b.remove('e', S(9))
+      await b.sync(store)
+      expect(files(store, 'secret')).toEqual([])
+      expect(b.live()).toEqual(['stays'])
+    })
+  })
+
+  it('a day file that is to be read again still counts as lost when it is gone from storage', async () => {
+    const store = memoryStore()
+    const local = memoryLocal([makeEntry('one', at(8, 9), 'e'), makeEntry('two', at(8, 10), 'k')])
+    const { apply } = local
+    local.apply = (u, b) => { // edited here while the sync was running
+      local.entries.set('e', { ...makeEntry('one, edited', at(8, 9), 'e'), updatedAt: S(1) })
+      return apply(u, b)
+    }
+    const { state } = await syncOnce(local, store, emptySyncState())
+    local.apply = apply
+    store.files.delete('2026/2026-11-08.md')
+    let lost = 0
+    await syncOnce(local, store, state, async () => { lost++ })
+    expect(lost).toBe(1) // or the photos that went with it would not be looked for
+  })
+
   describe('delete permanently (purge)', () => {
     /** What purgeLocal does on the device that erases the entry. */
     const purge = (d: ReturnType<typeof device>, id: string) =>

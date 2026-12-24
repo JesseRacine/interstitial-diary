@@ -27,10 +27,9 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - **A photo that only an older version uses is not sent again when its file vanished from the storage.** The device keeps its full
   copy (since 2026-12-24) and sends it when that version is brought back. Until then an entry on another device that still uses
   the photo cannot open it full size, unless a device with the full copy has such an entry too.
-- **An old copy of an entry can stay behind in another day's file** (found by the simulation, 2026-12-24). It takes a move to another day
-  plus bad timing: another device syncs or edits it at that moment, or the sync breaks off; or it was deleted, moved on one device
-  and restored on two before they sync. All devices go by the newest copy, and the old one goes when that file is next rewritten.
-  If the entry is deleted after that, the app shows it as deleted, but its text can still be read in that Markdown file until then.
+- **An old copy of an entry in another day's file** (fixed 2026-12-24, DESIGN.md "Sync rules"). What is left: a copy that was left behind before
+  the fix is not looked for. It goes when that file is next rewritten, or when a device reads all files again ("Choose again", signing in
+  again, a new device). A device with a build before the fix can still leave one. Until then a deleted text can be read in that Markdown file.
 - **A photo of an entry moved to another year can stay in the old year's folder** (S2, 2026-12-24) when no device has the full photo any
   more. The viewer finds it there (DESIGN.md "Images in a sync run"), and that device then also puts it in the new year's folder. What is left:
   it is not found when the old year is not next to the new one, is not this year, and no entry the device knows is in it.

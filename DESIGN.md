@@ -330,7 +330,10 @@ Each run:
    version turns up (also one edited after the deletion).
 4. **Write** day files that have dirty local entries (and the `prevDay` of an entry whose time was edited, so the day it
    left is rewritten without it), that changed after merging, or that are missing from storage
-   (so a new empty folder gets everything). An entry belongs in the file of its `homeDay` (see "Time zones" below). Remove files for days left with no live entries, except a file that has text but no entry the app can read (typed by hand without a `## HH:MM` heading): that one is left as it is. Write tombstones if changed.
+   (so a new empty folder gets everything). An entry belongs in the file of its `homeDay` (see "Time zones" below).
+   **When a sync moves an entry to another file or deletes it, the file this device had it in is rewritten too**, also when that did not
+   change (2026-12-24): it still holds the old copy, and a deleted text could be read there. An entry changed here while the sync ran is not
+   updated, so the file the sync had it in is read again next time (`READ_AGAIN` in place of its rev). Remove files for days left with no live entries, except a file that has text but no entry the app can read (typed by hand without a `## HH:MM` heading): that one is left as it is. Write tombstones if changed.
 5. **Save** merged entries locally with `dirty: 0`, skipping any entry edited in the app while the sync ran
    (`LocalStore.apply` compares `updatedAt` with the snapshot).
 
@@ -345,8 +348,8 @@ day: the entry stays in the file of its old `day` (not when a time edit has yet 
 everything that builds a file path uses `homeDay(e)` = `fileDay ?? day`: the day files (`serializeDay`), the exports and
 the year folder of a photo (`attachments.ts`, the viewer's download). The screens keep showing `day`, each device in its
 own time. Giving the entry a new time on another day moves it to that day's file as usual (`prevDay` is then its old
-file). An entry found in two day files (builds up to 26 could leave that) is kept in the earlier one; a stale copy in a
-file that has not changed since this device last read it stays there until that file is next rewritten. Before build 25, two devices in different zones moved such an entry between two files on every sync. Not changed: the photo
+file). An entry found in two day files (builds up to 26 could leave that) is kept in the earlier one, and
+the other file is rewritten without it. Before build 25, two devices in different zones moved such an entry between two files on every sync. Not changed: the photo
 cleanup (`cleanup.ts`) still builds paths from `day`, so across a New Year in two zones it can leave one photo file
 behind; it never removes a wrong one.
 

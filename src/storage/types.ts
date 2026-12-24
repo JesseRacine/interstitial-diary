@@ -118,8 +118,9 @@ export interface LocalStore {
   /**
    * Save the given entries, but skip any whose local copy changed since the snapshot
    * (its updatedAt no longer matches `base`), so edits made mid-sync are never overwritten.
+   * Returns the ids it skipped.
    */
-  apply(updates: Entry[], base: Map<string, number>): Promise<void>
+  apply(updates: Entry[], base: Map<string, number>): Promise<string[]>
 }
 
 export interface SyncState {

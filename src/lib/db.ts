@@ -213,17 +213,21 @@ export async function restoreEntry(id: string): Promise<boolean> {
 /**
  * Save what a sync brought in. An entry that was changed here since the sync began (`base`: id -> updatedAt then) is left
  * alone. A version whose text or photos are replaced is kept as an old version, in the same transaction; an entry that was
- * erased for good takes its old versions with it.
+ * erased for good takes its old versions with it. Returns the ids that were left alone.
  */
-export async function applySynced(updates: Entry[], base: ReadonlyMap<string, number>): Promise<void> {
-  await db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
+export async function applySynced(updates: Entry[], base: ReadonlyMap<string, number>): Promise<string[]> {
+  return db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
     const current = await db.entries.bulkGet(updates.map((u) => u.id))
     const now = Date.now()
     const put: Entry[] = []
     const kept: OldVersion[] = []
+    const skipped: string[] = []
     updates.forEach((u, i) => {
       const old = current[i]
-      if (old?.updatedAt !== base.get(u.id)) return
+      if (old?.updatedAt !== base.get(u.id)) {
+        skipped.push(u.id)
+        return
+      }
       put.push(u)
       if (old && worthKeeping(old, u)) kept.push(oldVersion(old, 'sync', now))
     })
@@ -231,6 +235,7 @@ export async function applySynced(updates: Entry[], base: ReadonlyMap<string, nu
     await db.entries.bulkPut(put)
     const erased = put.filter((e) => e.purged).map((e) => e.id)
     if (erased.length) await dropVersions(await db.versions.where('entryId').anyOf(erased).toArray())
+    return skipped
   })
 }
 

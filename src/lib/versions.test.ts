@@ -39,7 +39,7 @@ describe('a sync that replaces an entry keeps the old version', () => {
 
   it('keeps nothing when the entry was edited here during the sync, because then it is not replaced', async () => {
     const e = (await row())!
-    await m.applySynced([{ ...e, text: 'theirs', updatedAt: e.updatedAt + 5 }], new Map([['e1', e.updatedAt - 1]]))
+    expect(await m.applySynced([{ ...e, text: 'theirs', updatedAt: e.updatedAt + 5 }], new Map([['e1', e.updatedAt - 1]]))).toEqual(['e1']) // says so: sync reads that file again
     expect((await row())!.text).toBe('three paragraphs')
     expect(await copies()).toEqual([])
   })

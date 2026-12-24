@@ -31,6 +31,9 @@ export function dayFromPath(path: string): string | null {
   return m && m[1] === m[3] ? m[2] : null
 }
 
+/** In place of a file's rev: the next sync reads the file again, also when it has not changed. No storage gives this rev. */
+const READ_AGAIN = 'read again'
+
 export const emptySyncState = (): SyncState => ({ revs: {} })
 
 /** No photos and no text (a damaged file can hold zero bytes): not something the app writes, so never an edit. */
@@ -161,6 +164,12 @@ export async function syncOnce(
     // An entry given another time still sits in the day file it was last synced to: rewrite that file without it.
     if (e.prevDay) days.add(e.prevDay)
   }
+  // An entry that turns out to be in another day's file now, or deleted, was in this device's file for it until now. If that
+  // file did not change since, it was not read above and still holds the old copy: its text could be read there for good.
+  for (const e of merged) {
+    const l = localById.get(e.id)
+    if (l && !l.deleted && (e.deleted || homeDay(e) !== homeDay(l))) days.add(homeDay(l))
+  }
   let lostDay = false
   for (const d of liveByDay.keys()) {
     const path = dayFilePath(d)
@@ -220,7 +229,13 @@ export async function syncOnce(
       updates.push(synced)
     }
   }
-  if (updates.length) await local.apply(updates, base)
+  const skipped = new Set(updates.length ? await local.apply(updates, base) : [])
+  // Changed here meanwhile, so this device does not know which file the entry is in now. If the next sync puts it in another
+  // one, or deletes it, the copy in this one must go.
+  for (const e of updates) {
+    const path = dayFilePath(homeDay(e))
+    if (skipped.has(e.id) && !e.deleted && revs[path]) revs[path] = READ_AGAIN
+  }
 
   return { state: { revs }, report }
 }

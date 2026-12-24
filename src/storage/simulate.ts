@@ -240,7 +240,6 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       else if (message) expect(message).toMatch(/offline|disk full/)
       if (imageError) expect(imageError).toMatch(/offline|disk full/)
       note(`${d.name} sync ${status}${message ? ` (${message})` : ''}`)
-      if (status !== 'ok') for (const e of await rowsOf(d)) if (e.dirty) raced.add(e.id)
       return status === 'ok'
     })
 
@@ -295,8 +294,6 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
   const maybeErased = new Set<string>()
   /** Entries that a device had sent, or knew as deleted, before the journal was started over: it can still pass those on. */
   const unsure = new Set<string>()
-  /** Entries that waited to be sent while something else happened during a sync, or when a sync broke off. */
-  const raced = new Set<string>()
   /** Photos that may be gone from storage: an entry with them was (or was going to be) deleted for good, or the journal started over. */
   const loosePhotos = new Set<string>()
 
@@ -438,7 +435,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       try {
         await d.manager.purgeDeleted(targets.map((e) => e.id))
       } catch (e) {
-        expect(String(e)).toMatch(/offline|disk full/)
+        expect(String(e)).toMatch(/offline|disk full|erasing the journal/) // the last: another device is starting over
       }
       await d.manager.syncNow({ force: true }) // it started one itself: wait for it
       for (const e of await rowsOf(d)) {
@@ -620,7 +617,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       return paths.filter((p, i) => parseDay(texts[i]!, dayFromPath(p)!).some((x) => x.id === e.id))
     }
     const before = await filesWithIt()
-    if (before.length !== 1) return // a copy was left behind earlier (docs/LIMITS-AND-IDEAS.md)
+    expect(before, `${e.id} is in one file`).toHaveLength(1)
     failing = false
     const fileDate = Date.parse(dayFromPath(before[0])!) // can be earlier than the entry's own day
     await on(d, () => change(d, 'move', () => d.data.updateEntry(e.id, e.text, entryImages(e), Math.min(Date.now(), e.createdAt, fileDate) - 2 * DAY)))
@@ -639,7 +636,6 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
     const other = pick(devices)
     const typing = other === device || chance(0.5) // on this device too: typing goes on during a sync
     if (typing) await act(other)
-    for (const d of [device, other]) for (const e of await rowsOf(d)) if (e.dirty) raced.add(e.id)
     if (!typing) await syncOn(other)
     saw('something during a sync')
   }
@@ -690,15 +686,8 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
 
   // 1. Everybody has the same journal, and it is what the files say, with each entry in one file.
   for (const d of [...devices.slice(1), fresh]) expect(live(d), `${d.name} has another journal than ${devices[0].name}`).toEqual(live(devices[0]))
-  // One exception: an entry restored on two devices at once, or moved to another day just when something else happened during a
-  // sync or it broke off, can leave a copy in another day's file until that file is next rewritten (docs/LIMITS-AND-IDEAS.md), also when it is
-  // deleted then. Everybody goes by the newest copy, or the deletion.
-  const canBeLeft = (id: string) => raced.has(id) || history.get(id)?.some((v) => v.deleted)
-  const inTrash = new Map((await rowsOf(fresh)).filter((e) => e.deleted).map((e) => [e.id, e.updatedAt]))
-  const isLeftover = (e: Entry, i: number) =>
-    (raced.has(e.id) && (inTrash.get(e.id) ?? 0) > e.updatedAt) ||
-    (canBeLeft(e.id) && inFiles.some((o, j) => o.id === e.id && (o.updatedAt > e.updatedAt || (o.updatedAt === e.updatedAt && j < i))))
-  expect(inFiles.filter((e, i) => !isLeftover(e, i)).map((e) => `${e.id} ${e.updatedAt} ${e.text}`).sort()).toEqual(live(fresh).map((e) => `${e.id} ${e.updatedAt} ${e.text}`).sort())
+  // Also not an old copy in another day's file, of an entry that was moved or deleted.
+  expect(inFiles.map((e) => `${e.id} ${e.updatedAt} ${e.text}`).sort()).toEqual(live(fresh).map((e) => `${e.id} ${e.updatedAt} ${e.text}`).sort())
   for (const d of [...devices, fresh]) expect(all.get(d)!.filter((e) => e.dirty)).toEqual([])
 
   // 2. Nothing that was typed is lost: somebody can still read it, unless it was replaced by somebody who saw it.

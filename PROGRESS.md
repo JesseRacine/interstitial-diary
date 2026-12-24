@@ -13,7 +13,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 31 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 896 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 902 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -234,17 +234,20 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   broken on purpose, all caught. It costs a few more storage requests for each photo removed. The simulation now checks that erased photos are gone
   from storage: without the fix 1 of 2,000 runs fails, with it none of 2,000, that seed included. What is left: docs/LIMITS-AND-IDEAS.md. Not tried in the pane, with real
   Dropbox, on two real devices or in the native apps.
-- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S1 (`0178f3e`), S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`), lost photo (`aaacb11`) and erased
-  photo fixes change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
+- **Old copy of an entry in another day's file: fixed 2026-12-24, committed locally, not pushed** (902 tests). Cause: a sync only rewrote the files it
+  had just read, so when an entry turned out to be moved or deleted, a file that had not changed kept the old copy, readable also after a deletion. Now
+  the file this device had the entry in is rewritten too; and when the entry was changed here during that sync, the file is read again at the next
+  (`sync.ts`, `applySynced` returns what it skipped; DESIGN.md "Sync rules"). The simulation's exception for these copies is gone: every entry must be in
+  exactly one file. Before the fix 2 of 2,000 runs failed that, with it none of those, nor of 6,000 new ones. A false alarm in the simulation ("Delete
+  permanently" refused during a start-over) is corrected too. Copies left behind earlier are not looked for (docs/LIMITS-AND-IDEAS.md). Not tried in the
+  pane, with real Dropbox, on two real devices or in the native apps.
+- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S1 (`0178f3e`), S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`), lost photo (`aaacb11`), erased
+  photo (`99b9e60`) and old copy fixes change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **Queued by the user, 2026-12-24, in this order** (fixes before the new feature):
   1. **An erased photo can stay in storage:** done 2026-12-24, see Current state.
-  2. **Deleted text can stay readable in another day's file.** An entry moved to another day while another device syncs or edits it, or when the sync breaks
-     off, can leave its old copy in the old day's file; once the entry is deleted, the app shows it as deleted but the text stays there until that file is next
-     rewritten (docs/LIMITS-AND-IDEAS.md "An old copy of an entry"). Found by the simulation. Start: `syncOnce` in `src/storage/sync.ts` (`seenIn`, `days`): a file it
-     has read that still holds an entry that is deleted or lives in another file should be rewritten; a failing test in `sync.test.ts` first. The
-     simulation allows for it in check 1 (`isLeftover`, `canBeLeft`) and in `moveDay`: take that out as far as the fix goes.
+  2. **Deleted text can stay readable in another day's file:** done 2026-12-24, see Current state.
   3. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
      page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
      `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
@@ -485,3 +488,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (S2, the lost photo and S1 fixed; 887 tests pass; nothing pushed, the live site is still build 31). Next: "Mentioned together with", to be decided with the user.
 - 2026-12-24: the user wants fixes before the new feature. Queued: the erased photo that stays in storage, then deleted text left in another day's file, then "Mentioned together with".
 - 2026-12-24: fixed: an erased photo could stay in another year's folder in storage. Committed locally, not pushed. Next in the queue: deleted text left in another day's file.
+- 2026-12-24: fixed: a deleted or moved entry's text could stay in another day's file. Committed locally, not pushed. Next in the queue: "Mentioned together with" (ask first).

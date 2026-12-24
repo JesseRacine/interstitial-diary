@@ -55,7 +55,12 @@ export function memoryLocal(initial: Entry[] = []): LocalStore & { entries: Map<
     entries,
     async snapshot() { return [...entries.values()] },
     async apply(updates, base) {
-      for (const u of updates) if (entries.get(u.id)?.updatedAt === base.get(u.id)) entries.set(u.id, u)
+      const skipped: string[] = []
+      for (const u of updates) {
+        if (entries.get(u.id)?.updatedAt === base.get(u.id)) entries.set(u.id, u)
+        else skipped.push(u.id)
+      }
+      return skipped
     },
   }
 }
