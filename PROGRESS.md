@@ -186,10 +186,19 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Notes fold under one line, 2026-12-23, pushed in build 31.** "📝 3 notes ▸" on a person's or place's
   page, folded at the start with 3 or more (`NotesSection.tsx`; DESIGN.md "Notes on people, places and restaurants"). Tried in the pane on
   127.0.0.1:5173 (phone width dark, desktop light); no component tests in this repo.
-- **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
-  section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
-  before writing code):
-  - **The queue of findings is done** except O2 and the app rebuild below. Next: ask the user what they want (the older list below, "Smaller, also seen" in the findings doc, or a push).
+- **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask). The Dropbox findings
+  queue is done. All new items are **proposed**: Claude suggested them, the user has not picked one yet, so ask first:
+  1. **"Mentioned together with"** (Claude's pick: it only reads entries, no sync or file format change): a person's or place's
+     page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
+     `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
+     `npm test`. Ask the user how many to show and whether events and plain tags count.
+  2. **Month review**, like the Week review (docs/LIMITS-AND-IDEAS.md).
+  3. **Share a photo into the app** from the phone's gallery (text sharing exists: `pwa-manifest.ts`; needs a look at what
+     the service worker must do).
+  4. **Photos on notes** (docs/LIMITS-AND-IDEAS.md): touches sync, so read `.claude/rules/data-safety.md` first.
+  5. **A new backup zip**: the newest is build 26 (2026-12-17), five builds behind.
+
+  Standing:
   - **O2 checked by the user on the website, 2026-12-23** (build 31, incognito, no Dropbox): text typed in a new entry was still
     there after Back and returning; for an edit they said "looks good". Which device was not said; not tried in the Android app
     (still build 26, without the kept drafts).
@@ -400,3 +409,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: notes on a person's or place's page fold under one line, committed locally. The app rebuild waits for the user's photo check (55, 56).
 - 2026-12-23: pushed as build 31 on the user's request (`e31bf27`, deploy run 51498783280 green). Next: the user's photo check (55, 56), then the app rebuild.
 - 2026-12-23: the user checked O2, 58 and 59 on the website in incognito: all fine. They skip the Dropbox checks; the app rebuild is on hold.
+- 2026-12-23: Session wrapped up (builds 30 and 31 live, 808 tests pass). Queued as proposals, the user picks: mentioned together with, month review, share a photo in, photos on notes, a new backup zip.

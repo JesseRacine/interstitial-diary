@@ -95,3 +95,6 @@
 - 2026-12-23: A photo that stays missing gets its own message instead of "Not synced yet" for ever. Asked for by the user. Claude's choices
   while building it: 3 days (a device that is not opened every day should not alarm anyone), and "may be lost", because the app cannot
   know whether the other device still exists.
+- 2026-12-23: The checks with the real Dropbox (55, 56 and the older ones) are skipped. The user's choice. Why: they are afraid of losing
+  their own files. (The app only has access to its own app folder, but the journal in it is real.) So the upload checksum and "text
+  first" stay untested on the real Dropbox, and the native apps stay at build 26 until the user asks for a rebuild.
