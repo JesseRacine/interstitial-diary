@@ -351,8 +351,14 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
           erased, and the other lost the photo later. Then the photo may have left the erase list because the other entry still used it (a guess: `erasePhotos` drops such photos from the list). Not caused by N1
           (build 33's code fails it too); still fails after N3, N4 and N5. Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so one that
           passes does not mean it is fixed.
+        - Proposed, small: `npm run simulate` took 102 seconds with its 8 parts of 250. The same 2,000 runs as 16 parts of 125 took 58 seconds on this PC (32 threads, 15 GB in WSL). `SIZE` in `scripts/simulate.mjs`.
+        - Proposed, small: let the simulation put an old day file back after a Start over, so that it covers N6 too.
      7. **N6: done, not pushed** (see Current state).
      8. **N7 (start here)** A wrong date deletes the older versions at once. Delete only what was already too old at an earlier start on another day, or count days on which the app was open. Start: `expireVersions` (`lib/db.ts`).
+        Start with test N7 in the `-tests.txt` (move it to `manager.test.ts`; it opens the app once with the date 45 days ahead and expects the old version to stay). `expireVersions` runs at every start and
+        return to the app (`manager.ts`, `const expire`) and deletes at the first look. Proposed: remember in `meta` on which day a version was first seen too old, delete it only at a look on a later day, and
+        forget that note when a look finds it not too old any more (the clock was set right). Existing tests call `expireVersions` once, 31 days on, and expect it gone (`versions.test.ts`, `manager.test.ts`):
+        they need a second look. Keep `onlyCopies` (N1) as it is. Then update "Replaced versions" in DESIGN.md.
      9. **N8** The old journal comes back after Start over without a question about it (a folder chosen again; another account in between). Ask whenever this device synced there before and finds a marker it has not seen. Start:
         `finishSignInReturn`, `connect`, `replaceSaved` (`storage/manager.ts`).
      10. **N9** Stop does not end a sync that is already sending. Give the sync a store that refuses once the window has let go of it (`syncNow`).
@@ -637,3 +643,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: N4, part 2 fixed (photos taken out of an entry earlier go too when it is erased for good). 968 tests pass, not pushed. Next: N6.
 - 2026-12-24: Session wrapped up (N4 fixed, both parts, 968 tests pass; nothing pushed since build 33, a push would be build 34). Next: N6, its starting point is under Next steps.
 - 2026-12-24: N6 fixed (Start over keeps the list of what was erased for good). 976 tests pass, not pushed. Next: N7.
+- 2026-12-24: Session wrapped up (N6 fixed, 976 tests pass; nothing pushed since build 33, a push would be build 34). Next: N7, its starting point is under Next steps.
