@@ -183,7 +183,7 @@ export function ManualCard() {
             <li>Entries are always kept in this browser. Under <strong>Where entries are saved</strong> you can also save them as files
               (a folder on your computer, or Dropbox) so other devices and other programs can use them.</li>
             <li>The files are Markdown, one per day (<code>2026/2026-11-08.md</code>), each entry under a
-              <code>## 14:30</code> heading. You can edit them by hand. Deleting an entry, or all of its text, from a file by hand
+              <code>## 14:30</code> heading (the local time of the device that saved it). You can edit them by hand. Deleting an entry, or all of its text, from a file by hand
               does not delete it; delete in the app.</li>
             <li>With Dropbox, Settings shows what is happening (“Checking…”, “Saving…”, “Sending photo file 1 of 2”). The text goes
               first, then the photos one by one, so your other device can show an entry before its photo is there (“Not synced yet”).

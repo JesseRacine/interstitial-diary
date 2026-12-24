@@ -1,5 +1,5 @@
 import { type Entry, homeDay, sameImages } from '../lib/entry'
-import { dayFilePath, parseDay, serializeDay } from '../lib/markdown'
+import { dayFilePath, parseDay, sameDayFile, serializeDay } from '../lib/markdown'
 import { merge, parseTombstones, type Tombstones } from '../lib/merge'
 import { parsePurged, purgedIds } from '../lib/purge'
 import type { FileStore, LocalStore, SyncReport, SyncState } from './types'
@@ -187,7 +187,9 @@ export async function syncOnce(
       continue
     }
     const content = serializeDay(day, live)
-    if (pulled.get(day) === content) continue
+    const inStorage = pulled.get(day)
+    // Not for other heading times only: devices in two time zones would take turns rewriting the file for ever.
+    if (inStorage !== undefined && sameDayFile(inStorage, content)) continue
     revs[path] = await store.write(path, content)
     report.written++
   }

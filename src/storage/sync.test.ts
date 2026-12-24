@@ -704,13 +704,12 @@ describe('syncOnce', () => {
     })
   })
 
-  // KNOWN PROBLEM, not fixed yet (found by the simulation): each device writes the headings in its own local time. When it is
-  // fixed this test says so: make it an ordinary one, and take the exception out of `filesNow` in simulate.ts.
-  it.fails('two devices in different time zones stop rewriting the same day file', async () => {
+  // Each device writes the headings in its own local time.
+  it('two devices in different time zones stop rewriting the same day file', async () => {
     const home = process.env.TZ
     try {
       const store = memoryStore()
-      const a = device([makeEntry('one', at(8, 9), 'a1')])
+      const a = device([makeEntry('one', Date.UTC(2026, 10, 8, 9), 'a1')])
       const b = device()
       let written = 0
       for (let i = 0; i < 4; i++) {
@@ -720,6 +719,17 @@ describe('syncOnce', () => {
         written += (await b.sync(store)).written
       }
       expect(written).toBe(0)
+      const file = () => [...store.files.values()][0].content
+      expect(file()).toContain('## 09:00 <!-- id:a1') // still as the first device wrote it
+
+      // A real change is written, once, and the other device takes it over and leaves the file alone.
+      const e = b.local.entries.get('a1')!
+      b.local.entries.set('a1', { ...e, text: 'one, changed', updatedAt: e.updatedAt + 1, dirty: 1 })
+      expect((await b.sync(store)).written).toBe(1)
+      expect(file()).toContain('## 18:00 <!-- id:a1')
+      process.env.TZ = 'UTC'
+      expect((await a.sync(store)).written).toBe(0)
+      expect(a.local.entries.get('a1')!.text).toBe('one, changed')
     } finally {
       process.env.TZ = home
     }

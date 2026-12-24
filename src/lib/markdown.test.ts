@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type ImageRef, extractTags, makeEntry, replaceTag, tagBeingTyped, tagSegments } from './entry'
-import { parseDay, serializeDay } from './markdown'
+import { parseDay, sameDayFile, serializeDay } from './markdown'
 import { merge } from './merge'
 
 const at = (h: number, m = 0) => new Date(2026, 10, 8, h, m).getTime()
@@ -282,5 +282,26 @@ describe('merge', () => {
   it('a deletion wins a tie', () => {
     const r = merge([{ ...base, updatedAt: at(11) }], [{ ...base, deleted: 1, updatedAt: at(11) }], {})
     expect(r.entries[0].deleted).toBe(1)
+  })
+})
+
+describe('sameDayFile (whether a day file has to be written again)', () => {
+  const file = (head = '## 09:14 <!-- id:a created:1731057240000 updated:1731057240000 -->', body = 'text') => `# Title\n\n${head}\n${body}\n`
+
+  it.each<[string, string, boolean]>([
+    ['nothing differs', file(), true],
+    ['only the heading time', file('## 18:14 <!-- id:a created:1731057240000 updated:1731057240000 -->'), true],
+    ['the entry’s real time', file('## 09:14 <!-- id:a created:1731057240001 updated:1731057240000 -->'), false],
+    ['the edit stamp', file('## 09:14 <!-- id:a created:1731057240000 updated:1731057240001 -->'), false],
+    ['the text', file(undefined, 'text!'), false],
+    ['a time in the text', file(undefined, '\\## 09:14'), false],
+    ['a heading typed by hand, without an id yet', file('## 09:14'), false],
+    ['a damaged heading', file('## 09:14 <!-- id:a created:1731057240000 updated:17310'), false],
+  ])('%s', (_what, other, expected) => {
+    expect(sameDayFile(file(), other)).toBe(expected)
+  })
+
+  it('two headings typed by hand are not the same when their times differ', () => {
+    expect(sameDayFile(file('## 09:14'), file('## 09:15'))).toBe(false)
   })
 })

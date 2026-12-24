@@ -294,6 +294,9 @@ A heading without the comment (typed by hand) is accepted too.
 - The `#` title is cosmetic and ignored when parsing. It stays in the day-first form (`fileDayHeading` in `lib/entry.ts`)
   although the screens show US dates (see "Dates and times on screen" below): changing it would rewrite every day file,
   and devices on different versions would keep undoing each other's headings.
+- The time in a heading with an id comment is only for reading: `created:` is what counts. It is in the local time of the device that
+  last wrote the file, and a file in which only those times differ is not written again (2026-12-24; `sameDayFile`), or devices in two
+  time zones would take turns rewriting it for ever. So a heading time changed by hand stays until the file is next rewritten.
 - An entry is everything from its `## HH:MM` heading to the next one. Body lines starting with `## ` are escaped
   with a leading `\` when written, and unescaped when read. So are lines that start with a heading's id comment (since
   2026-12-23, build 28; an older build shows that `\` as text).

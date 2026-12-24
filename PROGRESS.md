@@ -13,7 +13,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 31 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 877 tests pass and 1 is expected to fail (S1 below), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 887 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -190,14 +190,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   the real manager and database, checked against a separate account of what was typed (`storage/simulate.ts`, rules in
   `.claude/rules/testing.md`). 40 runs in `npm test`, thousands with `npm run simulate`. Broke 13 safeguards on purpose: all caught. It does
   not cover: the screens, unsaved drafts, folders that a sync app delivers late, a switch between storages, the native apps, the real Dropbox.
-  It found four problems, **S3 and S4 are fixed, the user decides on the others** (docs/LIMITS-AND-IDEAS.md, each with a test marked `it.fails`):
-  **S1.** devices in different time zones rewrite the same day files for ever; **S2.** a photo moved across New Year can end up in the wrong year's folder: **fixed 2026-12-24, see below**;
+  It found four problems, **all fixed since** (what is left of them: docs/LIMITS-AND-IDEAS.md):
+  **S1.** devices in different time zones rewrite the same day files for ever: **fixed 2026-12-24, see below**; **S2.** a photo moved across New Year can end up in the wrong year's folder: **fixed 2026-12-24, see below**;
   **S3.** a full photo that only an older version uses is dropped without asking the storage first, also when an entry on
   another device still has it: **fixed 2026-12-24, see below**;
   **S4.** the old journal comes back when another device syncs just while Start over is emptying the storage: **fixed 2026-12-24, see below**.
   Last round: 5,000 new seeds, none failed. An odd failure in a big batch can still be the simulation's own account (most were, while
-  it was built); some rounds of 5,000 had one to three. It allows for S1 on purpose, so **a fix must also take that allowance out** of
-  `simulate.ts`: the heading times in `filesNow`.
+  it was built); some rounds of 5,000 had one to three. It makes no exception for S1 to S4 any more.
 - **S3 fixed, 2026-12-24, committed locally, not pushed** (852 tests). Before a full photo is dropped to make room, the storage is now
   also asked when only an older version uses it; if the file is gone, this device keeps its copy and sends it when that version is
   brought back (`trimOriginals` in `storage/manager.ts`). The allowance is out of `simulate.ts`; seed 19000507 passes. Of 12,000 new runs one failed,
@@ -224,20 +223,22 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   `storage/originals.ts`); if the file is gone the copy stays, and is sent when an entry has the photo again. That is one more storage request in a sync, so
   every seed is now another run; the old run, repeated with that request kept out of the random choices, passes. 2,000 new runs: none failed. Not tried in
   the pane, with real Dropbox, on two real devices or in the native apps.
-- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`) and lost photo fixes
+- **S1 fixed, 2026-12-24, committed locally, not pushed** (887 tests). A day file is left alone when only the times in its headings differ (the user's
+  choice; `sameDayFile` in `lib/markdown.ts`, used in `sync.ts`; DESIGN.md "File format"). A real change is still written, once. The simulation's exception is
+  gone, and its check is stricter: at the end nobody may write any file, for without that it did not notice when the fix was taken out (now most runs
+  fail then). 2,000 new runs: none failed. The Manual has a few words about it, not looked at in the pane. Not tried with real Dropbox, two real devices or
+  in the native apps. It stops as soon as one of the two devices has the fix (reasoned, not tested).
+- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S1, S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`) and lost photo (`aaacb11`) fixes
   change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **Queued by the user, 2026-12-24, in this order:**
-  1. **S1, endless rewriting between time zones.** The `## 09:14` heading is in local time. A design choice (the file format, or not
-     rewriting a file when only heading times differ): ask the user first. Test: `it.fails` "two devices in different time zones" in `sync.test.ts`;
-     the allowance in `simulate.ts` is the heading times in `filesNow`.
-  2. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
+  1. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
      page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
      `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
      `npm test`. Ask the user how many to show and whether events and plain tags count.
 
-  After 1 also run `npm run simulate`. The fixes above stay unpushed: the user said "Not now" to a push (2026-12-24).
+  The fixes above stay unpushed: the user said "Not now" to a push (2026-12-24).
 
   Proposed, not picked by the user (ask first):
   1. **Month review**, like the Week review (docs/LIMITS-AND-IDEAS.md).
@@ -469,3 +470,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (S4 fixed; 865 tests pass, 2 expected to fail; nothing pushed, the live site is still build 31). Queued by the user: S2, then the photo lost after a file was deleted by hand, S1, "Mentioned together with".
 - 2026-12-24: S2 fixed (a photo left in the old year's folder), committed locally, not pushed. Next in the queue: the photo lost after a file was deleted by hand.
 - 2026-12-24: the photo lost after its file was deleted by hand: cause found and fixed, committed locally, not pushed. Next in the queue: S1 (ask the user first).
+- 2026-12-24: S1 fixed (endless rewriting between time zones), committed locally, not pushed. The user chose to leave the file alone. Next in the queue: "Mentioned together with" (ask first).

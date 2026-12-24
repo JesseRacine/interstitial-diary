@@ -104,3 +104,5 @@
   the wording and the 10 minutes after which a note is no longer believed. Why: it closes the gap without deleting anything. Rejected: the marker first
   (devices would clear themselves although the emptying can fail, and send everything again), and looking once more afterward for files that came back
   (a device can still be sending then, and it deletes).
+- 2026-12-24: A day file is not rewritten when only the times in its headings differ (S1). Chosen by the user. Why: devices in two time zones took
+  turns rewriting it for ever, and the file format stays as it is. Rejected: writing the time zone into the file.

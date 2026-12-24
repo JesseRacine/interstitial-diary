@@ -244,16 +244,6 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       return status === 'ok'
     })
 
-  /**
-   * The storage's text files. Known problem (the failing test "in different time zones" in sync.test.ts): devices in different
-   * zones keep rewriting the time in the headings, each in its own time. So that is left out when their zones differ.
-   */
-  const filesNow = async (all: Device[]): Promise<string> => {
-    const sameZone = new Set(all.map((d) => d.zone)).size === 1
-    const files = await Promise.all((await storage.list()).map(async ({ path }) => `${path}\n${await storage.read(path)}`))
-    return files.sort().map((f) => (sameZone ? f : f.replace(/^## \d\d:\d\d(?= <!-- id:)/gm, '##'))).join('\n')
-  }
-
   /** Everybody syncs on a good connection until nobody has anything left to do. */
   const settle = async (all = devices) => {
     const was = failing
@@ -261,7 +251,6 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
     // Twice quiet: what one device sent last in a round (a photo, say) reaches the others in the next.
     for (let round = 0, quietRounds = 0; quietRounds < 2; round++) {
       let quiet = true
-      const before = await filesNow(all)
       for (const d of all) {
         let ok = await syncOn(d)
         if (!ok && d.manager.storageState().status === 'waiting') { // a start-over broke off and its note stayed
@@ -269,9 +258,11 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
           ok = await syncOn(d)
         }
         expect(ok, `${d.name} could not sync: ${d.manager.storageState().message}`).toBe(true)
-        if (d.manager.storageState().lastReport!.updatedLocally) quiet = false
+        // Files written count too: two devices could undo each other's in every round.
+        const { updatedLocally, written, removed } = d.manager.storageState().lastReport!
+        if (updatedLocally || written || removed) quiet = false
       }
-      quietRounds = quiet && (await filesNow(all)) === before ? quietRounds + 1 : 0
+      quietRounds = quiet ? quietRounds + 1 : 0
       expect(round, 'devices keep changing the files').toBeLessThan(8)
     }
     failing = was

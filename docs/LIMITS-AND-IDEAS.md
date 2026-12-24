@@ -21,9 +21,9 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   the entry was deleted around then too, it can come back (found by the simulation, 2026-12-24).
   With Dropbox the app warns about a clock that is 5 minutes or more off (DESIGN.md "This device's clock"), but only after a
   day file was sent, and not after a restart until the next one. With a folder nothing can tell.
-- **Two devices in different time zones keep rewriting the same day file** (found by the simulation, 2026-12-24; not fixed): each
-  writes the `## 09:14` headings in its own local time, so every sync of one undoes the other's. No text is lost, but it never stops,
-  and it costs requests. Only days that one of them writes to or reads. Pinned by a failing test in `sync.test.ts`.
+- **The times in a day file's headings are those of the device that last wrote it** (S1, 2026-12-24, the user's choice). With devices in two
+  time zones, files can show different local times; the app itself always shows each device's own. A heading time changed by hand never changed
+  the entry, and now also stays in the file until that is next rewritten.
 - **A photo that only an older version uses is not sent again when its file vanished from the storage.** The device keeps its full
   copy (since 2026-12-24) and sends it when that version is brought back. Until then an entry on another device that still uses
   the photo cannot open it full size, unless a device with the full copy has such an entry too.

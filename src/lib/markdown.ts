@@ -57,6 +57,15 @@ export function serializeDay(day: string, entries: Entry[]): string {
   return out
 }
 
+/**
+ * Whether two versions of a day file say the same, apart from the times in the headings the app wrote. Those are in the
+ * local time of the device that wrote the file; the entry's real time is its `created:` stamp, which is compared.
+ */
+export function sameDayFile(a: string, b: string): boolean {
+  const bare = (md: string) => md.replace(/^## \d\d:\d\d(?= <!-- id:\S+ created:\d+ updated:\d+ -->$)/gm, '##')
+  return a === b || bare(a) === bare(b)
+}
+
 /** Split an entry body into its text and the trailing block of image lines. */
 export function splitImages(body: string): { text: string; images: ImageRef[] } {
   const lines = body.split('\n')
