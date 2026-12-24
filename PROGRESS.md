@@ -6,13 +6,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 
 ## Current state
 
-- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 27** (pushed 2026-12-23 as `baa3daa`:
-  the Dropbox sync fixes F1 to F4 and R1 to R3; deploy run 51465647034 green, the live script has the new reminder text;
-  `BUILD_NUMBER` in `src/build.ts`). Build 26 (`41beb1e`, 2026-12-17) had the Android export save. Build 25
-  (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 28** (pushed 2026-12-23 as `595c252`:
+  the Dropbox sync fixes R4 to R7; deploy run 51483833025 green, the live script has the new clock warning;
+  `BUILD_NUMBER` in `src/build.ts`). Build 27 (`baa3daa`, 2026-12-23) had F1 to F4 and R1 to R3. Build 26 (`41beb1e`, 2026-12-17) had the Android export save. Build 25
+  (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 or 28 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 736 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 780 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -129,20 +129,20 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   "Remind me to back up every 14 days"; the Manual says so. Tried in the pane on 127.0.0.1:5173 with the folder module on
   a throwaway folder in the browser's private storage (no backup yet, an old backup, a recent one, Later, the Settings
   label); the Dropbox words only in tests; not in the native apps.
-- **R4 done, 2026-12-23, `add3bbc`, local, not pushed** (725 tests). The user chose "limit + clock warning": the limit is in
+- **R4 done, 2026-12-23, `add3bbc`, pushed in build 28** (725 tests). The user chose "limit + clock warning": the limit is in
   docs/LIMITS-AND-IDEAS.md, and with Dropbox a notice says "This device's clock is about 3 hours ahead" (or behind) from 5
   minutes on (`FileStore.clockOff`, measured in `backends/dropbox-store.ts`; `lib/clockCheck.ts`, `ClockNotice.tsx`; DESIGN.md
   "This device's clock"). Who wins is unchanged; two sync tests pin it (a fast clock, equal stamps). "Never stamp an edit lower
   than the version it replaces" was there already (`nextStamp`). Tried in the pane on 127.0.0.1:5173 with the fake Dropbox
   (ahead, set right, behind, Hide, phone width light, desktop dark); not with the real Dropbox, whose `server_modified` in the
   upload answer is from its docs and untested here, nor in the native apps.
-- **R5 fixed, 2026-12-23, `2d53f5c`, local, not pushed** (736 tests). Signing in with a different Dropbox account than this
+- **R5 fixed, 2026-12-23, `2d53f5c`, pushed in build 28** (736 tests). Signing in with a different Dropbox account than this
   device used before now asks first ("Use this account" / Cancel); nothing reaches the new account before a yes, and the old
   storage goes on meanwhile. The user chose "stop and ask" and "also after Stop": the last account's id stays on the device
   (`account:dropbox`). `isOtherAccount`, `askOtherAccount`, `replaceSaved` in `storage/manager.ts`; DESIGN.md "A different
   account". Tried in the pane on 127.0.0.1:5173 with two fake Dropbox accounts and a made-up sign-in return (after Stop:
   Cancel, Back, yes, the same account again, phone width light, desktop dark); not with real Dropbox accounts or in the native apps.
-- **R6 fixed, 2026-12-23, `1ee58a5`, local, not pushed** (756 tests). Signing in again to the same Dropbox account no longer brings
+- **R6 fixed, 2026-12-23, `1ee58a5`, pushed in build 28** (756 tests). Signing in again to the same Dropbox account no longer brings
   the old journal back after Start over on another device: the old entries here are cleared, and what Dropbox never got is kept
   and sent. A device that stayed signed in now keeps its unsent entries too. After Stop (or another storage in between) it asks:
   "Clear this device", "Keep everything" or Cancel. All three are the user's choices (`unsentTo`, `compareAccount`,
@@ -150,24 +150,24 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Found while testing and fixed too: Stop pressed during a sync could still clear the device or send entries. Tried in the pane on
   127.0.0.1:5173 with a fake Dropbox (after Stop: all three buttons, phone width dark, desktop light); signing in again without
   Stop only in tests; not with the real Dropbox, two real devices or in the native apps.
-- **R7 fixed, 2026-12-23, `5a94581`, local, not pushed** (780 tests). Clear damage in a day file is repaired instead of taken as an
+- **R7 fixed, 2026-12-23, `5a94581`, pushed in build 28** (780 tests). Clear damage in a day file is repaired instead of taken as an
   edit: an entry whose text is gone (no photos either) is written back, and a broken heading line that still shows its id is
   read as that entry's heading (`isBlank` in `storage/sync.ts`, `brokenHead` in `lib/markdown.ts`; DESIGN.md "File format",
   "Sync rules"). The user chose "only clear damage" and no new notice: changed or shortened text is still taken as an edit, the
   old text stays 30 days under "Older version". Tested with the real sync on a store in memory; not in the pane (only the
   Manual's wording shows), on real Dropbox or in the native apps.
-- **Waiting to be pushed as build 28:** R4, R5, R6, R7. Offered 2026-12-23; the user chose to do R7 first and then wrapped up.
+- **O1 looked at, 2026-12-23** (Dropbox's public docs and our code read; no code changed, nothing tried on real Dropbox): a
+  half-written file in Dropbox is unlikely, but their docs don't promise it. They do recommend sending a checksum
+  (`content_hash`) so a damaged upload is refused; the app doesn't send one and would not notice. Details and the fix idea:
+  docs/DROPBOX-SYNC-FINDINGS.md, O1.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **Build 27 is pushed (2026-12-23).** The native apps are not rebuilt with it: offered once and declined for now
-    (2026-12-23, "proceed with more fixes"), so don't offer it again until the user asks or the next push (app repo,
-    `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 51 below can be done on the
+  - **Build 28 is pushed (2026-12-23).** The native apps are still build 26: ask whether to rebuild them (app repo,
+    `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 54 below can be done on the
     website now; in the Android app and the `.exe` only after that rebuild.
-  - **First: ask whether to push build 28** (R4 to R7; steps in docs/PUSHING.md: raise `BUILD_NUMBER` in `src/build.ts` from 27
-    to 28, then push). The native apps can be rebuilt after it (ask).
-  - **Then O1, next up, not started:** can Dropbox show a half-written upload? Read Dropbox's public docs on `files/upload`
-    (no code). R7 now repairs a file cut off at a heading, but one cut off inside a text still counts as an edit.
+  - **First: O1's fix, if the user says yes** (asked 2026-12-23): send `content_hash` with every Dropbox upload
+    (`upload` in `storage/backends/dropbox-store.ts`; a failing test first, with an upload cut short in `fake-dropbox.ts`).
   - **Investigate after that:** O2 Android Back twice while typing
     (the user's one-minute check on the Pixel); O3 a slow photo holding back text for days (a test); O4 restoring
     from Dropbox's "Deleted files" after Start over (a test).
@@ -183,13 +183,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
-  - **54 Start over and Stop** (after the next push; **test data only, never the real journal: Start over erases everything in
+  - **54 Start over and Stop** (build 28; **test data only, never the real journal: Start over erases everything in
     Dropbox**; needs a second Dropbox account and two devices or browsers): sync both, press Stop on B and write an entry there,
     Start over on A, then connect B again. B should ask; "Clear this device" should leave only the new entry, on both.
-  - **53 Another Dropbox account** (after the next push; only if you have a second Dropbox account, on a device with test data):
+  - **53 Another Dropbox account** (build 28; only if you have a second Dropbox account, on a device with test data):
     Settings > Stop, then connect Dropbox signed in as the other account. The app should ask; press Cancel. The other
     account should have no journal files. Then connect your own account again: no question.
-  - **52 Wrong clock** (after the next push; with Dropbox, on one device): turn off automatic time and set the clock 1 hour
+  - **52 Wrong clock** (build 28; with Dropbox, on one device): turn off automatic time and set the clock 1 hour
     ahead, save a test entry and wait for "Saved". A notice should say "about 60 minutes ahead". Set the
     time back to automatic and save another: it should go. Delete the test entries.
   - **51 Backup reminder with Dropbox** (build 27): on a device that hasn't exported for 14 days (or
@@ -250,7 +250,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 27 (`baa3daa`, 2026-12-23); R4 (`add3bbc`), R5 (`2d53f5c`), R6 (`1ee58a5`), R7 (`5a94581`) and notes commits are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 28 (`595c252`, 2026-12-23); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -346,3 +346,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: R7 fixed and committed locally (`5a94581`): clear damage in a day file is repaired (the user's choice: only clear
   damage, no notice). Session wrapped up (R6 and R7 done; R4 to R7 not pushed, build 28 would be next). Next: ask about the push,
   then O1.
+- 2026-12-23: pushed as build 28 on the user's request (`595c252`, deploy run 51483833025 green, R4 to R7). O1 looked at (docs and code
+  only): a half-written file is unlikely but not ruled out by Dropbox; sending a checksum is proposed, the user decides.

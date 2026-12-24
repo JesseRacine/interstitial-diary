@@ -158,8 +158,21 @@ back (tested). **Decide:** whether any guard is wanted (for example, never accep
 
 ## Open (investigate)
 
-- **O1. Battery or connection lost during an upload:** can Dropbox ever show a half-written day file or photo? Assumed
-  not (one upload request per file). Read Dropbox's docs on `files/upload`. If a cut-off file could appear, R7 applies.
+- **O1. Battery or connection lost during an upload:** can Dropbox ever show a half-written day file or photo?
+  **Looked at 2026-12-23 (docs and code read, nothing tried on real Dropbox): unlikely, but Dropbox doesn't promise it.**
+  - **Docs** (docs.dropboxapi.com, read 2026-12-23): `files/upload` makes the file from "the contents provided in the
+    request". No page read (upload, upload sessions, content hash) mentions a partly uploaded file becoming visible, and
+    none rules it out in words. The app sends each file in one request (no upload sessions), so there is no
+    half-finished state of its own making.
+  - **What the docs do allow for:** data "corrupted in transit". The optional `content_hash` argument makes Dropbox refuse
+    an upload that doesn't match (`content_hash_mismatch`); they recommend it. The app doesn't send it.
+  - **Why it matters here (Read, no test):** `write` takes the hash Dropbox answers with as this device's "up to date" mark
+    without comparing it to what was sent, so a damaged day file would not be noticed by the sender, and other
+    devices would read it as an edit (R7 repairs only clear damage). `writeBlob` ignores the answer: a damaged photo would
+    count as safely stored, and the full copy here could later be dropped to save space.
+  - **Fix idea, small:** send `content_hash` with every upload (SHA-256 of each 4 MiB block, then SHA-256 of those hashes
+    joined, as hex). Covers day files, photos and the `.meta` files. A refused upload fails like any other and is
+    tried again at the next sync. The fake Dropbox needs the check and Dropbox's way of hashing (it uses a plain SHA-256 now).
 - **O2. Android Back pressed twice while typing:** from Tauri's source and Android's docs the app goes to the
   background on Android 12 or newer and the text is still there. The user's check on the Pixel: type a few words, press
   Back twice, reopen; the same while editing an entry.
