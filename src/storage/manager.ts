@@ -440,7 +440,7 @@ const TRIM_AT_ONCE = 50
  * Keep local originals within the cache limit (the saved setting, 1 GB unless changed in Settings), but only while the
  * active storage is a separate copy that has confirmed them (never with "Files inside this browser", never without
  * storage). Storage is asked about each photo right before it is dropped; one that is gone there stays here and is sent
- * again soon. `max`: how many to look at in one go, so a sync isn't held up. Never throws.
+ * again soon (one that only an older version uses: when that version is brought back). `max`: how many to look at in one go, so a sync isn't held up. Never throws.
  */
 async function trimOriginals(backendId: string, keep: ReadonlySet<string> = new Set(), max = TRIM_AT_ONCE) {
   const s = store
@@ -450,7 +450,7 @@ async function trimOriginals(backendId: string, keep: ReadonlySet<string> = new 
   try {
     await evictOriginalsToLimit(async (hash, size) => {
       if (store !== s) throw new Error('the storage was changed meanwhile')
-      entries ??= await db.entries.toArray()
+      entries ??= await entriesWithOldPhotos()
       const there = await isStored(s, entries, hash, size)
       if (!there) gone = true
       return there

@@ -24,9 +24,9 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - **Two devices in different time zones keep rewriting the same day file** (found by the simulation, 2026-12-24; not fixed): each
   writes the `## 09:14` headings in its own local time, so every sync of one undoes the other's. No text is lost, but it never stops,
   and it costs requests. Only days that one of them writes to or reads. Pinned by a failing test in `sync.test.ts`.
-- **A full photo that only an older version uses is dropped without asking the storage** (found by the simulation, 2026-12-24; not
-  fixed): `trimOriginals` in `manager.ts` looks at the entries without their older versions. It only matters when the space
-  for photos is used up and that photo's file is gone from the storage too. An entry on another device can still use it. Pinned by a failing test in `manager.test.ts`.
+- **A photo that only an older version uses is not sent again when its file vanished from the storage.** The device keeps its full
+  copy (since 2026-12-24) and sends it when that version is brought back. Until then an entry on another device that still uses
+  the photo cannot open it full size, unless a device with the full copy has such an entry too.
 - **An old copy of an entry can stay behind in another day's file** (found by the simulation, 2026-12-24). It takes a move to another day
   plus bad timing: another device syncs or edits it at that moment, or the sync breaks off; or it was deleted, moved on one device
   and restored on two before they sync. All devices go by the newest copy, and the old one goes when that file is next rewritten.

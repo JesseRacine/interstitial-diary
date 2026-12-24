@@ -291,9 +291,6 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
   /** Photos whose file somebody deleted from storage by hand while a device still had them: they must stay somewhere. */
   const removedByHand = new Set<string>()
 
-  /** Photos that somebody took out of an entry: on that device only an older version has them. */
-  const takenOut = new Set<string>()
-
   const newText = () => `t${++count}${pick(['', ' #work', ' #home', ' @sarah', ' +"Book"', '\n## 09:14\nnot a heading'])}`
 
   /** Do something to the entries of a device, and write down which of them it changed. */
@@ -309,7 +306,6 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       const old = before.get(e.id)
       if (old && old.updatedAt === e.updatedAt && old.deleted === e.deleted) continue
       expect(e.dirty, `${what} left ${e.id} unmarked`).toBe(1)
-      if (old) for (const i of entryImages(old)) if (!entryImages(e).some((x) => x.hash === i.hash)) takenOut.add(i.hash)
       // Deleted for good on another device, which this one has not heard yet: its new photos go too.
       if (erased.has(e.id) || maybeErased.has(e.id)) for (const i of entryImages(e)) loosePhotos.add(i.hash)
       if (old) expect(e.updatedAt).toBeGreaterThan(old.updatedAt)
@@ -401,8 +397,6 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
         await change(d, 'bring back', async () => {
           if (!(await data.bringBack(v.key))) return
           saw('older version brought back')
-          // Known problem (the failing test "only an older version uses" in manager.test.ts): it may have been dropped unasked.
-          for (const i of v.images ?? []) if (removedByHand.has(i.hash)) loosePhotos.add(i.hash)
           settled.delete(wordOf(v))
           if (now && wordOf(now) !== wordOf(v)) expect((await data.db.versions.toArray()).map(wordOf)).toContain(wordOf(now))
         })
@@ -712,8 +706,6 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
         if (blob) saw('photo left in another year')
       }
       for (const d of devices) if (!blob && removedByHand.has(i.hash)) blob = (await d.data.db.blobs.get(i.hash))?.blob ?? null
-      // Known problem (the failing test "only an older version uses" in manager.test.ts): then it may have been dropped unasked.
-      if (!blob && removedByHand.has(i.hash) && takenOut.has(i.hash)) continue
       expect(await blob?.text(), `photo ${i.hash} of ${e.id} is not in the storage`).toBe(`photo ${parseInt(i.hash, 16)}`)
       for (const d of [...devices, fresh]) expect(await d.data.db.thumbs.get(i.hash), `${d.name} has no thumbnail of ${i.hash}`).toBeDefined()
       saw('photo checked')

@@ -1334,14 +1334,15 @@ describe('manager: making room for photos', () => {
     expect(await original()).toBeDefined()
   })
 
-  // KNOWN PROBLEM, not fixed yet (found by the simulation): `trimOriginals` does not look at older versions. When it is fixed
-  // this test says so: make it an ordinary one, and take the exception out of 'bring back' in simulate.ts.
-  it.fails('keeps the full copy of a photo that only an older version uses when its file vanished from storage', async () => {
-    await overTheLimit(false)
+  it('keeps the full copy of a photo that only an older version uses when its file vanished from storage, and sends it when that version is brought back', async () => {
+    const store = await overTheLimit(false)
     await dbm.db.entries.put({ ...makeEntry('without it', DAY, 'e1'), dirty: 0 as const })
     await dbm.db.versions.put({ key: 'e1:1', entryId: 'e1', text: 'photo', images: [PHOTO], replacedAt: Date.now(), by: 'sync' })
     await m.initStorage()
-    expect(await original()).toBeDefined()
+    expect(await original()).toMatchObject({ onRemote: 0 })
+    await dbm.bringBack('e1:1')
+    await m.syncNow()
+    expect(store.blobs.has(PATH)).toBe(true)
   })
 
   it('keeps the full copy when storage cannot answer', async () => {
