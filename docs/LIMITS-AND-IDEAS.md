@@ -76,6 +76,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - On Android the only copy outside the app is Dropbox (or an Export); without Dropbox the app warns about this in the
   header and Settings and reminds you to export every couple of weeks. pCloud is not possible from a web page
   (pcloud-plan.md).
+- Android app: when the Save dialog made the export file but it cannot be opened for writing, the app shows an error and an empty zip can stay behind. It is not
+  deleted, because the person may have picked a file that was already there (`chosen` in `MainActivity.kt`; read only, 2026-12-24).
 - No import of existing notes from other apps yet (export only).
 - Export with photos only includes originals currently on the device; on a computer with the folder module, photos
   dropped from the browser cache (over the cache limit, 1 GB by default) are left out of the zip (they are still in the folder).

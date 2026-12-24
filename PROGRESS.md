@@ -294,25 +294,23 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   pane, with real Dropbox, on two real devices or in the native apps.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **First: the fixes from the code review of 2026-12-24** (queued by the user; where, proof and fix idea of each:
-  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C9 are done and in the build 33 apps. One per turn, in this order:
-  1. **C1: two windows syncing at once: done 2026-12-24** (Current state above).
-  2. **C2: Stop in one window does not stop another: done 2026-12-24** (Current state above).
-  3. **C3: a photo pasted or dropped while writing a Note is lost: done 2026-12-24** (Current state above).
-  4. **C4: thumbnails of different sizes give an error at every sync: done 2026-12-24** (Current state above).
-  5. **C5 and C6, small screen bugs: done 2026-12-24** (Current state above).
-  6. **C7: the same new photo twice in one batch: done 2026-12-24** (Current state above).
-  7. **C8: a sync landing at the same instant can be overwritten: done 2026-12-24** (Current state above).
-  8. **C9, app repo: a half-written export stays: done 2026-12-24** (Current state above).
+  **1. An interview about syncing. Start here** (asked for by the user 2026-12-24; the `interview` skill, in a fresh session). Like the one of 2026-12-23: two agents
+     without the code play users and ask "what happens if" for three rounds, one agent with the code answers with file and line, the main session checks
+     the answers that matter. It changes no code.
+     - **Read first:** [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) (the last one, at build 26: how it was run, what it found, "Open" and "Disproved"),
+       DESIGN.md "Sync rules", "Two windows of one device", "Images in a sync run" and "Start over", and docs/LIMITS-AND-IDEAS.md (known limits are not findings).
+     - **Aim at what is new since build 26 and was never questioned:** two windows of one device (turns, Stop or another storage chosen in one of them); Start over with a
+       second device; signing in with another account; unfinished edits and replaced versions; "Delete permanently" across devices; photos after the text; an entry whose
+       day or time zone changes; devices on different builds; a phone that Android closes in the middle of a sync.
+     - **Evidence:** a failing test with the fake Dropbox or the store in memory (`src/storage/manager.test.ts`, `simulate.ts`), or a try in the pane on
+       `http://127.0.0.1:5173`. Never real Dropbox or the user's journal. Label each finding Confirmed, Read or Open, as in the last one.
+     - **Done when:** the findings are in a new `docs/SYNC-FINDINGS-<date>.md` with evidence, fix ideas and what the user must decide, and the ones worth fixing are
+       queued here in order. Then ask before fixing anything.
 
-  **Pushed as build 33 on 2026-12-24** (C1 to C8). Both apps are rebuilt from it, C9 included.
-  A window still on build 32 takes no turns, so C1 and C2 count once every window has the new build.
-  The minor notes at the end of that doc have no fix decided: ask first.
+  **2. The code review of 2026-12-24 is finished:** C1 to C9 are fixed, pushed and in build 33, web and apps ([docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). A window still
+     on an older build takes no turns, so C1 and C2 count once every window has build 33. The minor notes at the end of that doc have no fix decided: ask first.
 
-  **Then, queued by the user 2026-12-24, each in a fresh session:**
-  1. **A full code review: done 2026-12-24** (the fixes above).
-  2. **A new interview** (the `interview` skill; the user starts it). **Ask which part it should be about.** The last one was Dropbox sync at build 26
-     (docs/DROPBOX-SYNC-FINDINGS.md, all its problems handled since); new since then: Start over with a second device, unfinished edits, replaced versions.
+  **Then:**
   3. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
      page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
      `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
@@ -324,18 +322,18 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   2. **Share a photo into the app** from the phone's gallery (text sharing exists: `pwa-manifest.ts`; needs a look at what
      the service worker must do).
   3. **Photos on notes** (docs/LIMITS-AND-IDEAS.md): touches sync, so read `.claude/rules/data-safety.md` first.
-  4. **A new backup zip**: the newest is build 26 (2026-12-17), six builds behind.
+  4. **A new backup zip**: the newest is build 26 (2026-12-17), seven builds behind.
 
   Standing:
   - **O2 checked by the user on the website, 2026-12-23** (build 31, incognito, no Dropbox): text typed in a new entry was still
     there after Back and returning; for an edit they said "looks good". Which device was not said; not tried in the Android app
-    (still build 26, without the kept drafts).
+    (build 33 is installed there since 2026-12-24, with the kept drafts).
   - **Real Dropbox is untested since build 29** (check 55, the upload checksum), now in the apps too. The user skips the Dropbox checks (2026-12-23,
     worried about their files): don't press for them. Checks 44 to 59 can be done on the website now.
   - Smaller things seen are listed in the findings doc ("Smaller, also seen").
 
   Then the older list:
-  1. **Ask the user** (once, not pressing): whether they copied the build 26 `.exe` to their real copy. Export on the
+  1. **Ask the user** (once, not pressing): whether they copied the build 33 `.exe` to their real copy, and whether the phone (build 33) shows their entries, syncs and exports. Export on the
      Pixel: "Saves with right name" (2026-12-17).
   2. **Fix 10:** on hold: the user chose "leave it for later" (2026-12-17). Their app id edits stay uncommitted in the
      app repo; commit around them (stage with the committed package line / app id, as for `be3a5c5`). Don't raise it
@@ -569,3 +567,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: C9 fixed in the app repo (`510b13e`), committed locally, not pushed, not compiled. Next: push it and rebuild both apps from build 33 (ask first).
 - 2026-12-24: app repo pushed (`510b13e`) and both apps built as build 33 on the user's request (run 51634055145), checked and copied to `builds\`. Next: the user installs them and tries one export on the phone.
 - 2026-12-24: build 33 installed on the Pixel 9a on the user's request (over build 26, data kept); not opened yet. Next: the user opens it and tries one export.
+- 2026-12-24: Session wrapped up (C7 to C9 fixed; build 33 live, both apps built, installed on the Pixel; 930 tests pass; only notes commits are not pushed). Next: the sync interview, brief under Next steps.

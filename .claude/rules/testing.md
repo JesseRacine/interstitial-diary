@@ -23,6 +23,8 @@ paths:
   asked to sync in the middle of its own `startOver`.
   When most parts of `npm run simulate` stop at once, it is probably not a seed: 6,000 runs beside `npm test` did that (2026-12-24, much swap in use).
   Run it alone, 2,000 at a time.
+  Another project's tests in WSL slow it down just as much: with those running, 2,000 runs took longer than 110 seconds (81 alone). Look at `uptime` before
+  suspecting a hang, and try 100 runs.
 - `npm test` runs with `TZ=UTC`, but a plain `npx vitest run` uses the computer's own time zone: put `TZ=UTC` in front. Keep the suite lean: prefer table rows to many one-line tests; never trim the ones guarding entries and photos.
 - For anything that deletes or merges data, mutation-check the key test (see `data-safety.md`). When that is done in a copy of the repo
   under `scratch/`, delete the copy before `npm test`: vitest runs the copy's tests too, so its failures and counts get mixed in.
