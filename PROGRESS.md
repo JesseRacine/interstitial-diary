@@ -232,14 +232,24 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **Queued by the user, 2026-12-24** (S2, the lost photo and S1 are done; this one is left):
-  1. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
+  **Queued by the user, 2026-12-24, in this order** (fixes before the new feature):
+  1. **An erased photo can stay in storage.** "Delete permanently" (`noteErased`, looks in the folders of `day`, `fileDay` and `prevDay`) and "Photos of deleted
+     entries" (`unusedImages`, looks only in `day`'s, so it also misses `fileDay`: time zones around New Year), both in `src/storage/cleanup.ts`, do not
+     look in the folder of a year the entry was in before (S2). Read in the code only: first a failing test in `cleanup.test.ts`
+     (`npx vitest run src/storage/cleanup.test.ts`). Idea: also look in `otherYears` (`originals.ts`). **It deletes files:** only that exact photo, only when no
+     entry uses it; keep every rule in `.claude/rules/data-safety.md` and mutation-check them. The simulation does not check that erased photos are gone from storage: consider adding it.
+  2. **Deleted text can stay readable in another day's file.** An entry moved to another day while another device syncs or edits it, or when the sync breaks
+     off, can leave its old copy in the old day's file; once the entry is deleted, the app shows it as deleted but the text stays there until that file is next
+     rewritten (docs/LIMITS-AND-IDEAS.md "An old copy of an entry"). Found by the simulation. Start: `syncOnce` in `src/storage/sync.ts` (`seenIn`, `days`): a file it
+     has read that still holds an entry that is deleted or lives in another file should be rewritten; a failing test in `sync.test.ts` first. The
+     simulation allows for it in check 1 (`isLeftover`, `canBeLeft`) and in `moveDay`: take that out as far as the fix goes.
+  3. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
      page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
      `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
      `npm test`. **Not decided yet, ask before building:** Claude proposed the top 5 people and top 5 places, without events and plain tags; the user
      said "Not now" (2026-12-24), so it was not started.
 
-  The fixes above stay unpushed: the user said "Not now" to a push (2026-12-24).
+  After 1 and 2 also run `npm run simulate`. The fixes under Current state stay unpushed: the user said "Not now" to a push (2026-12-24).
 
   Proposed, not picked by the user (ask first):
   1. **Month review**, like the Week review (docs/LIMITS-AND-IDEAS.md).
@@ -247,9 +257,6 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      the service worker must do).
   3. **Photos on notes** (docs/LIMITS-AND-IDEAS.md): touches sync, so read `.claude/rules/data-safety.md` first.
   4. **A new backup zip**: the newest is build 26 (2026-12-17), five builds behind.
-  5. **Erased photos in an old year's folder** (seen while fixing S2, in the code only): "Delete permanently" and the cleanup of deleted entries' photos
-     look only in the entry's own year, so a photo left in another year's folder stays in storage. It deletes files: ask first, and a failing test first. Start: `noteErased` and `unusedImages` in
-     `src/storage/cleanup.ts`; `otherYears` in `originals.ts` knows where else to look.
 
   Standing:
   - **O2 checked by the user on the website, 2026-12-23** (build 31, incognito, no Dropbox): text typed in a new entry was still
@@ -474,3 +481,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: the photo lost after its file was deleted by hand: cause found and fixed, committed locally, not pushed. Next in the queue: S1 (ask the user first).
 - 2026-12-24: S1 fixed (endless rewriting between time zones), committed locally, not pushed. The user chose to leave the file alone. Next in the queue: "Mentioned together with" (ask first).
 - 2026-12-24: Session wrapped up (S2, the lost photo and S1 fixed; 887 tests pass; nothing pushed, the live site is still build 31). Next: "Mentioned together with", to be decided with the user.
+- 2026-12-24: the user wants fixes before the new feature. Queued: the erased photo that stays in storage, then deleted text left in another day's file, then "Mentioned together with".
