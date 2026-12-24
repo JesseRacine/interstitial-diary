@@ -59,7 +59,7 @@ src/
     retime.ts           editing an entry's time/date: retimedCreatedAt, isAllowedTime, retimeEntry (sets the local-only
                         `prevDay` that sync uses to rewrite the old day's file), datetime-local helpers
     (search/syntax.ts   SEARCH_SYNTAX: the search help table, shared by SearchBar and the Manual)
-    purge.ts            delete permanently: scrubEntry, restorable (the Deleted entries list), erasedMessage, purgedIds/parsePurged
+    purge.ts            delete permanently: scrubEntry, restorable (the Deleted entries list), erasedMessage, elsewhereNote, purgedIds/parsePurged
                         (`.meta/purged.json`); merge.ts takes the purged ids; manager.ts `purgeDeleted` orders the steps
     hooks.ts            useLive: a Dexie liveQuery as React state; useAutoGrow (a text box as tall as its wrapped text,
                         capped by CSS `max-height`; the entry box uses it)

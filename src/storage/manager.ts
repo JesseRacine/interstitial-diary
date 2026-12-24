@@ -523,6 +523,23 @@ export async function removeImagesOfDeletedEntries(approved: string[]): Promise<
   return result
 }
 
+/**
+ * Storages this device synced with before, other than the one in use now: files of the journal can still be there. By the time
+ * of the last sync, not only by the day files it left: there are none when every entry was deleted. The same module with
+ * another account or folder counts as the one in use (docs/LIMITS-AND-IDEAS.md).
+ */
+async function usedBefore(): Promise<string[]> {
+  const ids = new Set((await db.meta.where('key').startsWith(lastSyncKey('')).primaryKeys()).map((k) => String(k).slice(lastSyncKey('').length)))
+  for (const k of await db.meta.where('key').startsWith(syncKey('')).primaryKeys()) {
+    const id = String(k).slice(syncKey('').length)
+    if (await syncedBefore(id)) ids.add(id)
+  }
+  return [...ids].filter((id) => id !== state.backendId && backendById(id)).sort()
+}
+
+/** The names of those storages, for the warning at "Delete permanently". */
+export const storagesBefore = async (): Promise<string[]> => (await usedBefore()).map((id) => backendById(id)!.name)
+
 export interface PurgeResult {
   erased: number // entries
   photosLeft: number // photos the storage did not let go of yet: every sync tries again
@@ -533,6 +550,7 @@ export interface PurgeResult {
  * (see lib/purge.ts). Order matters: the deletion is synced first (so the tombstone is in storage), then the entries' photos
  * are written down (afterwards nothing would name them), then the entries are scrubbed and their photos leave this device,
  * in one transaction, and last the photo files leave the storage. When that breaks off, every later sync goes on with it.
+ * They are written down for the storages used before too: the first sync after connecting one again removes them there.
  * A photo another entry (live or still restorable) uses stays. Throws, erasing nothing, when the storage can't be reached.
  * Can't be undone (call only after the user confirmed).
  */
@@ -545,11 +563,11 @@ export async function purgeDeleted(ids: string[]): Promise<PurgeResult> {
     const wanted = new Set(ids)
     const target = (await entriesWithOldPhotos()).filter((e) => wanted.has(e.id) && e.deleted && !e.purged && !(synced && e.dirty))
     if (!target.length) return { erased: 0, photosLeft: 0 }
-    const images = id ? imagesFor(id) : null
-    if (images) await noteErased(images.erase, target)
+    for (const place of [...(id ? [id] : []), ...(await usedBefore())]) await noteErased(imagesFor(place).erase, target)
     for (const e of target) dropEdit(e.id) // an unfinished edit holds the same text, and would keep its photos here
     const erased = await purgeLocal(target.map((e) => e.id), synced)
-    if (!from || !id || !images) return { erased, photosLeft: 0 }
+    if (!from || !id) return { erased, photosLeft: 0 }
+    const images = imagesFor(id)
     const confirmed = new Set(await getMeta<string[]>(imagesKey(id), []))
     const r = await erasePhotos(images.erase, dexieLocal.snapshot, from, confirmed)
     await setMeta(imagesKey(id), [...r.confirmed])

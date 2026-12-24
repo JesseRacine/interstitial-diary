@@ -15,7 +15,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 33 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 954 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 959 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-24** (both repos, build 32; C1 to C9 are fixed since): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
 - **C9 fixed, 2026-12-24, app repo `510b13e`, pushed, in the build 33 apps.** When closing an export file fails in the Android app, `finish()` in
@@ -318,15 +318,19 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   changed?" check would have skipped the retry until something else changed; now a full sync follows while photos are left. Failing-then-passing tests, mutation-checked.
   `npm run simulate`: 2,000 runs, 1 failed, the known seed 1798137478 (see N4). In the pane on 127.0.0.1:5173 with "Files inside this browser" and a deletion made to fail: the message, phone
   width, and an ordinary sync finishing it. Not tried with real Dropbox, on two real devices or in the native apps.
+- **N5 fixed, 2026-12-24, not pushed** (959 tests). "Delete permanently" after Stop, or with another storage in use: the photos are written down for the storage used before too, and the
+  first sync after connecting it again removes them there. Until then the question and the message say that a copy can still be there and on other devices (`usedBefore` in
+  `storage/manager.ts`, `elsewhereNote` in `lib/purge.ts`; DESIGN.md "Delete permanently"). It warns, it does not refuse. Failing-then-passing tests, mutation-checked. The simulation now
+  also erases between Stop and connecting again; `npm run simulate`: 2,000 runs, 0 failed (the known seed 1798137478 still fails, see N4). In the pane on 127.0.0.1:5173 with "Files inside this
+  browser": question, message, phone width, and the photo gone after connecting again. Not tried with real Dropbox, on two real devices or in the native apps.
+  What is left: docs/LIMITS-AND-IDEAS.md (another account or folder of the same kind).
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **1. Fix what the sync interview found. Start here with N5** (all queued by the user, 2026-12-24; N1, N2, N3 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
+  **1. Fix what the sync interview found. Start here with N4** (all queued by the user, 2026-12-24; N1, N2, N3, N5 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
      Failing tests, same ids: [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt) (its top says how to run them; move each into the real test file with its fix). The approaches are Claude's
      recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
      Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
-     1. to 4. **N1, N11, N2 and N3: done, not pushed** (see Current state). A push would be build 34: ask first, and raise `BUILD_NUMBER`.
-     5. **N5 (say first)** Erasing after Stop leaves photos in Dropbox. Keep the list of photos for the storage used before, and say in `DeletedEntriesCard.tsx` that Dropbox and the other devices still have the entry until this
-        device is connected again. Warn, not refuse: someone who left Dropbox for good must still be able to erase here.
+     1. to 5. **N1, N11, N2, N3 and N5: done, not pushed** (see Current state). A push would be build 34: ask first, and raise `BUILD_NUMBER`.
      6. **N4** A photo taken out of an entry before the erase stays in Dropbox. First: old versions' photos in `noteErased` (test N4). Then **(say first)**: remember on the device which photos an entry used to have (test N4b).
         Perhaps related, found by the simulation 2026-12-24, not looked into: seed 1798137478, `.thumbs/0000000000000002.webp was deleted for good, but is still in storage`. From the
         steps it looks like two entries had the photo: one was erased, and the other lost the photo later. Not caused by N1 (build 33's code fails it too).
@@ -611,3 +615,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: N2 fixed (unsent writing in an entry erased elsewhere is kept, and the app asks). 945 tests pass, not pushed. Next: N3.
 - 2026-12-24: Session wrapped up (N1, N11 and N2 fixed, 945 tests pass; ten code and notes commits plus this one not pushed, build 33 is live). Next: N3, its starting point is under Next steps.
 - 2026-12-24: N3 fixed (an erase that breaks off goes on by itself, and "nothing was erased" is only said when true). 954 tests pass, not pushed. Next: N5 (say first).
+- 2026-12-24: N5 fixed (erasing after Stop is finished when the storage is connected again, and the app warns until then). 959 tests pass, not pushed. Next: N4.

@@ -30,6 +30,13 @@ export function erasedMessage(erased: number, photosLeft: number, storage: strin
   return `${done} ${photos} could not be removed from ${storage ?? 'your storage'} yet. The app tries again at every sync until ${they} gone.`
 }
 
+/** For the question and the message of "Delete permanently": `before` are the storages used before, which are out of reach now. */
+export function elsewhereNote(before: readonly string[]): string {
+  if (!before.length) return ''
+  const [them, again] = before.length === 1 ? ['it', 'it again'] : ['them', 'each of them again']
+  return `A copy can still be in ${before.map((n) => `“${n}”`).join(' and ')}, and on any other devices that use ${them}, until you connect this device to ${again}.`
+}
+
 /** Parse purged.json: a JSON array of id strings; anything else (damaged, not ours) counts as an empty list. */
 export function parsePurged(text: string | null): string[] {
   if (!text) return []

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Entry, makeEntry } from './entry'
 import { merge } from './merge'
-import { erasedMessage, parsePurged, purgedIds, restorable, scrubEntry } from './purge'
+import { elsewhereNote, erasedMessage, parsePurged, purgedIds, restorable, scrubEntry } from './purge'
 
 const IMG = { hash: '3f9a2c1b7d04e8aa', ext: 'jpg', w: 640, h: 480 }
 const deleted = (id: string, text: string, createdAt: number): Entry => ({ ...makeEntry(text, createdAt, id), deleted: 1 })
@@ -42,6 +42,13 @@ describe('purged ids', () => {
     [2, 4, 'Erased 2 entries for good. 4 photos could not be removed from Dropbox yet. The app tries again at every sync until they are gone.'],
   ])('erasedMessage: %i erased, %i photos left', (erased, left, text) => {
     expect(erasedMessage(erased, left, 'Dropbox')).toBe(text)
+  })
+
+  it('elsewhereNote names the storages used before, and is empty without any', () => {
+    expect(elsewhereNote([])).toBe('')
+    expect(elsewhereNote(['Dropbox'])).toBe('A copy can still be in “Dropbox”, and on any other devices that use it, until you connect this device to it again.')
+    expect(elsewhereNote(['Dropbox', 'Folder on this computer'])).toBe(
+      'A copy can still be in “Dropbox” and “Folder on this computer”, and on any other devices that use them, until you connect this device to each of them again.')
   })
 
   it('parsePurged accepts a list of strings and treats anything else as empty', () => {

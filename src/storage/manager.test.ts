@@ -1268,6 +1268,71 @@ describe('manager: delete permanently', () => {
     })
   })
 
+  describe('erased after Stop, or while another storage is in use (N5)', () => {
+    const PATH = '2026/images/aaaaaaaaaaaaaaaa.jpg'
+    /** e1 with a photo went to the cloud storage, perhaps its deletion too; then Stop. */
+    async function stopped(deletionSent: boolean) {
+      const store = await connectedWith([])
+      await dbm.db.blobs.put({ hash: PHOTO.hash, blob: new Blob(['a']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 1 })
+      await dbm.db.entries.put(makeEntry('secret', DAY, 'e1', [PHOTO]))
+      await m.syncNow({ force: true })
+      expect(store.blobs.has(PATH)).toBe(true)
+      if (deletionSent) { await dbm.deleteEntry('e1'); await m.syncNow({ force: true }) }
+      await m.disconnect()
+      if (!deletionSent) await dbm.deleteEntry('e1')
+      return store
+    }
+    const signInAgain = async () => {
+      await startedSignIn()
+      await load(`${APP}?code=A1&state=s`)
+      await m.initStorage()
+      await m.syncNow({ force: true })
+    }
+    const nothingLeft = (store: MemStore) => {
+      expect([...store.blobs.keys()]).toEqual([])
+      expect(JSON.stringify([...store.files.values()])).not.toContain('secret')
+      expect(JSON.parse(store.files.get('.meta/purged.json')!.content)).toEqual(['e1'])
+    }
+
+    it.each([true, false])('once connected again, text and photo leave the storage (deletion sent before Stop: %s)', async (sent) => {
+      const store = await stopped(sent)
+      expect(await m.storagesBefore()).toEqual(['Cloud'])
+      expect(await m.purgeDeleted(['e1'])).toEqual({ erased: 1, photosLeft: 0 })
+      expect(await dbm.db.blobs.count()).toBe(0)
+      await signInAgain()
+      nothingLeft(store)
+      expect(await dbm.getMeta('erase:cloud', null)).toBeNull()
+      expect(await m.storagesBefore()).toEqual([])
+    })
+
+    it('the same when a folder is in use meanwhile; both storages lose the photo', async () => {
+      const store = await stopped(true)
+      await m.connect('local')
+      const folder = h.stores['local:L']
+      folder.blobs.set(PATH, new Blob(['a']))
+      expect(await m.storagesBefore()).toEqual(['Cloud'])
+      expect(await m.purgeDeleted(['e1'])).toEqual({ erased: 1, photosLeft: 0 })
+      expect(folder.blobs.size).toBe(0)
+      expect(store.blobs.has(PATH)).toBe(true) // out of reach for now
+      await signInAgain()
+      nothingLeft(store)
+      expect(await m.storagesBefore()).toEqual(['Local'])
+    })
+
+    it('a photo that another device’s entry uses by then stays in the storage', async () => {
+      const store = await stopped(true)
+      await m.purgeDeleted(['e1'])
+      const now = DAY + 60_000
+      store.files.set('2026/2026-11-08.md', {
+        content: `# x\n\n## 09:01 <!-- id:e2 created:${now} updated:${now} -->\ntheirs\n\n![](images/${PHOTO.hash}.jpg)\n`, rev: 'other-device',
+      })
+      await signInAgain()
+      expect((await row('e2'))!.images).toHaveLength(1)
+      expect(store.blobs.has(PATH)).toBe(true)
+      expect(await dbm.getMeta('erase:cloud', null)).toBeNull()
+    })
+  })
+
   it('without a storage the photos on this device go right away, except those another entry uses', async () => {
     await load()
     await m.initStorage()

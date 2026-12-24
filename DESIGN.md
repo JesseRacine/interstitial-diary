@@ -408,8 +408,11 @@ unchanged) and lists its id in `.meta/purged.json`. Order, so nothing can come b
 A photo a live entry or a restorable deleted entry still uses stays. **Step 4 may fail or break off** (N3, 2026-12-24): what is left
 stays on the list, the message says how many photos could not be removed yet, and every sync goes on until they are gone (while
 some are left, a check never ends after the cheap "anything changed?" question). "Nothing was erased" is said only when step 1 fails (no
-access, no connection, storage full) or the storage was changed in another window, and then it is true. With no storage connected there is
-no list: what is in a storage used before stays there (N5 in [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md)).
+access, no connection, storage full) or the storage was changed in another window, and then it is true. **A storage used before** (after Stop,
+or with another storage in use; N5, 2026-12-24) can't be reached. The photos go on its list too (`usedBefore` in `manager.ts`: there was a
+sync with it once), so the first sync after connecting it again removes them, and the entry's id reaches `purged.json` then. Until
+then the question and the message say that a copy can still be there and on other devices (`elsewhereNote`). It warns and does not refuse:
+someone who left a storage for good must still be able to erase here.
 Other devices read `purged.json` at their next sync and scrub their copy (a tombstone alone leaves a deleted entry's
 text on the device that holds it). Their photos go too (2026-12-23, `storage/cleanup.ts`):
 - photos of an entry on the list are not sent any more (`pushImages` reads `purged.json` when it has something to send);

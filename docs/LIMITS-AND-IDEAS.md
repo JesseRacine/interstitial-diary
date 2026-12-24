@@ -101,6 +101,9 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - "Delete permanently" removes the entry's photos on every device that syncs afterwards. If a device that is offline has the
   same photo on another entry that has not synced yet, and had sent that photo before, it does not notice that the file is
   gone (as with a photo file deleted by hand). Photos left behind by an erase before 2026-12-23 are not looked for.
+- "Delete permanently" after Stop is finished when the storage is connected again (N5, 2026-12-24). It remembers the kind of storage, not which account
+  or folder: after changing to **another Dropbox account or another folder**, erasing gives no warning about the old one, and photos still
+  to be removed there are looked for in the new one instead. Back in the old one they stay. The entry itself is still erased there.
 - Photo files are only ever deleted by "Photos of deleted entries" and "Delete permanently". A photo removed from a *live* entry (lightbox
   "Remove") keeps its file, and the cleanup only knows entries deleted on (or synced to) this device, so such files stay.
 - "Photos of deleted entries" syncs first and refuses to run if that sync fails; with no storage connected it only

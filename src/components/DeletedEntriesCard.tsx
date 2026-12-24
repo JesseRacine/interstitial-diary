@@ -3,8 +3,8 @@ import { db, restoreEntry } from '../lib/db'
 import { clockLabel } from '../lib/clock'
 import { entryImages, shortDayLabel } from '../lib/entry'
 import { useLive } from '../lib/hooks'
-import { erasedMessage, restorable } from '../lib/purge'
-import { purgeDeleted, useStorage } from '../storage/manager'
+import { elsewhereNote, erasedMessage, restorable } from '../lib/purge'
+import { purgeDeleted, storagesBefore, useStorage } from '../storage/manager'
 
 const PHRASE = 'DELETE FOREVER'
 
@@ -15,6 +15,7 @@ const PHRASE = 'DELETE FOREVER'
 export function DeletedEntriesCard() {
   const s = useStorage()
   const deleted = useLive(async () => restorable(await db.entries.filter((e) => !!e.deleted).toArray()), [], [])
+  const elsewhere = elsewhereNote(useLive(storagesBefore, [s.backendId], []))
   const [confirming, setConfirming] = useState<string | 'all' | null>(null) // an entry id, or all of them
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,7 +32,7 @@ export function DeletedEntriesCard() {
     try {
       const { erased, photosLeft } = await purgeDeleted(ids)
       close()
-      setMessage(erasedMessage(erased, photosLeft, storage))
+      setMessage([erasedMessage(erased, photosLeft, storage), erased ? elsewhere : ''].filter(Boolean).join(' '))
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e))
     } finally {
@@ -49,6 +50,7 @@ export function DeletedEntriesCard() {
     <>
       <strong>This can’t be undone.</strong> The text and photos are erased{storage ? <> here and, at their next sync, on your other devices</> : ' from this device'}.
       {s.backendId === 'dropbox' ? ' Dropbox may keep older versions of its files for about 30 days (dropbox.com > Deleted files).' : ''}
+      {elsewhere && ` ${elsewhere}`}
       {storage ? ' Open the app once on your other devices first, so they have this version.' : ''}
     </>
   )

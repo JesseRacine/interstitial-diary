@@ -1,6 +1,6 @@
 # Sync interview: findings (2026-12-24, build 33)
 
-_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1, N2, N3 and N11 are fixed; the rest is not yet. The
+_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1, N2, N3, N5 and N11 are fixed; the rest is not yet. The
 interview before this one: [DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)._
 
 **How it was found:** two agents without the code played users (an unlucky traveler, a careful PC user who erases things) and
@@ -64,6 +64,8 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
   remove those with it. **Decide** whether the second is wanted, or a line in the warning.
 
 ### N5. Erasing after "Stop" leaves things in Dropbox
+- **Fixed 2026-12-24**: the photo list is kept for that storage, and the app warns (DESIGN.md "Delete permanently"). What is left, another account of the
+  same storage: LIMITS-AND-IDEAS.md.
 - **What:** delete an entry (synced), press Stop, then "Delete permanently". The app says "Erased 1 entry for good." After connecting again the
   photos stay in Dropbox for ever: this device has forgotten them, and the entry is in no day file any more. (Another device that still has the
   entry does remove them.)

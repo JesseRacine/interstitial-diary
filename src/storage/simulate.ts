@@ -670,10 +670,12 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
     else if (dice < 0.965) await putBackOlder(d)
     else if (dice < 0.975) await editByHand(d)
     else if (dice < 0.98) {
-      await on(d, async () => {
-        await d.manager.disconnect()
-        await d.manager.connect(backend.id)
-      })
+      await on(d, () => d.manager.disconnect())
+      if (chance(0.5)) {
+        await eraseOn(d)
+        saw('erased while stopped')
+      }
+      await on(d, () => d.manager.connect(backend.id))
       note(`${d.name} connected again`)
     } else if (dice < 0.986) await startOverOn(d)
     else if (dice < 0.989) await removePhotoByHand(d)
