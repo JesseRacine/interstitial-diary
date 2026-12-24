@@ -6,11 +6,12 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 
 ## Current state
 
-- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 31** (pushed 2026-12-23 as `e31bf27`:
+- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 32** (pushed 2026-12-24 as `e393777`:
+  the sync and photo fixes of 2026-12-24, listed below; deploy run 51611195186 green, the live script shows 32). Build 31 (`e31bf27`, 2026-12-23:
   notes fold under one line; deploy run 51498783280 green, the live script has it). Build 30 (`fc601ac`, 2026-12-23) had
   text before photos (O3), O4 and the start-over marker, tag rename in deleted entries, "Photo hasn't arrived", unsaved new notes;
   (`BUILD_NUMBER` in `src/build.ts`). Build 29 (`b8f6dd7`, 2026-12-23) had O1. Build 28 (`595c252`, 2026-12-23) had R4 to R7. Build 27 (`baa3daa`, 2026-12-23) had F1 to F4 and R1 to R3. Build 26 (`41beb1e`, 2026-12-17) had the Android export save. Build 25
-  (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 31 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+  (`0ffc376`) had seven review fixes. The native apps are build 32 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 902 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
@@ -49,7 +50,10 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   - Also seen, not in the list: renaming a tag skipped deleted entries, so restoring one brought the old tag back. **Fixed
     2026-12-23, pushed in build 30** (`renameTag` in `lib/db.ts`; tests, and tried on the Tags page in the pane on
     127.0.0.1:5173). Only on the device where the rename is done (docs/LIMITS-AND-IDEAS.md).
-- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `be3a5c5`): now **build 26** (app run 50207510918,
+- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `be3a5c5`): now **build 32** (2026-12-24, app run 51611210038 from web `e393777`, all jobs
+  green; the bundle shows 32). `.exe` 6,297,088 bytes and APK 10,320,575 copied to `builds\`; the `.exe` started from a scratch copy (own empty
+  `journal-data`) and closed. The APK has the same signature and app id as build 26, so it installs over it; **not installed on the Pixel, and the `.exe`
+  not copied to the user's real Windows copy: both are the user's.** Before it: build 26 (app run 50207510918,
   2026-12-17, all jobs green, so the new Kotlin and Rust compile; the bundle shows Build 26 and has `InterstitialSaver`).
   APK 10,308,287 bytes and `.exe` 6,321,152 copied to `builds\`; the `.exe` started from a scratch copy (window
   "Interstitial Diary", its own `journal-data`, no `.write-test` left behind), then closed and deleted. **Installed on
@@ -186,7 +190,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Notes fold under one line, 2026-12-23, pushed in build 31.** "📝 3 notes ▸" on a person's or place's
   page, folded at the start with 3 or more (`NotesSection.tsx`; DESIGN.md "Notes on people, places and restaurants"). Tried in the pane on
   127.0.0.1:5173 (phone width dark, desktop light); no component tests in this repo.
-- **Sync simulation, 2026-12-24, committed locally (`7f13832`), not pushed** (tests only, no app code changed; asked for by the user, idea from LogNotes). Up to 4 devices at random on
+- **Sync simulation, 2026-12-24, pushed with build 32 (`7f13832`)** (tests only, no app code changed; asked for by the user, idea from LogNotes). Up to 4 devices at random on
   the real manager and database, checked against a separate account of what was typed (`storage/simulate.ts`, rules in
   `.claude/rules/testing.md`). 40 runs in `npm test`, thousands with `npm run simulate`. Broke 13 safeguards on purpose: all caught. It does
   not cover: the screens, unsaved drafts, folders that a sync app delivers late, a switch between storages, the native apps, the real Dropbox.
@@ -197,7 +201,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   **S4.** the old journal comes back when another device syncs just while Start over is emptying the storage: **fixed 2026-12-24, see below**.
   Last round: 5,000 new seeds, none failed. An odd failure in a big batch can still be the simulation's own account (most were, while
   it was built); some rounds of 5,000 had one to three. It makes no exception for S1 to S4 any more.
-- **S3 fixed, 2026-12-24, committed locally, not pushed** (852 tests). Before a full photo is dropped to make room, the storage is now
+- **S3 fixed, 2026-12-24, pushed in build 32** (852 tests). Before a full photo is dropped to make room, the storage is now
   also asked when only an older version uses it; if the file is gone, this device keeps its copy and sends it when that version is
   brought back (`trimOriginals` in `storage/manager.ts`). The allowance is out of `simulate.ts`; seed 19000507 passes. Of 12,000 new runs one failed,
   **seed 1798120583, also without the fix, not S3**: a false alarm, corrected the same day. A device followed a Start over while an edit
@@ -205,70 +209,70 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   `openEdits.ts`, as the app does, and a test in `manager.test.ts` shows that the app keeps and sends that photo. With the safeguard taken
   out, the test and the seed fail. 5,250 runs after that, that seed included: none failed.
   Nothing to see in the pane; not tried with real Dropbox, two real devices or in the native apps.
-- **S4 fixed, 2026-12-24, committed locally, not pushed** (865 tests). Start over puts a note in the storage before it empties it; a device that syncs
+- **S4 fixed, 2026-12-24, pushed in build 32** (865 tests). Start over puts a note in the storage before it empties it; a device that syncs
   meanwhile waits ("Another device is starting over") instead of sending the old journal again (DESIGN.md "Start over"; docs/DECISIONS.md).
   A note left by a crash is believed for 10 minutes. Eight safeguards broken on purpose, all caught. The simulation now lets a device sync right after every
   emptying; without the note 35 of 300 runs fail. Of 3,000 new runs one failed, **seed 1798122400: not S4**, the old code fails the
   same way (docs/LIMITS-AND-IDEAS.md, a photo file deleted by hand). `npm test` now uses seeds 41 to 80, which cover all rare situations. Tried in the pane on
   127.0.0.1:5173 with a throwaway folder (phone width, dark): the pill, the text in Settings, nothing sent, "Saved" after 10 minutes. Not tried with real Dropbox, two real
   devices or in the native apps. **Every device needs this build before anyone starts over.**
-- **S2 fixed, 2026-12-24, committed locally, not pushed** (873 tests). When a photo is not in its entry's year folder, the viewer now also looks in the
+- **S2 fixed, 2026-12-24, pushed in build 32** (873 tests). When a photo is not in its entry's year folder, the viewer now also looks in the
   other years (`otherYears` in `storage/originals.ts`, `loadOriginal` in `manager.ts`; DESIGN.md "Images in a sync run"); nothing is moved or deleted. When
   storage stops answering it gives up at once instead of trying every year. The allowance is out of `simulate.ts`: its last check now opens every
   photo with the app's own `loadOriginal`. Without the fix 10 of 400 runs fail, with it none. Of 2,000 new runs one failed: seed 1798122400, the known one, fixed right after (below).
   Still open: docs/LIMITS-AND-IDEAS.md. Not tried in the pane, with real Dropbox, on two real devices or in the native apps.
-- **Lost photo after its file was deleted by hand: fixed 2026-12-24, committed locally, not pushed** (877 tests; seed 1798122400). Cause: a device that had
+- **Lost photo after its file was deleted by hand: fixed 2026-12-24, pushed in build 32** (877 tests; seed 1798122400). Cause: a device that had
   taken the photo out of its entry had nothing left that named it, and then took it as "in storage" without asking, so making room dropped the last full
   copy; another device then brought the photo back from an older version. Now storage is asked at the paths this device confirmed earlier (`isStored` in
   `storage/originals.ts`); if the file is gone the copy stays, and is sent when an entry has the photo again. That is one more storage request in a sync, so
   every seed is now another run; the old run, repeated with that request kept out of the random choices, passes. 2,000 new runs: none failed. Not tried in
   the pane, with real Dropbox, on two real devices or in the native apps.
-- **S1 fixed, 2026-12-24, committed locally, not pushed** (887 tests). A day file is left alone when only the times in its headings differ (the user's
+- **S1 fixed, 2026-12-24, pushed in build 32** (887 tests). A day file is left alone when only the times in its headings differ (the user's
   choice; `sameDayFile` in `lib/markdown.ts`, used in `sync.ts`; DESIGN.md "File format"). A real change is still written, once. The simulation's exception is
   gone, and its check is stricter: at the end nobody may write any file, for without that it did not notice when the fix was taken out (now most runs
   fail then). 2,000 new runs: none failed. The Manual has a few words about it, not looked at in the pane. Not tried with real Dropbox, two real devices or
   in the native apps. It stops as soon as one of the two devices has the fix (reasoned, not tested).
-- **Erased photo left in another year's folder: fixed 2026-12-24, committed locally, not pushed** (896 tests). "Delete permanently" (on this
+- **Erased photo left in another year's folder: fixed 2026-12-24, pushed in build 32** (896 tests). "Delete permanently" (on this
   device and on the others) and "Photos of deleted entries" now look for the photo in every year folder the viewer would try (`inEveryYear` in
   `storage/cleanup.ts`, with `otherYears`; DESIGN.md "Delete permanently"). It deletes only that exact photo, and only when no entry uses it; six safeguards
   broken on purpose, all caught. It costs a few more storage requests for each photo removed. The simulation now checks that erased photos are gone
   from storage: without the fix 1 of 2,000 runs fails, with it none of 2,000, that seed included. What is left: docs/LIMITS-AND-IDEAS.md. Not tried in the pane, with real
   Dropbox, on two real devices or in the native apps.
-- **Old copy of an entry in another day's file: fixed 2026-12-24, committed locally, not pushed** (902 tests). Cause: a sync only rewrote the files it
+- **Old copy of an entry in another day's file: fixed 2026-12-24, pushed in build 32** (902 tests). Cause: a sync only rewrote the files it
   had just read, so when an entry turned out to be moved or deleted, a file that had not changed kept the old copy, readable also after a deletion. Now
   the file this device had the entry in is rewritten too; and when the entry was changed here during that sync, the file is read again at the next
   (`sync.ts`, `applySynced` returns what it skipped; DESIGN.md "Sync rules"). The simulation's exception for these copies is gone: every entry must be in
   exactly one file. Before the fix 2 of 2,000 runs failed that, with it none of those, nor of 6,000 new ones. A false alarm in the simulation ("Delete
   permanently" refused during a start-over) is corrected too. Copies left behind earlier are not looked for (docs/LIMITS-AND-IDEAS.md). Not tried in the
   pane, with real Dropbox, on two real devices or in the native apps.
-- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S1 (`0178f3e`), S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`), lost photo (`aaacb11`), erased
-  photo (`99b9e60`) and old copy (`35d1b96`) fixes change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **Queued by the user, 2026-12-24** (the two fixes that came before it are done, see Current state):
-  1. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
+  **Queued by the user, 2026-12-24, each in a fresh session, in this order:**
+  1. **A full code review** of both repos, as on 2026-12-17 ("Code review" under Current state; that one was at build 24, its ten findings are listed
+     there, so don't report them again). Most of what is new since then is in `src/storage/`, `src/lib/db.ts`, `openEdits.ts`, `newNotes.ts`,
+     `versions.ts`. Known limits are in docs/LIMITS-AND-IDEAS.md. Only report first; the user picks what to fix. Leave the
+     user's uncommitted app id edits in the app repo alone.
+  2. **A new interview** (the `interview` skill; the user starts it). **Ask which part it should be about.** The last one was Dropbox sync at build 26
+     (docs/DROPBOX-SYNC-FINDINGS.md, all its problems handled since); new since then: Start over with a second device, unfinished edits, replaced versions.
+  3. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
      page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
      `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
      `npm test`, then look at it in the pane (docs/TESTING-IN-PANE.md). **Ask before building:** Claude proposed the top 5 people and top 5 places, without
      events and plain tags. The user said "Not now" earlier on 2026-12-24; asked again after the two fixes, they wrapped up without answering.
-
-  The fixes under Current state stay unpushed: the user said "Not now" to a push (2026-12-24). It would be build 32.
 
   Proposed, not picked by the user (ask first):
   1. **Month review**, like the Week review (docs/LIMITS-AND-IDEAS.md).
   2. **Share a photo into the app** from the phone's gallery (text sharing exists: `pwa-manifest.ts`; needs a look at what
      the service worker must do).
   3. **Photos on notes** (docs/LIMITS-AND-IDEAS.md): touches sync, so read `.claude/rules/data-safety.md` first.
-  4. **A new backup zip**: the newest is build 26 (2026-12-17), five builds behind.
+  4. **A new backup zip**: the newest is build 26 (2026-12-17), six builds behind.
 
   Standing:
   - **O2 checked by the user on the website, 2026-12-23** (build 31, incognito, no Dropbox): text typed in a new entry was still
     there after Back and returning; for an edit they said "looks good". Which device was not said; not tried in the Android app
     (still build 26, without the kept drafts).
-  - **App rebuild: on hold.** The user skips the Dropbox checks (2026-12-23, worried about their files): don't press for them.
-    Claude's advice was to rebuild after check 55, so the apps don't get the checksum before the real Dropbox has
-    accepted it; rebuild only when the user asks, and say that 55 is untested. The native apps are still build 26 and have none of the fixes of builds 27 to 31. App repo,
-    `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md. Checks 44 to 59 can be done on the website now.
+  - **Real Dropbox is untested since build 29** (check 55, the upload checksum), now in the apps too. The user skips the Dropbox checks (2026-12-23,
+    worried about their files): don't press for them. Checks 44 to 59 can be done on the website now.
   - Smaller things seen are listed in the findings doc ("Smaller, also seen").
 
   Then the older list:
@@ -358,7 +362,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 31 (`e31bf27`, 2026-12-23); everything after it is local (17 commits on 2026-12-24, fixes included). App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 32 (`e393777`, 2026-12-24); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -488,3 +492,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: fixed: an erased photo could stay in another year's folder in storage. Committed locally, not pushed. Next in the queue: deleted text left in another day's file.
 - 2026-12-24: fixed: a deleted or moved entry's text could stay in another day's file. Committed locally, not pushed. Next in the queue: "Mentioned together with" (ask first).
 - 2026-12-24: Session wrapped up (the erased photo and the old copy fixed; 902 tests pass; nothing pushed, the live site is still build 31). Next: "Mentioned together with", to be decided with the user.
+- 2026-12-24: pushed as build 32 on the user's request (`e393777`, deploy green), and both apps built from it (run 51611210038) and copied to `builds\`. The user's plan: a full code review, then a new interview, each in a fresh session.
