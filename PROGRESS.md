@@ -16,8 +16,12 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 930 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
-- **Code review, 2026-12-24** (both repos, build 32; C1 to C8 are fixed since, the rest is open): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
+- **Code review, 2026-12-24** (both repos, build 32; C1 to C9 are fixed since): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
+- **C9 fixed, 2026-12-24, app repo `510b13e`, committed locally, not pushed and not built.** When closing an export file fails in the Android app, `finish()` in
+  `MainActivity.kt` now deletes the half-written file itself (it forgot which file it was before `abort()` could). Only read through: there are no Kotlin
+  tools here and no tests in that repo, so the first build in Actions shows whether it compiles, and the failure itself was never seen on a phone. The
+  user's app id edits are still uncommitted and are not in this commit.
 - **C8 fixed, 2026-12-24, pushed in build 33** (930 tests). Deleting, restoring, changing photos or a note, renaming an event and Star / Done / Track again
   each read and write the entry in one transaction (`lib/db.ts`), so a version that a sync brings in at that moment is no longer overwritten unseen: the sync is
   told it was not taken and merges it at the next one. Reproduced first: a test per function has `applySynced` land right after the read; all six failed before
@@ -286,7 +290,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **First: the fixes from the code review of 2026-12-24** (queued by the user; where, proof and fix idea of each:
-  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C8 are done, C9 (app repo) is next. One per turn, in this order:
+  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C9 are done; next: push the app repo and rebuild both apps (ask first). One per turn, in this order:
   1. **C1: two windows syncing at once: done 2026-12-24** (Current state above).
   2. **C2: Stop in one window does not stop another: done 2026-12-24** (Current state above).
   3. **C3: a photo pasted or dropped while writing a Note is lost: done 2026-12-24** (Current state above).
@@ -294,9 +298,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   5. **C5 and C6, small screen bugs: done 2026-12-24** (Current state above).
   6. **C7: the same new photo twice in one batch: done 2026-12-24** (Current state above).
   7. **C8: a sync landing at the same instant can be overwritten: done 2026-12-24** (Current state above).
-  8. **C9, app repo:** delete a half-written export (`MainActivity.kt`; leave the user's uncommitted app id edits out of the commit). Can only be built in Actions.
+  8. **C9, app repo: a half-written export stays: done 2026-12-24, not built yet** (Current state above).
 
-  **Pushed as build 33 on 2026-12-24** (C1 to C8). Still to do, ask first: rebuild both apps from it (docs/PUSHING.md), best after C9 so one build has everything.
+  **Pushed as build 33 on 2026-12-24** (C1 to C8). Still to do, ask first: rebuild both apps from it (docs/PUSHING.md), C9 included.
   A window still on build 32 takes no turns, so C1 and C2 count once every window has the new build.
   The minor notes at the end of that doc have no fix decided: ask first.
 
@@ -557,3 +561,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: C7 fixed (the same new photo twice in one batch); committed locally, not pushed. Next: C8.
 - 2026-12-24: C8 fixed (a sync landing while an entry is changed); committed locally, not pushed. Next: C9 in the app repo, or push as build 33.
 - 2026-12-24: pushed as build 33 on the user's request (`fae197d`, C1 to C8, deploy green, live script shows 33). The apps are still build 32. Next: C9, then rebuild the apps (ask first).
+- 2026-12-24: C9 fixed in the app repo (`510b13e`), committed locally, not pushed, not compiled. Next: push it and rebuild both apps from build 33 (ask first).
