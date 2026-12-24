@@ -38,7 +38,7 @@ Node, npm and git exist **only in WSL**; ask before installing anything on Windo
 
 ## Gotchas
 - `$` and quotes in `wsl ... bash -ic "..."` get mangled by PowerShell: for anything non-trivial write a script file and run
-  `wsl -d Ubuntu -- bash /mnt/c/.../script.sh` (`source ~/.nvm/nvm.sh` first). PowerShell has no `head` or `<` redirects.
+  `wsl -d Ubuntu -- bash /mnt/c/.../script.sh` (`source ~/.nvm/nvm.sh` first; from Git Bash also `export MSYS_NO_PATHCONV=1`, or pipe the script to `bash -s`). PowerShell has no `head` or `<` redirects.
 - Don't glob the repo root or `node_modules` (12,000+ files); glob `src/`.
 - Port 5173 may be held by another session's server (same repo): open `http://127.0.0.1:5173` with `preview_start {url}`.
 - Third-party facts (API limits, sign-in flows, versions) come from the vendor's own docs (public pages, Browser pane), not memory;

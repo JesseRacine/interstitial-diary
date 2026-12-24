@@ -346,6 +346,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
           (build 33's code fails it too); still fails after N3, N4 and N5. Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so one that
           passes does not mean it is fixed.
      7. **N6 (start here)** Start over forgets what was erased for good. Read the ids of `purged.json` before emptying and write them back after (`eraseStorage`, `storage/startOver.ts`); mind the devices' own rows (`eraseLocalJournal`).
+        Start with test N6 in the `-tests.txt` (move it to "manager: start over" in `manager.test.ts`). `eraseStorage` empties with `removeAll`, which takes `.meta` too; write the list back before the marker, so a
+        break-off leaves it there as well. `syncOnce` reads `PURGED_PATH` with `parsePurged` and takes the ids over. In `storage/simulate.ts`, `startOverOn` clears `erased` ("the list of them is gone from storage too"):
+        that expectation changes with the fix. Also read, not tested: a device that was stopped and chooses "Keep everything" brings erased entries back.
      8. **N7** A wrong date deletes the older versions at once. Delete only what was already too old at an earlier start on another day, or count days on which the app was open. Start: `expireVersions` (`lib/db.ts`).
      9. **N8** The old journal comes back after Start over without a question about it (a folder chosen again; another account in between). Ask whenever this device synced there before and finds a marker it has not seen. Start:
         `finishSignInReturn`, `connect`, `replaceSaved` (`storage/manager.ts`).
@@ -629,3 +632,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (N3 and N5 fixed, 959 tests pass; nothing pushed since build 33, a push would be build 34). Both parts of N4 queued by the user. Next: N4, part 1, its starting point is under Next steps.
 - 2026-12-24: N4, part 1 fixed (an erase that arrives also removes photos only an old version here had). 960 tests pass, not pushed. Next: N4, part 2.
 - 2026-12-24: N4, part 2 fixed (photos taken out of an entry earlier go too when it is erased for good). 968 tests pass, not pushed. Next: N6.
+- 2026-12-24: Session wrapped up (N4 fixed, both parts, 968 tests pass; nothing pushed since build 33, a push would be build 34). Next: N6, its starting point is under Next steps.
