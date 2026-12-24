@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { type ImageRef, dayKey, entryImages, makeEntry, withDerived } from './entry'
+import { oldVersion } from './versions'
 
 const IMG_A: ImageRef = { hash: '3f9a2c1b7d04e8aa', ext: 'jpg', w: 640, h: 480 }
 const IMG_B: ImageRef = { hash: '9c01aa22f3b6d710', ext: 'png', w: 800, h: 600 }
@@ -535,5 +536,31 @@ describe('eraseLocalJournal (start over)', () => {
     expect(keys).not.toContain('images:dropbox')
     expect(keys).not.toContain('sync:folder')
     expect(keys).toEqual(expect.arrayContaining(['lastBackupAt', 'originalsLimit', 'reset:dropbox', 'storage']))
+  })
+
+  it('keeps the live entries it is told to, with their old versions and photos, to be sent', async () => {
+    const at = Date.UTC(2026, 10, 8)
+    const photo = (hash: string) => ({ hash, ext: 'jpg', w: 1, h: 1 })
+    await m.db.entries.bulkPut([
+      { ...makeEntry('keep', at, 'keep', [photo('mine')]), dirty: 0 },
+      makeEntry('bye', at, 'gone', [photo('theirs')]),
+      { ...makeEntry('deleted', at, 'keep-not'), deleted: 1 },
+    ])
+    for (const entryId of ['keep', 'gone']) {
+      await m.db.versions.put({ ...oldVersion(makeEntry('older', at, entryId, [photo(`old-${entryId}`)]), 'sync', at) })
+    }
+    for (const hash of ['mine', 'theirs', 'old-keep', 'old-gone', 'draft']) {
+      await m.db.blobs.put({ hash, blob: new Blob(['x']), mime: 'image/jpeg', size: 1, onRemote: 1, addedAt: 1 })
+      await m.db.thumbs.put({ hash, blob: new Blob(['t']), w: 1, h: 1 })
+    }
+
+    await m.eraseLocalJournal({ photos: new Set(['draft']), entry: (e) => e.id.startsWith('keep') })
+
+    expect((await m.db.entries.toArray()).map((e) => [e.id, e.dirty, e.images?.length])).toEqual([['keep', 1, 1]])
+    expect((await m.db.versions.toArray()).map((v) => v.entryId)).toEqual(['keep'])
+    expect((await m.db.blobs.toArray()).map((b) => [b.hash, b.onRemote])).toEqual([['draft', 0], ['mine', 0], ['old-keep', 0]])
+    expect(await m.db.thumbs.toCollection().primaryKeys()).toEqual(['draft', 'mine', 'old-keep'])
+    await m.eraseLocalJournal()
+    expect([await m.db.entries.count(), await m.db.versions.count(), await m.db.blobs.count(), await m.db.thumbs.count()]).toEqual([0, 0, 0, 0])
   })
 })

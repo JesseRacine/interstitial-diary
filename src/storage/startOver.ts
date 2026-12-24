@@ -7,10 +7,13 @@ import type { FileStore } from './types'
  * The device that starts over empties the storage (FileStore.removeAll) and then writes a marker file with a new id.
  * Every device remembers, per storage module, the marker id it has already acted on (`resetKey`). On each sync:
  * - a marker this device hasn't seen, while it had seen an older one or none ("none") → this device clears its own
- *   copy first, then syncs (so it gets only what was written after the start-over);
+ *   copy first, then syncs (so it gets only what was written after the start-over). Live entries that the storage never
+ *   got are kept and sent, because this device has the only copy (`unsentTo` in manager.ts);
  * - nothing remembered yet: if it had synced with this storage before (it ran an older app version until now) and
  *   there is a marker → it clears too; if it just connected → it only remembers the current marker. Connecting a
  *   device keeps its entries and uploads them, as always.
+ * Signing in again to the same account is not "just connected": what was remembered stays (`adopt` in manager.ts). After
+ * Stop or another storage in between, the person is asked before anything is cleared (`askStartedOver`).
  * A device still RUNNING an older version knows nothing about the marker and uploads its copy again; nothing here can
  * stop that, so every device must have this version before anyone starts over.
  * The marker is not a diary file (list() never returns it), so the sync engine ignores it.

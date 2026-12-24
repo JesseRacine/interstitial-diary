@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { type DialogRequest, currentDialog, settleDialog, subscribe } from '../lib/dialog'
+import { type DialogRequest, canceled, currentDialog, settleDialog, subscribe } from '../lib/dialog'
 
 /** Shows the app's current question (lib/dialog.ts) as a modal box. Mount once. */
 export function DialogHost() {
@@ -16,8 +16,8 @@ function DialogBox({ req }: { req: DialogRequest }) {
   // Where the person was before the question: read while rendering, before the box opens and takes the focus.
   const [before] = useState(() => document.activeElement as HTMLElement | null)
 
-  const cancel = () => settleDialog(req, req.kind === 'confirm' ? false : req.kind === 'prompt' ? null : undefined)
-  const ok = () => settleDialog(req, req.kind === 'confirm' ? true : req.kind === 'prompt' ? text : undefined)
+  const cancel = () => settleDialog(req, canceled(req))
+  const ok = () => settleDialog(req, req.kind === 'confirm' ? true : req.kind === 'choice' ? 'main' : req.kind === 'prompt' ? text : undefined)
 
   useEffect(() => {
     const d = box.current
@@ -38,6 +38,7 @@ function DialogBox({ req }: { req: DialogRequest }) {
         )}
         <div className="app-dialog-buttons">
           {req.kind !== 'alert' && <button type="button" ref={cancelButton} onClick={cancel}>Cancel</button>}
+          {req.kind === 'choice' && <button type="button" onClick={() => settleDialog(req, 'other')}>{req.otherLabel}</button>}
           <button type="submit" ref={okButton} className={`primary${req.danger ? ' danger' : ''}`}>{req.confirmLabel}</button>
         </div>
       </form>

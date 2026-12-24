@@ -330,7 +330,10 @@ describe('manager: start over', () => {
   async function connectedDevice(seen: string | undefined, texts: string[]) {
     await load()
     await dbm.setMeta('storage', { backendId: 'cloud', config: { account: 'A1' }, connectedAt: 1 })
-    if (seen !== undefined) await dbm.setMeta('reset:cloud', seen)
+    if (seen !== undefined) {
+      await dbm.setMeta('reset:cloud', seen)
+      await dbm.setMeta('sync:cloud', { revs: { '2026/2026-11-08.md': 'r-old' } })
+    }
     for (const [i, t] of texts.entries()) await dbm.db.entries.put({ ...makeEntry(t, DAY + i, `e${i}`), dirty: 0 })
     await load()
   }
@@ -457,6 +460,248 @@ describe('manager: start over', () => {
     store.removeAll = removeAll
     expect((await entries()).map((e) => e.text)).toEqual(['kept'])
     expect(store.files.has('2026/2026-11-08.md')).toBe(true)
+  })
+})
+
+describe('manager: started over while this device was signed out, stopped or offline', () => {
+  const MARKER = '.meta/reset.json'
+  const PHOTO = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }
+  const NEW_FILE = '2026/2026-11-09.md'
+  let dialog: typeof import('../lib/dialog')
+  const texts = async () => (await dbm.db.entries.toArray()).filter((e) => !e.deleted).map((e) => e.text).sort()
+  const cloud = (account = 'A1') => h.stores[`cloud:${account}`]
+  /** Everything written in the day files. */
+  const inFiles = (store = cloud()) => [...store.files].filter(([p]) => p.endsWith('.md')).map(([, f]) => f.content).join('\n')
+
+  /** This device has really synced two old entries with `account`. */
+  async function synced(account = 'A1') {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'cloud', config: { account }, connectedAt: 1 })
+    await dbm.db.entries.bulkPut([makeEntry('old one', DAY, 'e1'), makeEntry('old two', DAY + 1, 'e2')])
+    await load()
+    await m.initStorage()
+    expect(inFiles(cloud(account))).toContain('old one')
+    expect((await dbm.db.entries.get('e1'))!.dirty).toBe(0)
+    await new Promise((r) => setTimeout(r, 5)) // what is written next is later than that sync
+  }
+
+  /** Another device starts over and then writes one entry. */
+  function startedOverElsewhere(store = cloud()) {
+    store.files.clear()
+    store.blobs.clear()
+    store.files.set(MARKER, { content: JSON.stringify({ id: 'm1', at: 1234 }), rev: 'r' })
+    store.files.set(NEW_FILE, { content: '# Monday, 9 November 2026\n\n## 10:00 <!-- id:new1 created:1794218400000 updated:1794218400000 -->\nfresh start\n', rev: 'r2' })
+  }
+
+  /** Written on this device and not sent: a new entry with a photo, and a change to an old one. */
+  async function writeUnsent() {
+    await dbm.db.blobs.put({ hash: PHOTO.hash, blob: new Blob(['x']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 1 })
+    await dbm.addEntry('never sent', [PHOTO])
+    await dbm.updateEntryText('e2', 'old two, changed')
+  }
+
+  async function signIn(account = 'A1') {
+    await startedSignIn()
+    await load(`${APP}?code=${account}&state=s`)
+    dialog = await import('../lib/dialog')
+    await m.initStorage()
+  }
+
+  function question() {
+    const q = dialog.currentDialog()
+    expect(q?.message).toMatch(/started over/)
+    return q!
+  }
+
+  it('signing in again clears what was synced, and keeps and sends what was not', async () => {
+    await synced()
+    await writeUnsent()
+    startedOverElsewhere()
+    await signIn()
+    expect(dialog.currentDialog()).toBeNull()
+    expect(await texts()).toEqual(['fresh start', 'never sent', 'old two, changed'])
+    expect(inFiles()).toContain('never sent')
+    expect(inFiles()).toContain('old two, changed')
+    expect(inFiles()).not.toContain('old one')
+    expect([...cloud().blobs.keys()].some((p) => p.includes(PHOTO.hash))).toBe(true)
+    expect(m.storageState()).toMatchObject({ status: 'ok', startedOverAt: 1234 })
+    expect(await dbm.getMeta('reset:cloud', null)).toBe('m1')
+  })
+
+  it('also when the first sync after signing in fails, and on a device that did not keep the time of its last sync', async () => {
+    await synced()
+    await dbm.db.meta.delete('lastSync:cloud') // builds up to 26
+    await writeUnsent()
+    startedOverElsewhere()
+    const read = cloud().read
+    cloud().read = async () => { throw new Error('offline') }
+    await signIn()
+    expect(m.storageState().status).toBe('error')
+    expect(await texts()).toEqual(['never sent', 'old one', 'old two, changed'])
+    cloud().read = read
+    await load()
+    await m.initStorage()
+    expect(await texts()).toEqual(['fresh start', 'never sent', 'old two, changed'])
+    expect(inFiles()).not.toContain('old one')
+  })
+
+  it('an old entry from a device whose clock runs ahead still counts as synced', async () => {
+    await synced()
+    await dbm.db.entries.update('e1', { updatedAt: Date.now() + 3 * 3_600_000 })
+    startedOverElsewhere()
+    await signIn()
+    expect(await texts()).toEqual(['fresh start'])
+  })
+
+  it('signing in again when nothing was started over keeps everything', async () => {
+    await synced()
+    await signIn()
+    expect(await texts()).toEqual(['old one', 'old two'])
+    expect(m.storageState()).toMatchObject({ status: 'ok', startedOverAt: null })
+  })
+
+  it('a device that stayed signed in keeps what it had not sent, but not its unsent deletions', async () => {
+    await synced()
+    await writeUnsent()
+    await dbm.deleteEntry('e1')
+    startedOverElsewhere()
+    await load()
+    await m.initStorage()
+    expect(await texts()).toEqual(['fresh start', 'never sent', 'old two, changed'])
+    expect(await dbm.db.entries.get('e1')).toBeUndefined()
+    expect(inFiles()).toContain('never sent')
+    expect([...cloud().blobs.keys()].some((p) => p.includes(PHOTO.hash))).toBe(true)
+  })
+
+  it('a device whose first sync there never finished has sent nothing, so it keeps everything', async () => {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'cloud', config: { account: 'A1' }, connectedAt: 1 })
+    await dbm.setMeta('reset:cloud', 'none') // noted before the sync failed
+    await dbm.db.entries.put({ ...makeEntry('from a folder', DAY, 'e1'), dirty: 0 })
+    h.stores['cloud:A1'] = (await import('./memory')).memoryStore()
+    startedOverElsewhere()
+    await load()
+    await m.initStorage()
+    expect(await texts()).toEqual(['fresh start', 'from a folder'])
+    expect(inFiles()).toContain('from a folder')
+  })
+
+  it('Stop during a sync that then finds the marker: nothing is erased or sent any more', async () => {
+    await synced()
+    startedOverElsewhere()
+    const read = cloud().read
+    let release = () => {}
+    const gate = new Promise<void>((r) => { release = r })
+    let reading = false
+    cloud().read = async (p) => { reading = true; await gate; return read(p) }
+    const syncing = m.syncNow({ force: true })
+    await until(() => reading, 'the sync is reading the marker')
+    await m.disconnect()
+    release()
+    await syncing
+    expect(await texts()).toEqual(['old one', 'old two'])
+    expect(inFiles()).not.toContain('old one')
+    expect(await dbm.getMeta('reset:cloud', null)).toBe('none') // so connecting again asks
+    expect(m.storageState()).toMatchObject({ status: 'off', startedOverAt: null })
+  })
+
+  describe('connecting again after Stop asks first', () => {
+    /** Stop, write, started over elsewhere, sign in: the question is on screen. */
+    async function asked() {
+      await synced()
+      await m.disconnect()
+      await writeUnsent()
+      startedOverElsewhere()
+      await signIn()
+      await m.syncNow({ force: true })
+      expect([...cloud().files.keys()]).toEqual([MARKER, NEW_FILE]) // nothing was sent
+      expect(await texts()).toEqual(['never sent', 'old one', 'old two, changed']) // nor erased
+      expect(await saved()).toBeNull()
+    }
+
+    it('Cancel changes nothing, and it asks again next time', async () => {
+      await asked()
+      dialog.settleDialog(question(), null)
+      await new Promise((r) => setTimeout(r, 20))
+      expect([...cloud().files.keys()]).toEqual([MARKER, NEW_FILE])
+      expect(await texts()).toEqual(['never sent', 'old one', 'old two, changed'])
+      expect(m.storageState()).toMatchObject({ backendId: null, status: 'off' })
+      await signIn()
+      question()
+    })
+
+    it('"Clear" keeps and sends what was not saved there', async () => {
+      await asked()
+      dialog.settleDialog(question(), 'main')
+      await until(() => m.storageState().status === 'ok', 'synced')
+      expect(await texts()).toEqual(['fresh start', 'never sent', 'old two, changed'])
+      expect(inFiles()).not.toContain('old one')
+      expect(inFiles()).toContain('never sent')
+    })
+
+    it('"Keep" sends everything, and is not asked about again', async () => {
+      await asked()
+      dialog.settleDialog(question(), 'other')
+      await until(() => m.storageState().status === 'ok', 'synced')
+      expect(await texts()).toEqual(['fresh start', 'never sent', 'old one', 'old two, changed'])
+      expect(inFiles()).toContain('old one')
+      await m.disconnect()
+      await signIn()
+      expect(dialog.currentDialog()).toBeNull()
+      expect(await texts()).toHaveLength(4)
+    })
+
+    it('counts what was only saved to a folder meanwhile as not saved there', async () => {
+      await synced()
+      await m.connect('local')
+      await writeUnsent()
+      await m.syncNow({ force: true })
+      expect((await dbm.db.entries.toArray()).every((e) => !e.dirty)).toBe(true)
+      startedOverElsewhere()
+      await signIn()
+      dialog.settleDialog(question(), 'main')
+      await until(() => m.storageState().backendId === 'cloud' && m.storageState().status === 'ok', 'synced')
+      expect(await texts()).toEqual(['fresh start', 'never sent', 'old two, changed'])
+      expect(inFiles()).toContain('never sent')
+      expect(inFiles(h.stores['local:L'])).toContain('old one') // the folder's files stay
+    })
+
+    it('has nothing to ask when nothing here would be erased', async () => {
+      await synced()
+      await m.disconnect()
+      await m.startOver() // this device only
+      await dbm.addEntry('never sent')
+      startedOverElsewhere()
+      await signIn()
+      expect(dialog.currentDialog()).toBeNull()
+      expect(await texts()).toEqual(['fresh start', 'never sent'])
+    })
+
+    it('changes nothing when the storage cannot say whether it was started over', async () => {
+      await synced()
+      await m.disconnect()
+      startedOverElsewhere()
+      cloud().read = async () => { throw new Error('offline') }
+      await signIn()
+      expect(await saved()).toBeNull()
+      expect(m.storageState()).toMatchObject({ backendId: null, signInError: 'offline' })
+      expect(await texts()).toEqual(['old one', 'old two'])
+    })
+  })
+
+  it.each<[string, string[]]>([
+    ['an account that cannot be told', ['unknown']],
+    ['the known account after one that cannot be told', ['unknown', 'A1']],
+  ])('%s counts as newly connected: everything is kept', async (_what, accounts) => {
+    await synced()
+    const { memoryStore } = await import('./memory')
+    h.stores['cloud:unknown'] = memoryStore()
+    for (const a of accounts.slice(0, -1)) await signIn(a)
+    const last = accounts.at(-1)!
+    startedOverElsewhere(cloud(last))
+    await signIn(last)
+    expect(dialog.currentDialog()).toBeNull()
+    expect(await texts()).toEqual(['fresh start', 'old one', 'old two'])
   })
 })
 

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  DIALOG_STATE_FLAG, type HistoryHost, alertDialog, clearDialogs, confirmDialog, connectDialogHistory, currentDialog, isDialogOpen,
+  DIALOG_STATE_FLAG, type HistoryHost, alertDialog, choiceDialog, clearDialogs, confirmDialog, connectDialogHistory, currentDialog, isDialogOpen,
   promptDialog, settleDialog, subscribe,
 } from './dialog'
 
@@ -31,6 +31,21 @@ describe('confirmDialog', () => {
     const q = confirmDialog('Sure?')
     clearDialogs()
     await expect(q).resolves.toBe(false)
+  })
+})
+
+describe('choiceDialog', () => {
+  it.each(['main', 'other', null] as const)('answers %s', async (answer) => {
+    const q = choiceDialog('Which one?', { confirmLabel: 'Clear', otherLabel: 'Keep' })
+    expect(currentDialog()).toMatchObject({ kind: 'choice', confirmLabel: 'Clear', otherLabel: 'Keep' })
+    settleDialog(currentDialog()!, answer)
+    await expect(q).resolves.toBe(answer)
+  })
+
+  it('is neither of the two when canceled', async () => {
+    const q = choiceDialog('Which one?', { otherLabel: 'Keep' })
+    clearDialogs()
+    await expect(q).resolves.toBeNull()
   })
 })
 

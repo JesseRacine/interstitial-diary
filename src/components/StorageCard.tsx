@@ -93,7 +93,8 @@ export function StorageCard() {
       {s.startedOverAt && (
         <div className="notice warn" role="alert">
           <strong>Journal started over.</strong> On {new Date(s.startedOverAt).toLocaleString()} another device erased the
-          journal, so this device’s copy was cleared too.{' '}
+          journal, so this device’s copy was cleared too. Entries that were
+          not saved there yet were kept.{' '}
           <button type="button" className="ghost" onClick={dismissStartedOver}>OK</button>
         </div>
       )}

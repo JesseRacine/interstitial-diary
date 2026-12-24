@@ -4,7 +4,7 @@ import {
   applySynced, db, entriesWithOldPhotos, eraseLocalJournal, evictOriginalsToLimit, expireVersions, getMeta, localImageSizes, purgeLocal,
   removeLocalImagesUnlessUsed, saveFetchedOriginal, setMeta, touchOriginal,
 } from '../lib/db'
-import { confirmDialog } from '../lib/dialog'
+import { choiceDialog, confirmDialog } from '../lib/dialog'
 import { clearDraft, draftPhotoHashes } from '../lib/draft'
 import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
 import { makeThumbnail } from '../lib/imageClient'
@@ -18,7 +18,7 @@ import { type CleanupLocal, type CleanupPlan, type CleanupResult, type UnusedIma
 import { metaPending } from './oauthPending'
 import { fetchOriginal, isStored, limitMode } from './originals'
 import { resumeFromRedirect } from './resume'
-import { eraseStorage, newResetId, readMarker, resetAction, resetKey, seenValue } from './startOver'
+import { type ResetMarker, eraseStorage, newResetId, readMarker, resetAction, resetKey, seenValue } from './startOver'
 import { type ProblemKind, problemKind } from './statusText'
 import { emptySyncState } from './sync'
 import { syncAll } from './syncAll'
@@ -188,6 +188,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         }
         const mark = current.changes ? await current.changes.bookmark() : null // before reading anything, so a change made during this sync still shows up next time
         await followStartOver(id, current) // before reading the sync state: clearing resets it
+        if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: send nothing more
         const prev = await getMeta<SyncState>(syncKey(id), emptySyncState())
         const confirmed = new Set(await getMeta<string[]>(imagesKey(id), []))
         const r = await syncAll(dexieLocal, imagesFor(id), current, prev, confirmed, (activity) => set({ activity }))
@@ -227,17 +228,34 @@ async function forgetStoredPhotos(id: string) {
   })
 }
 
+const syncedBefore = async (id: string) => Object.keys((await getMeta<SyncState>(syncKey(id), emptySyncState())).revs).length > 0
+
+/**
+ * Which entries this storage never got, for after a start-over. Usually the ones waiting to be sent (`dirty`). But when
+ * another storage was in use since the last sync with this one, that mark is about the other one, so whatever changed
+ * after that last sync counts too. If no sync with this storage ever finished, nothing is known to be there: all of them.
+ */
+async function unsentTo(id: string): Promise<(e: Entry) => boolean> {
+  const last = await getMeta<number | null>(lastSyncKey(id), null)
+  if (last === null) return (await syncedBefore(id)) ? (e) => !!e.dirty : () => true
+  const others = await db.meta.where('key').startsWith(lastSyncKey('')).toArray()
+  const elsewhere = others.some((o) => o.key !== lastSyncKey(id) && Number(o.value) > last)
+  return (e) => !!e.dirty || (elsewhere && e.updatedAt > last)
+}
+
 /**
  * If another device started the journal over since this device last synced with this storage, clear this device's
- * copy first (so the next sync doesn't upload it all again). See storage/startOver.ts for the rules.
+ * copy first (so the next sync doesn't upload it all again), except what the storage never got: this device has the only
+ * copy of that. See storage/startOver.ts for the rules.
  */
 async function followStartOver(id: string, s: FileStore) {
   const seen = await getMeta<string | undefined>(resetKey(id), undefined)
   const marker = await readMarker(s)
-  const syncedBefore = Object.keys((await getMeta<SyncState>(syncKey(id), emptySyncState())).revs).length > 0
-  const action = resetAction(seen, marker, syncedBefore)
+  const action = resetAction(seen, marker, await syncedBefore(id))
+  const unsent = await unsentTo(id)
+  if (store !== s) return // Stop was pressed meanwhile: the entries stay on this device
   if (action === 'clear') {
-    await eraseLocalJournal(draftPhotoHashes()) // what is being written here is new: keep it
+    await eraseLocalJournal({ photos: draftPhotoHashes(), entry: unsent }) // what is being written here is new too
     missingImages.replace([])
     set({ startedOverAt: marker!.at, lastReport: null, imagesFailed: 0, imageError: null })
   }
@@ -521,47 +539,75 @@ const accountOf = (s: { backendId: string; config: unknown }): string | null =>
 
 /**
  * Save another storage (or none) in place of the current one. The account of the one that goes is kept (only its id), so
- * a later sign-in with a different account is still noticed.
+ * a later sign-in is known to be the same account or a different one. The start-over marker it has seen (`reset:<id>`)
+ * stays only with a known account: it says nothing about another one.
  */
 async function replaceSaved(next: SavedStorage | null) {
-  await db.transaction('rw', db.meta, async () => {
+  await db.transaction('rw', db.meta, db.entries, async () => {
     const old = await getMeta<SavedStorage | null>('storage', null)
     const account = old && accountOf(old)
-    if (old && account) await setMeta(accountKey(old.backendId), account)
+    if (old && account) {
+      await setMeta(accountKey(old.backendId), account)
+      // Builds up to 26 did not keep the time of the last sync: it was at least as late as the newest entry sent.
+      if ((await getMeta<number | null>(lastSyncKey(old.backendId), null)) === null && (await syncedBefore(old.backendId))) {
+        const sent = (await db.entries.toArray()).filter((e) => !e.dirty)
+        await setMeta(lastSyncKey(old.backendId), sent.reduce((t, e) => Math.max(t, e.updatedAt), 1))
+      }
+    } else if (old) await db.meta.delete(resetKey(old.backendId))
     if (next) await setMeta('storage', next)
     else await db.meta.delete('storage')
   })
 }
 
-/** Whether a finished sign-in is for another account than the one this device last used there. Unknown on either side: no. */
-async function isOtherAccount(backendId: string, config: unknown): Promise<boolean> {
+/** Whether a finished sign-in is for the account this device last used there, or for another one. */
+async function compareAccount(backendId: string, config: unknown): Promise<'same' | 'other' | 'unknown'> {
   const now = accountOf({ backendId, config })
-  if (!now) return false
+  if (!now) return 'unknown'
   const saved = await getMeta<SavedStorage | null>('storage', null)
   const current = saved?.backendId === backendId ? accountOf(saved) : null
   const last = current ?? (await getMeta<string | null>(accountKey(backendId), null))
-  return !!last && last !== now
+  return !last ? 'unknown' : last === now ? 'same' : 'other'
+}
+
+/**
+ * Whether connecting this storage again, after Stop or after using another one, would erase entries here because the
+ * journal was started over meanwhile: then the marker, to ask about first. Null when there is nothing to ask. Not for
+ * signing in again to the storage in use: that device goes on as if it had stayed signed in.
+ */
+async function startedOverMeanwhile(backendId: string, s: FileStore): Promise<ResetMarker | null> {
+  if ((await getMeta<SavedStorage | null>('storage', null))?.backendId === backendId) return null
+  const seen = await getMeta<string | undefined>(resetKey(backendId), undefined)
+  if (seen === undefined) return null
+  const marker = await readMarker(s)
+  if (resetAction(seen, marker, true) !== 'clear') return null
+  const unsent = await unsentTo(backendId)
+  return (await db.entries.toArray()).some((e) => !e.deleted && !unsent(e)) ? marker : null
 }
 
 /**
  * Start using a storage that was just set up: save it, and compare everything afresh against it. Waits for a running
  * sync and lets none start until the switch is complete: a sync with the old storage that ended after this would save
  * its list of confirmed photos (and "saved there" marks) over the fresh start, and the new storage would never get them.
+ *
+ * `sameAccount`: it is surely the storage this device used before (signed in again). Then it still knows which start-over
+ * it has seen there and when it last synced, so a start-over since is followed. Otherwise the device is newly connected:
+ * it keeps its entries and only notes the marker.
  */
-async function adopt(backendId: string, config: unknown, s: FileStore, label: string) {
+async function adopt(backendId: string, config: unknown, s: FileStore, label: string, sameAccount = false) {
   await exclusive(async () => {
     const at = Date.now()
     await replaceSaved({ backendId, config, connectedAt: at })
     await setMeta(syncKey(backendId), emptySyncState()) // new location: compare everything afresh
     await forgetStoredPhotos(backendId) // ...and it doesn't have the photos yet
-    await db.meta.delete(lastSyncKey(backendId))
-    await db.meta.delete(resetKey(backendId)) // a newly connected device keeps its entries: it only notes the marker
+    const known = sameAccount && (await getMeta<string | undefined>(resetKey(backendId), undefined)) !== undefined
+    if (!known) await db.meta.bulkDelete([lastSyncKey(backendId), resetKey(backendId)])
+    const lastSync = await getMeta<number | null>(lastSyncKey(backendId), null)
     store = s
     bookmark = null
     connectedAt = at
     missingImages.replace([]) // that answer was about the old storage
     set({
-      backendId, label, status: 'ok', message: null, lastSync: null, lastReport: null, imagesFailed: 0, imageError: null,
+      backendId, label, status: 'ok', message: null, lastSync, lastReport: null, imagesFailed: 0, imageError: null,
       signInError: null, clockOff: null,
     })
   })
@@ -584,7 +630,8 @@ export async function connect(backendId: string) {
 /**
  * If this page load is the return from a sign-in page (Dropbox), finish that setup. True when the new storage was
  * adopted; on failure the message is shown and the saved storage (if any) opens as usual. A sign-in with another account
- * than before is only adopted after the person says so; until then the saved storage opens as usual too. Never throws.
+ * than before, or one that would erase entries here (startedOverMeanwhile), is only adopted after the person says so;
+ * until then the saved storage opens as usual too. Never throws.
  */
 async function finishSignInReturn(): Promise<boolean> {
   try {
@@ -595,11 +642,17 @@ async function finishSignInReturn(): Promise<boolean> {
       set({ signInError: r.message })
       return false
     }
-    if (await isOtherAccount(r.backendId, r.config)) {
+    const account = await compareAccount(r.backendId, r.config)
+    if (account === 'other') {
       void askOtherAccount(r) // not awaited: the app starts with the old storage while the question is open
       return false
     }
-    await adopt(r.backendId, r.config, r.store, r.label)
+    const marker = account === 'same' ? await startedOverMeanwhile(r.backendId, r.store) : null
+    if (marker) {
+      void askStartedOver(r, marker) // not awaited either
+      return false
+    }
+    await adopt(r.backendId, r.config, r.store, r.label, account === 'same')
     return true
   } catch (e) {
     set({ signInError: describe(e) })
@@ -607,11 +660,13 @@ async function finishSignInReturn(): Promise<boolean> {
   }
 }
 
+interface SignedIn { backendId: string; config: unknown; store: FileStore; label: string }
+
 /**
  * The sign-in was for another account: going on copies this whole journal there and merges it with what is there, so ask
  * first. The new sign-in is only in memory until a yes: Cancel, Back or closing the app drops it and changes nothing.
  */
-async function askOtherAccount(r: { backendId: string; config: unknown; store: FileStore; label: string }) {
+async function askOtherAccount(r: SignedIn) {
   const name = backendById(r.backendId)?.name ?? r.label
   const yes = await confirmDialog(
     `This is a different ${name} account than the one this device used before.\n\n`
@@ -623,6 +678,27 @@ async function askOtherAccount(r: { backendId: string; config: unknown; store: F
   if (!yes) return
   try {
     await adopt(r.backendId, r.config, r.store, r.label)
+  } catch (e) {
+    set({ signInError: describe(e) })
+  }
+}
+
+/**
+ * The journal was started over while this device was not connected (after Stop, or with another storage). The person may
+ * have stopped to keep this copy, so they choose. Like askOtherAccount: Cancel, Back or closing the app changes nothing.
+ */
+async function askStartedOver(r: SignedIn, marker: ResetMarker) {
+  const name = backendById(r.backendId)?.name ?? r.label
+  const answer = await choiceDialog(
+    `The journal in ${name} was started over on another device (${new Date(marker.at).toLocaleString()}), and this device still has old entries.\n\n`
+    + `“Clear this device” erases the old entries here, like on your other devices. Entries written or changed here since this device last synced with ${name} are kept and sent there.\n\n`
+    + `“Keep everything” sends all entries on this device to ${name}, so the old journal comes back on your other devices too.\n\n`
+    + 'Nothing has been sent or erased yet. Cancel leaves it that way.',
+    { confirmLabel: 'Clear this device', otherLabel: 'Keep everything', danger: true },
+  )
+  if (!answer) return
+  try {
+    await adopt(r.backendId, r.config, r.store, r.label, answer === 'main') // 'other': as if newly connected
   } catch (e) {
     set({ signInError: describe(e) })
   }

@@ -95,7 +95,7 @@ dialog.app-dialog { border: 1px solid var(--border); border-radius: var(--radius
 dialog.app-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .app-dialog-message { margin: 0 0 0.9rem; white-space: pre-line; overflow-wrap: anywhere; }
 .app-dialog input[type="text"] { width: 100%; margin-bottom: 0.9rem; }
-.app-dialog-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.app-dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 
 /* The Windows and Android apps only (src/lib/nativeShell.ts sets the attribute): a swipe or pull at the end of a list must
    not reload the page or go back. The property is not inherited, so every element that scrolls needs it. */

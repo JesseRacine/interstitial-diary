@@ -131,6 +131,10 @@ account uploads the whole journal there and merges with what is there. **Decide:
 account differs from the saved one.
 
 ### R6. A device that must sign in again can undo Start over
+- **Fixed 2026-12-23** (the user chose: clear but keep what was never sent, also on a device that stayed signed in; ask after
+  "Stop"; DESIGN.md "Start over"). Found and fixed with it: Stop pressed during a sync could still clear the device or send
+  entries. The text below is how it was at build 27.
+
 `adopt` deletes the remembered Start over marker (`manager.ts` 467), so a device that signs in again counts as newly
 connected and uploads its old journal (tested as intended for a new device). Start over also empties the tombstones
 and the purged list, so entries whose deletion that device never heard of come back live. `DESIGN.md` calls signing

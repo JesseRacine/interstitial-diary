@@ -48,6 +48,7 @@ _Moved out of `CLAUDE.md` on 2026-11-30. Open it before checking a change in the
   `{ access_token: fake.token, expires_in: 3600 }`, save `setMeta('storage', { backendId: 'dropbox', config: { refreshToken:
   'fake', accountId: '' }, connectedAt: 2 })` and dispatch `visibilitychange` on `document`. A `now` that is off shows the clock
   notice. **`disconnect()` before any reload**: the replaced `fetch` is gone then, and the fake sign-in would go to the real Dropbox.
+  Saving a source file reloads the page too (Vite), so disconnect before editing code.
 - **A Dropbox sign-in return without Dropbox** (used 2026-12-23, after the fetch replacement above): make one `fakeDropbox()`
   per account and let `oauth2/token` answer a `code` with `refresh_token` and `account_id` too. Save `oauth:pending`
   (`{ backendId: 'dropbox', state: 's', verifier: 'v', redirectUri, startedAt: Date.now() }`), `history.replaceState` to

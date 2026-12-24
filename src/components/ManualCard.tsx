@@ -199,7 +199,9 @@ export function ManualCard() {
             <li><strong>Export</strong> downloads everything as a .zip: a backup you can keep. Saving to Dropbox or a folder is not a backup on its own
               (a mistake or a deletion is copied along), so the app reminds you to export every 14 days. Settings &gt; Data safety turns that off.</li>
             <li><strong>Start over</strong> erases the whole journal, here and in the storage; your other devices clear themselves
-              the next time they sync.</li>
+              the next time they sync, also after signing in again. Entries a device had not sent yet are kept and sent. A device where you
+              pressed <strong>Stop</strong> asks when you connect it again: <strong>Clear this device</strong> or <strong>Keep everything</strong>,
+              which brings the old journal back.</li>
           </ul>
         </div>
       )}

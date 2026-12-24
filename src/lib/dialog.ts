@@ -1,7 +1,7 @@
 /*
  * The app's own questions, in place of the browser's `confirm`, `prompt` and `alert`. Those pop-ups look like a web page
  * (in the Windows app they are titled with the page's address), cannot be styled or worded, and some browsers suppress them.
- * Ask with `confirmDialog`, `promptDialog` or `alertDialog`; each returns a promise that settles when the person answers.
+ * Ask with `confirmDialog`, `choiceDialog`, `promptDialog` or `alertDialog`; each returns a promise that settles when the person answers.
  * `DialogHost` (components/DialogHost.tsx, mounted once in App) shows the current one. Questions asked while one is open
  * wait their turn, so two never stack.
  *
@@ -18,13 +18,15 @@ export interface DialogOptions {
 
 export interface DialogRequest {
   id: number
-  kind: 'confirm' | 'prompt' | 'alert'
+  kind: 'confirm' | 'choice' | 'prompt' | 'alert'
   message: string
   /** A prompt's starting text. */
   value: string
   confirmLabel: string
+  /** A choice's second button. */
+  otherLabel: string
   danger: boolean
-  /** What an answer is: confirm true/false, prompt the text or null, alert nothing. */
+  /** What an answer is: confirm true/false, choice 'main', 'other' or null, prompt the text or null, alert nothing. */
   resolve: (answer: boolean | string | null | undefined) => void
 }
 
@@ -56,7 +58,7 @@ export function isDialogOpen(): boolean {
 }
 
 /** What a question's cancel is: false, null or nothing, by kind. */
-const canceled = (r: DialogRequest): Answer => (r.kind === 'confirm' ? false : r.kind === 'prompt' ? null : undefined)
+export const canceled = (r: DialogRequest): Answer => (r.kind === 'confirm' ? false : r.kind === 'alert' ? undefined : null)
 
 /** Answer a question and show the next one, if any. Answering twice does nothing. */
 export function settleDialog(req: DialogRequest, answer: Answer): void {
@@ -68,11 +70,12 @@ export function settleDialog(req: DialogRequest, answer: Answer): void {
   emit()
 }
 
-function ask<T>(kind: DialogRequest['kind'], message: string, value: string, opts: DialogOptions): Promise<T> {
+function ask<T>(kind: DialogRequest['kind'], message: string, value: string, opts: DialogOptions, otherLabel = ''): Promise<T> {
   return new Promise<T>((resolve) => {
     queue = [...queue, {
       id: nextId++, kind, message, value,
       confirmLabel: opts.confirmLabel ?? 'OK',
+      otherLabel,
       danger: !!opts.danger,
       resolve: resolve as DialogRequest['resolve'],
     }]
@@ -84,6 +87,11 @@ function ask<T>(kind: DialogRequest['kind'], message: string, value: string, opt
 /** A yes/no question. Cancel, Escape, Back and anything but the main button answer false. */
 export function confirmDialog(message: string, opts: DialogOptions = {}): Promise<boolean> {
   return ask<boolean>('confirm', message, '', opts)
+}
+
+/** A question with two ways to go on: 'main' (`confirmLabel`) or 'other' (`otherLabel`). Null when canceled. */
+export function choiceDialog(message: string, opts: DialogOptions & { otherLabel: string }): Promise<'main' | 'other' | null> {
+  return ask<'main' | 'other' | null>('choice', message, '', opts, opts.otherLabel)
 }
 
 /** A question with a text answer, starting at `value`. Returns the text, or null when canceled. */

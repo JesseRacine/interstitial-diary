@@ -476,14 +476,25 @@ first). Every device would otherwise upload its copy again, so the storage gets 
 (`{ id, at }`, not a diary file: `list()` never returns it and the sync engine ignores it). Each device remembers per
 module the marker id it has acted on (meta `reset:<id>`, or `none`). At the start of each sync: a marker it hasn't seen
 while it remembered another one (or `none`) → it clears its own copy (`eraseLocalJournal`: entries, photos, `sync:*`,
-`images:*`; settings stay) and shows "Journal started over"; nothing remembered yet → if it **had synced with this
+`images:*`; settings stay), **except live entries this storage never got** (see below), and shows "Journal started over"; nothing remembered yet → if it **had synced with this
 storage before** (its `sync:<id>` lists files: it ran an older version) and there is a marker, it clears too; if it
 just connected (sync state empty), it only remembers the marker, so connecting a device still merges its entries.
 (Fixed 2026-11-12 after the first real test: a phone that updated after the PC started over remembered nothing and
 uploaded its old copy again.) Order on the starting
 device: `removeAll()`, then the marker, then the local erase, so a failure part-way never leaves a marker without the
-storage emptied, and a failure before that changes nothing locally. Limits: anything a device wrote offline after the
-start-over is lost when it clears; a device still running an older version uploads its old copy (open the app on every
+storage emptied, and a failure before that changes nothing locally.
+**What a clearing device keeps** (2026-12-23; `unsentTo` in `manager.ts`): entries still waiting to be sent (`dirty`), new or
+changed, with their photos and old versions; they are sent in the same sync. If another storage was used since the last sync
+with this one, also everything changed after that sync; if no sync with this storage ever finished, everything. Unsent
+deletions are not kept.
+**Signing in again** (2026-12-23) to the account this device used before (`compareAccount`) is not a new connection: it keeps
+`reset:<id>` and `lastSync:<id>`, so a start-over since is followed. **After "Stop" or another storage in between** the app
+asks first when old entries would be erased (`startedOverMeanwhile`, `askStartedOver`): "Clear this device", "Keep
+everything" (as if newly connected: the old journal is sent again) or Cancel (stays disconnected). Nothing is sent or erased
+before the answer. If the account is not known on either side, the device counts as newly connected and keeps its entries.
+Stop pressed during a sync ends it before it clears or sends anything more.
+Limits: an old entry with an unsent change comes back on every device; its photos do not if only the storage had
+the full copies; a device still running an older version uploads its old copy (open the app on every
 device first); "Folder on this computer" can't reach other copies of that folder's files in other sync apps' history.
 
 **Adding a module:** implement `StorageBackend` in `storage/backends/<name>.ts`, register it in `backends/index.ts`
@@ -499,8 +510,8 @@ device first); "Folder on this computer" can't reach other copies of that folder
   after the return. A failed return shows "Sign-in not finished" and leaves the old storage as it was.
 - **Saved config:** `{ refreshToken, accountId }` only; the access token stays in memory, refreshed when about to expire
   or after a 401. A refused refresh (`invalid_grant`, e.g. the app was removed in Dropbox) becomes `NotAllowedError`,
-  shown as "Sign in to Dropbox again"; "reconnect" for a sign-in module signs in again (a fresh sync state, safe).
-- **A different account** (2026-12-23; `isOtherAccount`, `askOtherAccount` in `manager.ts`): a finished sign-in is compared with
+  shown as "Sign in to Dropbox again"; "reconnect" for a sign-in module signs in again (a fresh sync state; a start-over is still followed).
+- **A different account** (2026-12-23; `compareAccount`, `askOtherAccount` in `manager.ts`): a finished sign-in is compared with
   the account this device last used (`accountId`). When they differ, nothing is saved or synced with the new account until
   the person presses "Use this account"; then the journal is copied there and merged. Cancel, Back or closing the app
   drops the new sign-in. Meanwhile, and after a Cancel, the old storage goes on as it was. The last account's id (no

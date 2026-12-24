@@ -72,3 +72,9 @@
   "Stop" (the app keeps the last account's id on the device). Chosen by the user. Why: two journals that were merged cannot
   be taken apart again. Rejected: refusing the other account, and going ahead with only a notice. Claude's choices while
   building it: Cancel has the focus, closing the app counts as Cancel, and an unknown account id does not block.
+- 2026-12-23: After "Start over" on another device, a device that signs in again to the same account clears its old entries
+  without asking, but keeps and sends what the storage never got; a device that stayed signed in now does the same. After
+  "Stop" (or another storage in between) it asks: clear, keep everything, or cancel. All chosen by the user. Why: signing in
+  again undid Start over, and clearing everything lost entries that existed nowhere else. Accepted: an old entry with an unsent
+  change comes back. Rejected: asking at every sign-in, clearing unsent entries too, and treating Stop as a new device.
+  Claude's choices while building it: unsent deletions are not kept, and an unknown account keeps everything, as before.

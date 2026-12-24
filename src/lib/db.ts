@@ -445,15 +445,20 @@ export async function photoUsage(): Promise<PhotoUsage> {
  * "Start over" on this device: delete every entry (incl. deleted ones' tombstones and old versions), every photo original and
  * thumbnail, and what was remembered about syncing them (`sync:*`, `images:*`, `erase:*`). Settings, the chosen storage and the
  * backup/reminder dates stay. Can't be undone; only storage/manager.ts calls it, after the user confirmed or after
- * another device started over. The photos in `keep` stay (the unsaved new entry's), marked as not in storage.
+ * another device started over. What stays: the photos in `keep.photos` (the unsaved new entry's), and the live entries
+ * that `keep.entry` says yes to, with their old versions and photos, to be sent. Photos that stay count as not in storage.
  */
-export async function eraseLocalJournal(keep: ReadonlySet<string> = new Set()): Promise<void> {
+export async function eraseLocalJournal(keep: { photos?: ReadonlySet<string>; entry?: (e: Entry) => boolean } = {}): Promise<void> {
   await db.transaction('rw', [db.entries, db.versions, db.blobs, db.thumbs, db.meta], async () => {
-    await db.entries.clear()
-    await db.versions.clear()
-    await db.blobs.where('hash').noneOf([...keep]).delete()
+    const kept = keep.entry ? (await entriesWithOldPhotos()).filter((e) => !e.deleted && keep.entry!(e)) : []
+    const ids = kept.map((e) => e.id)
+    const photos = [...(keep.photos ?? []), ...kept.flatMap((e) => (e.images ?? []).map((i) => i.hash))]
+    await db.entries.where('id').noneOf(ids).delete()
+    await db.entries.toCollection().modify({ dirty: 1 })
+    await db.versions.where('entryId').noneOf(ids).delete()
+    await db.blobs.where('hash').noneOf(photos).delete()
     await db.blobs.toCollection().modify({ onRemote: 0 })
-    await db.thumbs.where('hash').noneOf([...keep]).delete()
+    await db.thumbs.where('hash').noneOf(photos).delete()
     const keys = (await db.meta.toCollection().primaryKeys()).filter((k) => /^(sync|images|erase):/.test(String(k)))
     await db.meta.bulkDelete(keys)
   })
