@@ -53,6 +53,8 @@ type Rows = Record<string, unknown[]>
 /** One copy of the app: its modules and its database. Loading them is slow, so the runs take turns with the same ones. */
 interface App {
   data: typeof import('../lib/db')
+  /** What is typed in an edit box that is still open. The app looks here too, so it keeps the photos in it. */
+  edits: typeof import('../lib/openEdits')
   manager: typeof import('./manager')
 }
 
@@ -60,8 +62,6 @@ interface Device extends App {
   name: string
   now: () => number
   zone: string
-  /** An edit box that was opened some time ago. */
-  box: Entry | null
   /** An older copy of its app data, to put back later. */
   older: Rows
 }
@@ -87,7 +87,7 @@ async function appNumber(i: number): Promise<App> {
     ;(await import('./originals')).ORIGINALS_LIMIT_CHOICES.push({ bytes: NO_SPACE, label: 'test' })
     const data = await import('../lib/db')
     await data.db.open()
-    apps.push({ data, manager: await import('./manager') })
+    apps.push({ data, edits: await import('../lib/openEdits'), manager: await import('./manager') })
   }
   return apps[i]
 }
@@ -262,7 +262,8 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
     note(`d${devices.length + 1} is new`)
     await app.manager.disconnect()
     await writeRows(app, {})
-    const d: Device = { ...app, name: `d${devices.length + 1}`, now: makeClock(), zone: pick(ZONES), box: null, older: {} }
+    app.edits.clearEdits()
+    const d: Device = { ...app, name: `d${devices.length + 1}`, now: makeClock(), zone: pick(ZONES), older: {} }
     await on(d, async () => {
       await d.data.setOriginalsLimit(0)
       await d.manager.connect(backend.id)
@@ -331,7 +332,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
   /** Something the person does in the app. */
   const act = (d: Device) =>
     on(d, async () => {
-      const { data } = d
+      const { data, edits } = d
       const rows = await rowsOf(d)
       const live = rows.filter((e) => !e.deleted)
       const inTrash = rows.filter((e) => e.deleted && !e.purged)
@@ -345,11 +346,14 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
           typed.set(wordOf({ text }), e!.id)
         })
       } else if (dice < 0.33) {
-        d.box = pick(live) // opened now, saved some time later
+        // Something is typed in an edit box now, and saved some time later. One box at a time.
+        const base = pick(live)
+        edits.clearEdits()
+        edits.keepEdit({ base, text: `${base.text} and`, photos: entryImages(base), time: null })
       } else if (dice < 0.55) {
         // The edit box, perhaps one that was opened a while ago.
-        let base = d.box ?? pick(live)
-        d.box = null
+        let base = edits.allEdits()[0]?.base ?? pick(live)
+        const { id } = base
         const text = newText()
         const word = wordOf({ text })
         const images = chance(0.2) ? [...entryImages(base), await attach(d)] : chance(0.1) ? [] : entryImages(base)
@@ -366,7 +370,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
             }
             if (result === data.GONE) {
               saw('edited entry was gone')
-              const e = await data.saveEditAsNew({ base, text, photos: images, time: earlier ?? null } as unknown as Parameters<typeof data.saveEditAsNew>[0])
+              const e = await data.saveEditAsNew({ base, text, photos: images, time: earlier ?? null })
               typed.set(word, e!.id)
               return
             }
@@ -376,6 +380,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
             base = result
           }
         })
+        edits.dropEdit(id)
       } else if (dice < 0.62) {
         await change(d, 'delete', () => data.deleteEntry(pick(live).id))
       } else if (dice < 0.67) {
@@ -443,7 +448,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       // Also when it broke off: then storage can be empty, and only the first device to notice sends its photos again
       // (docs/LIMITS-AND-IDEAS.md).
       for (const other of devices) {
-        const open = other.box ? [other.box] : [] // an edit box that is still open keeps its photos' names, not the photos
+        const open = other.edits.allEdits().map((e) => e.base) // perhaps only the storage had the full copy of a photo in it
         for (const e of [...(await other.data.entriesWithOldPhotos()), ...open]) for (const i of entryImages(e)) loosePhotos.add(i.hash)
       }
       if (!done) {
@@ -498,7 +503,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
     await writeRows(d, d.older)
     // Entries, and deletions, from before a start-over can come along.
     if (await readMarker(storage)) for (const e of await rowsOf(d)) unsure.add(e.id)
-    d.box = null
+    d.edits.clearEdits()
     for (const hash of [...removedByHand, ...unsent]) loosePhotos.add(hash) // perhaps only this device had it
     for (const word of before) if (!sent.has(word)) settled.add(word)
     saw('older app data put back')

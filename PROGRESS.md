@@ -13,7 +13,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 31 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 851 tests pass and 3 are expected to fail (S1, S2 and S4 below), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 852 tests pass and 3 are expected to fail (S1, S2 and S4 below), `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -198,13 +198,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Last round: 5,000 new seeds, none failed. An odd failure in a big batch can still be the simulation's own account (most were, while
   it was built); some rounds of 5,000 had one to three. It allows for S1 and S2 on purpose, so **a fix must also take that allowance out** of
   `simulate.ts`: S1 the heading times in `filesNow`; S2 the loop over `year - 1, year + 1` in check 5. (S4 has none of its own: "Start over" is only checked strictly while nothing else happens, `calm`.)
-- **S3 fixed, 2026-12-24, committed locally, not pushed** (851 tests). Before a full photo is dropped to make room, the storage is now
+- **S3 fixed, 2026-12-24, committed locally, not pushed** (852 tests). Before a full photo is dropped to make room, the storage is now
   also asked when only an older version uses it; if the file is gone, this device keeps its copy and sends it when that version is
   brought back (`trimOriginals` in `storage/manager.ts`). The allowance is out of `simulate.ts`; seed 19000507 passes. Of 12,000 new runs one failed,
-  **seed 1798120583, also without the fix, not S3**: a false alarm. A device followed a Start over while an edit box was open, its photo
-  was cleared, and the edit was saved as a new entry naming it. The app keeps the photos of an unfinished edit then (`draftPhotoHashes` in
-  `followStartOver`; read in the code, no test runs exactly this), but the simulation's edit box (`d.box`) is not registered with
-  `openEdits.ts`, so the app's safeguard never sees it. The simulation is not corrected yet.
+  **seed 1798120583, also without the fix, not S3**: a false alarm, corrected the same day. A device followed a Start over while an edit
+  box was open, and the simulation's own edit box was unknown to the app, so the app could not keep its photo. The simulation now uses
+  `openEdits.ts`, as the app does, and a test in `manager.test.ts` shows that the app keeps and sends that photo. With the safeguard taken
+  out, the test and the seed fail. 5,250 runs after that, that seed included: none failed.
   Nothing to see in the pane; not tried with real Dropbox, two real devices or in the native apps.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask). The Dropbox findings
   queue is done. All items are **proposed**: Claude suggested them, the user has not picked one yet, so ask first.
@@ -443,3 +443,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: sync simulation built (`npm run simulate`), after LogNotes' example. It found S1 to S4, not fixed.
 - 2026-12-24: Session wrapped up (`7f13832` and earlier notes not pushed; tests only, the live site is still build 31). Proposed next: S3, the lost photo.
 - 2026-12-24: S3 fixed (the lost photo), committed locally, not pushed. Next: ask the user about S4.
+- 2026-12-24: the simulation's edit boxes now use the app's unfinished edits; its one failing seed was a false alarm. Not pushed.

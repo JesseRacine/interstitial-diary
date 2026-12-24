@@ -400,6 +400,23 @@ describe('manager: start over', () => {
     expect(await dbm.db.thumbs.count()).toBe(0)
   })
 
+  it('keeps the photo of an unfinished edit when another device started over, also when its entry was deleted; saved as new, it is sent', async () => {
+    const photo = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }
+    await connectedDevice('none', ['old phone entry'])
+    await dbm.db.entries.put(makeEntry('with a photo', DAY, 'e9', [photo]))
+    await dbm.db.blobs.put({ hash: photo.hash, blob: new Blob(['x']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 1 })
+    const edits = await import('../lib/openEdits') // the copy that this app start uses
+    edits.keepEdit({ base: (await dbm.db.entries.get('e9'))!, text: 'with a photo, changed', photos: [photo], time: null })
+    await dbm.deleteEntry('e9')
+    const store = (h.stores['cloud:A1'] = (await import('./memory')).memoryStore({ [MARKER]: JSON.stringify({ id: 'm1', at: 1234 }) }))
+    await m.initStorage()
+    expect(await dbm.db.entries.count()).toBe(0)
+
+    await dbm.saveEditAsNew(edits.readEdit('e9')!)
+    await m.syncNow({ force: true })
+    expect(await store.blobs.get('2026/images/aaaaaaaaaaaaaaaa.jpg')?.text()).toBe('x')
+  })
+
   it('a device connecting to a storage that was started over keeps its entries (and uploads them)', async () => {
     await load()
     await dbm.db.entries.put(makeEntry('mine', DAY, 'e1'))
