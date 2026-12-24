@@ -292,20 +292,26 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   exactly one file. Before the fix 2 of 2,000 runs failed that, with it none of those, nor of 6,000 new ones. A false alarm in the simulation ("Delete
   permanently" refused during a start-over) is corrected too. Copies left behind earlier are not looked for (docs/LIMITS-AND-IDEAS.md). Not tried in the
   pane, with real Dropbox, on two real devices or in the native apps.
+- **Sync interview, 2026-12-24** (build 33; no code changed): two agents playing users asked 26 questions in three rounds, one with the code answered, the moderator checked with
+  tests. Eleven problems confirmed (N1 to N11; 15 failing tests, controls pass), some smaller ones only read, four questions open. Tests use stores in memory: nothing was tried
+  with real Dropbox, on devices or in the native apps. Details: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md); the queue is under Next steps.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **1. An interview about syncing. Start here** (asked for by the user 2026-12-24; the `interview` skill, in a fresh session). Like the one of 2026-12-23: two agents
-     without the code play users and ask "what happens if" for three rounds, one agent with the code answers with file and line, the main session checks
-     the answers that matter. It changes no code.
-     - **Read first:** [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) (the last one, at build 26: how it was run, what it found, "Open" and "Disproved"),
-       DESIGN.md "Sync rules", "Two windows of one device", "Images in a sync run" and "Start over", and docs/LIMITS-AND-IDEAS.md (known limits are not findings).
-     - **Aim at what is new since build 26 and was never questioned:** two windows of one device (turns, Stop or another storage chosen in one of them); Start over with a
-       second device; signing in with another account; unfinished edits and replaced versions; "Delete permanently" across devices; photos after the text; an entry whose
-       day or time zone changes; devices on different builds; a phone that Android closes in the middle of a sync.
-     - **Evidence:** a failing test with the fake Dropbox or the store in memory (`src/storage/manager.test.ts`, `simulate.ts`), or a try in the pane on
-       `http://127.0.0.1:5173`. Never real Dropbox or the user's journal. Label each finding Confirmed, Read or Open, as in the last one.
-     - **Done when:** the findings are in a new `docs/SYNC-FINDINGS-<date>.md` with evidence, fix ideas and what the user must decide, and the ones worth fixing are
-       queued here in order. Then ask before fixing anything.
+  **1. Fix what the sync interview found. Start here** ([docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md): N1 to N11 with evidence and fix ideas; the
+     failing tests are in [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt)). Nothing is fixed. **Ask the user before the first one.** The order is Claude's proposal;
+     **Decide** = the user chooses first:
+     1. **N1** Removing a photo that has not arrived yet can delete the only copy, 30 days later. **Decide.** Start: `dropVersions` in `lib/db.ts`, the question in `Lightbox.tsx`.
+     2. **N2** Unsent writing in an entry erased on another device disappears without a word. **Decide.** Start: `applySynced` in `lib/db.ts`.
+     3. **N3** "Nothing was erased" can be untrue, and an erase that breaks off does not go on by itself. Start: `purgeDeleted` in `storage/manager.ts`.
+     4. **N4** A photo taken out of an entry before the erase stays in Dropbox. The small half first (`noteErased` with old versions); **Decide** about the rest.
+     5. **N5** Erasing after Stop leaves things in Dropbox, and the app does not say so. **Decide** (warn or refuse). Goes well with N3.
+     6. **N6** Start over forgets which entries were erased for good. Start: `eraseStorage` in `storage/startOver.ts`.
+     7. **N7** A wrong date deletes the older versions at once. Start: `expireVersions` in `lib/db.ts`.
+     8. **N8** The old journal comes back after Start over without a question about it: a folder chosen again, or another account in between. Start: `finishSignInReturn`, `connect`.
+     9. **N11** Photos that did arrive are shown as missing (small: the order in `wantedFiles`). It makes N1 more likely, so it could go with that.
+     10. **N9** Stop does not end a sync that is already sending (small).
+     11. **N10** Deletions made in another account travel back to your own. **Decide:** probably only words, no code.
+     Then the smaller ones and the texts to correct, listed in that doc under "Read in the code, smaller".
 
   **2. The code review of 2026-12-24 is finished:** C1 to C9 are fixed, pushed and in build 33, web and apps ([docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). A window still
      on an older build takes no turns, so C1 and C2 count once every window has build 33. The minor notes at the end of that doc have no fix decided: ask first.
@@ -443,6 +449,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 | [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md) | The old long PROGRESS.md (builds 1 to 20, every check's full wording) |
 | [docs/CLOUD-STORAGE.md](docs/CLOUD-STORAGE.md), [docs/LIMITS-AND-IDEAS.md](docs/LIMITS-AND-IDEAS.md) | Dropbox (built) and pCloud (stopped); known limits and the ideas backlog |
 | [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) | The 2026-12-23 interview: each queued Dropbox sync problem with evidence, fix ideas and proof tests |
+| [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md) | The 2026-12-24 sync interview: N1 to N11 with evidence and fix ideas; its proof tests are in the `-tests.txt` beside it |
 | [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md) | The 2026-12-24 code review: C1 to C9 with evidence, how to prove each and fix ideas |
 | Plan files at the root | `images-plan`, `tracking-plan`, `person-notes-plan`, `catch-up-plan`, `restaurants-plan`, `pcloud-plan`, `android-capture-plan`, `heic-plan` |
 | The app repo's `README.md` | The native apps: how the build works, releasing, the signing key, the Windows folder |
@@ -568,3 +575,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: app repo pushed (`510b13e`) and both apps built as build 33 on the user's request (run 51634055145), checked and copied to `builds\`. Next: the user installs them and tries one export on the phone.
 - 2026-12-24: build 33 installed on the Pixel 9a on the user's request (over build 26, data kept); not opened yet. Next: the user opens it and tries one export.
 - 2026-12-24: Session wrapped up (C7 to C9 fixed; build 33 live, both apps built, installed on the Pixel; 930 tests pass; only notes commits are not pushed). Next: the sync interview, brief under Next steps.
+- 2026-12-24: sync interview at build 33 (no code changed, nothing pushed): eleven problems confirmed by tests, written up in docs/SYNC-FINDINGS-2026-12-24.md and queued. Next: N1 (ask the user first).

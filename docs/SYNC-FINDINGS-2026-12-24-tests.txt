@@ -1,0 +1,409 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { type ImageRef, makeEntry } from '../lib/entry'
+import type { memoryStore } from './memory'
+import { locksOfOneDevice } from './testLocks'
+import type { StorageBackend } from './types'
+
+/*
+ * Proof tests of the sync interview of 2026-12-24 (build 33). Findings: docs/SYNC-FINDINGS-2026-12-24.md, same ids.
+ * Kept as text so `npm test` does not run them: copy to src/storage/interview.test.ts and run
+ * `TZ=UTC npx vitest run src/storage/interview.test.ts`. Each says what a person would expect, so at build 33 the ones
+ * with an N fail; "control" and "disproved" pass. The test of a fix moves to manager.test.ts or attachments.test.ts.
+ */
+
+type MemStore = ReturnType<typeof memoryStore>
+const h = vi.hoisted(() => ({ stores: {} as Record<string, MemStore> }))
+
+vi.mock('./backends', async () => {
+  const { memoryStore } = await import('./memory')
+  const storeOf = (key: string) => (h.stores[key] ??= memoryStore())
+  const cloud: StorageBackend<{ account: string }> = {
+    id: 'cloud', name: 'Cloud', description: '', unsupportedReason: () => null,
+    async setup() { return new Promise<never>(() => {}) },
+    async resumeSetup(href) {
+      const account = new URL(href).searchParams.get('code') ?? ''
+      return { config: { account }, store: storeOf(`cloud:${account}`), label: `Cloud ${account}` }
+    },
+    accountOf: (c) => c.account,
+    async open(c) { return { ok: true, store: storeOf(`cloud:${c.account}`), label: 'Cloud' } },
+  }
+  const local: StorageBackend<{ name: string }> = {
+    id: 'local', name: 'Local', description: '', unsupportedReason: () => null,
+    async setup() { return { config: { name: 'L' }, store: storeOf('local:L'), label: 'Local' } },
+    async open() { return { ok: true, store: storeOf('local:L'), label: 'Local' } },
+  }
+  const BACKENDS = [cloud, local] as StorageBackend<never>[]
+  return { BACKENDS, PLANNED_BACKENDS: [], backendById: (id: string) => BACKENDS.find((b) => b.id === id) }
+})
+
+const APP = 'https://app.example.test/diary/'
+const DAY = new Date(2026, 10, 8, 9).getTime()
+const FILE = '2026/2026-11-08.md'
+const P = (c: string): ImageRef => ({ hash: c.repeat(16), ext: 'jpg', w: 4, h: 4 })
+const path = (c: string) => `2026/images/${c.repeat(16)}.jpg`
+
+let m: typeof import('./manager')
+let dbm: typeof import('../lib/db')
+let dialog: typeof import('../lib/dialog')
+
+/** A fresh app start on this device. */
+async function load(href = APP) {
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
+  vi.stubGlobal('location', new URL(href))
+  vi.stubGlobal('history', { state: null, replaceState: () => {} })
+  vi.stubGlobal('navigator', { locks: locksOfOneDevice() })
+  dbm?.db.close()
+  vi.resetModules()
+  dbm = await import('../lib/db')
+  dialog = await import('../lib/dialog')
+  m = await import('./manager')
+}
+async function connected(entries: ReturnType<typeof makeEntry>[], backendId = 'cloud') {
+  await load()
+  await dbm.setMeta('storage', { backendId, config: backendId === 'cloud' ? { account: 'A' } : { name: 'L' }, connectedAt: 1 })
+  for (const e of entries) await dbm.db.entries.put(e)
+  await load()
+  await m.initStorage()
+  await m.syncNow({ force: true })
+  return h.stores[backendId === 'cloud' ? 'cloud:A' : 'local:L']
+}
+async function signInAs(account: string) {
+  await dbm.setMeta('oauth:pending', { backendId: 'cloud', state: 's', verifier: 'v', redirectUri: APP, startedAt: Date.now() })
+  await load(`${APP}?code=${account}&state=s`)
+  await m.initStorage()
+}
+const photoHere = (c: string, onRemote: 0 | 1 = 0) =>
+  dbm.db.blobs.put({ hash: P(c).hash, blob: new Blob([`photo ${c}`]), mime: 'image/jpeg', size: 7, onRemote, addedAt: 1 })
+const row = (id: string) => dbm.db.entries.get(id)
+/** What another device writes: this entry in the day file. */
+const theirs = (store: MemStore, id: string, text: string, updated: number, image = '') =>
+  store.files.set(FILE, { content: `# x\n\n## 09:00 <!-- id:${id} created:${DAY} updated:${updated} -->\n${text}\n${image}`, rev: `other-${updated}` })
+const marker = (store: MemStore, id: string) => {
+  store.files.clear()
+  store.files.set('.meta/reset.json', { content: JSON.stringify({ id, at: Date.now() }), rev: `m-${id}` })
+}
+
+beforeEach(() => {
+  h.stores = {}
+  vi.spyOn(globalThis, 'setInterval').mockImplementation((() => 0) as unknown as typeof setInterval)
+})
+afterEach(async () => {
+  await dbm?.db.delete()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('interview 2026-12-24', () => {
+  it('N3 "nothing was erased" is true when the second of two photos cannot be removed', async () => {
+    const store = await connected([])
+    await dbm.db.entries.put({ ...makeEntry('private', DAY, 'e1', [P('a'), P('b')]) })
+    await photoHere('a'); await photoHere('b')
+    await m.syncNow({ force: true })
+    expect([...store.blobs.keys()].sort()).toEqual([path('a'), path('b')]) // both are in storage
+    await dbm.deleteEntry('e1')
+    const removeBlob = store.removeBlob
+    store.removeBlob = async (p) => { if (p === path('b')) throw new Error('connection lost'); return removeBlob(p) }
+    await expect(m.purgeDeleted(['e1'])).rejects.toThrow(/nothing was erased/)
+    // The app said that nothing was erased, so restoring must give everything back.
+    expect(await dbm.db.blobs.toCollection().primaryKeys()).toEqual([P('a').hash, P('b').hash])
+    expect([...store.blobs.keys()].sort()).toEqual([path('a'), path('b')])
+  })
+
+  it('N4 a photo taken out earlier goes too when the entry is erased for good (seen from the phone that has the old version)', async () => {
+    const store = await connected([])
+    await dbm.db.entries.put({ ...makeEntry('private', DAY, 'e1', [P('a')]) })
+    await photoHere('a')
+    await m.syncNow({ force: true })
+    expect(store.blobs.has(path('a'))).toBe(true)
+    theirs(store, 'e1', 'harmless', Date.now() + 1000) // the PC rewrote the entry without the photo
+    await m.syncNow({ force: true })
+    expect((await dbm.db.versions.toArray()).map((v) => v.text)).toEqual(['private']) // so this device still knows the photo
+    // The PC erased the entry for good.
+    store.files.delete(FILE)
+    store.files.set('.meta/purged.json', { content: '["e1"]', rev: 'p' })
+    await m.syncNow({ force: true })
+    await m.syncNow({ force: true })
+    expect(await row('e1')).toMatchObject({ purged: 1, text: '' })
+    expect(await dbm.db.blobs.count()).toBe(0)
+    expect([...store.blobs.keys()]).toEqual([]) // nothing names it any more
+  })
+
+  it('N4b the same on the device where the photo was taken out and the entry was erased', async () => {
+    const store = await connected([])
+    await dbm.db.entries.put({ ...makeEntry('private', DAY, 'e1', [P('a')]) })
+    await photoHere('a')
+    await m.syncNow({ force: true })
+    await dbm.setEntryImages('e1', [])
+    await m.syncNow({ force: true })
+    await dbm.deleteEntry('e1')
+    expect(await m.purgeDeleted(['e1'])).toBe(1)
+    await m.syncNow({ force: true })
+    expect([...store.blobs.keys()]).toEqual([])
+    expect(await dbm.db.blobs.count()).toBe(0)
+  })
+
+  it('N1 a photo only this device has is not deleted after another device took it out of the entry', async () => {
+    const store = await connected([])
+    await dbm.db.entries.put({ ...makeEntry('bus station', DAY, 'e1', [P('a')]) })
+    await photoHere('a')
+    store.writeBlob = async () => { throw new Error('connection lost') } // the text goes out, the photo does not
+    await m.syncNow({ force: true })
+    expect(store.files.get(FILE)!.content).toContain(P('a').hash)
+    theirs(store, 'e1', 'bus station', Date.now() + 1000) // the laptop: Remove ("The photo file itself is kept")
+    await m.syncNow({ force: true })
+    expect(await dbm.db.blobs.count()).toBe(1)
+    await dbm.expireVersions(Date.now() + 31 * 86_400_000)
+    expect(store.blobs.size + (await dbm.db.blobs.count())).toBeGreaterThan(0) // the photo is somewhere
+  })
+
+  it('N7 a clock that is a month and a half ahead for a moment does not delete the kept old versions', async () => {
+    const store = await connected([makeEntry('my text', DAY, 'e1')])
+    theirs(store, 'e1', 'theirs', Date.now() + 1000)
+    await m.syncNow({ force: true })
+    expect(await dbm.db.versions.count()).toBe(1) // replaced just now
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 45 * 86_400_000 })
+    await load() // the app opens with the wrong date
+    await m.initStorage()
+    await new Promise((r) => setTimeout(r, 50))
+    vi.useRealTimers()
+    expect(await dbm.db.versions.count()).toBe(1)
+  })
+
+  it('N5 Stop, then erase an entry that was deleted before: its photo leaves the storage after connecting again', async () => {
+    const store = await connected([])
+    await dbm.db.entries.put({ ...makeEntry('private', DAY, 'e1', [P('a')]) })
+    await photoHere('a')
+    await m.syncNow({ force: true })
+    await dbm.deleteEntry('e1')
+    await m.syncNow({ force: true })
+    await m.disconnect()
+    expect(await m.purgeDeleted(['e1'])).toBe(1)
+    await signInAs('A')
+    await m.syncNow({ force: true })
+    expect(store.files.get('.meta/purged.json')!.content).toContain('e1')
+    expect([...store.blobs.keys()]).toEqual([])
+  })
+
+  it('N8 folder: Stop, started over elsewhere, choosing the same folder again asks or clears', async () => {
+    const store = await connected([makeEntry('old journal', DAY, 'e1')], 'local')
+    expect(store.files.get(FILE)!.content).toContain('old journal')
+    await m.disconnect()
+    marker(store, 'm1')
+    await m.connect('local')
+    expect(dialog.currentDialog() !== null || !store.files.has(FILE)).toBe(true)
+  })
+
+  it('N8b back from another account: a start-over in the own account meanwhile is asked about or followed', async () => {
+    const store = await connected([makeEntry('old journal', DAY, 'e1')])
+    await signInAs('B')
+    dialog.settleDialog(dialog.currentDialog()!, true)
+    await vi.waitFor(() => expect(h.stores['cloud:B'].files.has(FILE)).toBe(true))
+    marker(store, 'm1')
+    await signInAs('A')
+    expect(dialog.currentDialog()?.message).toMatch(/different/)
+    dialog.settleDialog(dialog.currentDialog()!, true)
+    await new Promise((r) => setTimeout(r, 200))
+    expect(dialog.currentDialog() !== null || !store.files.has(FILE)).toBe(true) // the old journal is not back without a word about the start-over
+  })
+
+  it('N10 deleting my entries in the other account does not delete them in my own', async () => {
+    const store = await connected([makeEntry('mine', DAY, 'e1')])
+    await signInAs('B')
+    dialog.settleDialog(dialog.currentDialog()!, true)
+    await vi.waitFor(() => expect(h.stores['cloud:B'].files.has(FILE)).toBe(true))
+    await m.syncNow({ force: true })
+    // The other person deletes them on their own device: only a tombstone is left there.
+    h.stores['cloud:B'].files.delete(FILE)
+    h.stores['cloud:B'].files.set('.meta/tombstones.json', { content: JSON.stringify({ e1: Date.now() }), rev: 't' })
+    await m.syncNow({ force: true })
+    await signInAs('A')
+    dialog.settleDialog(dialog.currentDialog()!, true)
+    await new Promise((r) => setTimeout(r, 200))
+    await m.syncNow({ force: true })
+    expect(store.files.get(FILE)?.content ?? '').toContain('mine')
+  })
+
+  it('N2 an unsent rewrite of an entry erased elsewhere leaves a copy or a message', async () => {
+    const store = await connected([makeEntry('short', DAY, 'e1')])
+    await dbm.updateEntryText('e1', 'two pages written on holiday')
+    store.files.delete(FILE)
+    store.files.set('.meta/purged.json', { content: '["e1"]', rev: 'p' })
+    await m.syncNow({ force: true })
+    const all = JSON.stringify([await dbm.db.entries.toArray(), await dbm.db.versions.toArray(), m.storageState()])
+    expect(all).toContain('two pages')
+  })
+})
+
+describe('controls: the same without the trouble', () => {
+  it('control: both photos can be removed: all gone, entry erased', async () => {
+    const store = await connected([])
+    await dbm.db.entries.put({ ...makeEntry('private', DAY, 'e1', [P('a'), P('b')]) })
+    await photoHere('a'); await photoHere('b')
+    await m.syncNow({ force: true })
+    await dbm.deleteEntry('e1')
+    expect(await m.purgeDeleted(['e1'])).toBe(1)
+    expect([store.blobs.size, await dbm.db.blobs.count()]).toEqual([0, 0])
+  })
+  it('control: the photo is still in the entry on this device when the erase arrives: it leaves the storage', async () => {
+    const store = await connected([])
+    await dbm.db.entries.put({ ...makeEntry('private', DAY, 'e1', [P('a')]) })
+    await photoHere('a')
+    await m.syncNow({ force: true })
+    store.files.delete(FILE)
+    store.files.set('.meta/purged.json', { content: '["e1"]', rev: 'p' })
+    await m.syncNow({ force: true })
+    expect([store.blobs.size, await dbm.db.blobs.count()]).toEqual([0, 0])
+  })
+  it('control: the photo stays in the entry: it is sent at the next sync', async () => {
+    const store = await connected([])
+    await dbm.db.entries.put({ ...makeEntry('bus station', DAY, 'e1', [P('a')]) })
+    await photoHere('a')
+    const writeBlob = store.writeBlob
+    store.writeBlob = async () => { throw new Error('connection lost') }
+    await m.syncNow({ force: true })
+    store.writeBlob = writeBlob
+    theirs(store, 'e1', 'other words', Date.now() + 1000, `\n![4x4](images/${P('a').hash}.jpg)\n`)
+    await m.syncNow({ force: true })
+    expect((await row('e1'))!.text).toBe('other words')
+    expect(store.blobs.has(path('a'))).toBe(true)
+    await dbm.expireVersions(Date.now() + 31 * 86_400_000)
+    expect(await dbm.db.blobs.count()).toBe(1)
+  })
+  it('control: the right clock: the old version is still there after a restart', async () => {
+    const store = await connected([makeEntry('my text', DAY, 'e1')])
+    theirs(store, 'e1', 'theirs', Date.now() + 1000)
+    await m.syncNow({ force: true })
+    await load()
+    await m.initStorage()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(await dbm.db.versions.count()).toBe(1)
+  })
+  it('control: without Stop the photo of the erased entry leaves the storage', async () => {
+    const store = await connected([])
+    await dbm.db.entries.put({ ...makeEntry('private', DAY, 'e1', [P('a')]) })
+    await photoHere('a')
+    await m.syncNow({ force: true })
+    await dbm.deleteEntry('e1')
+    await m.syncNow({ force: true })
+    expect(await m.purgeDeleted(['e1'])).toBe(1)
+    expect(store.blobs.size).toBe(0)
+  })
+  it('control: with an account it asks after Stop and a start-over', async () => {
+    const store = await connected([makeEntry('old journal', DAY, 'e1')])
+    await m.disconnect()
+    marker(store, 'm1')
+    await signInAs('A')
+    expect(dialog.currentDialog()?.message).toMatch(/started over/)
+    expect(store.files.has(FILE)).toBe(false)
+  })
+  it('control: nobody deletes anything: my entry is in both accounts', async () => {
+    const store = await connected([makeEntry('mine', DAY, 'e1')])
+    await signInAs('B')
+    dialog.settleDialog(dialog.currentDialog()!, true)
+    await vi.waitFor(() => expect(h.stores['cloud:B'].files.has(FILE)).toBe(true))
+    await signInAs('A')
+    dialog.settleDialog(dialog.currentDialog()!, true)
+    await new Promise((r) => setTimeout(r, 200))
+    expect(store.files.get(FILE)!.content).toContain('mine')
+  })
+  it('N11 two photos, only the first original got through: another device calls just the second one missing', async () => {
+    const { memoryStore } = await import('./memory')
+    const { pushImages, pullImages } = await import('./attachments')
+    const store = memoryStore()
+    const e = makeEntry('two', DAY, 'e1', [P('a'), P('b')])
+    const side = (has: boolean) => {
+      const thumbs = new Set(has ? [P('a').hash, P('b').hash] : [])
+      return {
+        snapshot: async () => [e], original: async () => (has ? new Blob(['full']) : null), thumb: async (x: string) => (thumbs.has(x) ? new Blob(['t']) : null),
+        markOnRemote: async () => {}, unsaved: async () => [], forgetStored: async () => {}, saveThumb: async (x: string) => { thumbs.add(x) }, thumbnail: async () => null,
+      } as never
+    }
+    const write = store.writeBlob
+    let n = 0
+    store.writeBlob = async (p, b) => { if (++n > 1) throw new Error('app closed'); return write(p, b) }
+    await pushImages(side(true), store, new Set())
+    expect([...store.blobs.keys()]).toEqual([path('a')])
+    expect((await pullImages(side(false), store, new Set())).report.missing).toEqual([P('b').hash])
+  })
+})
+
+describe('round 2', () => {
+  it('N9 Stop during a sync: nothing more is sent (DESIGN.md "Stop pressed during a sync ends it before it ... sends anything more")', async () => {
+    const store = await connected([])
+    await dbm.db.entries.bulkPut([makeEntry('first day', DAY, 'e1'), makeEntry('second day', DAY + 86_400_000, 'e2')])
+    let reached = () => {}
+    const atFirst = new Promise<void>((r) => { reached = r })
+    let release = () => {}
+    const go = new Promise<void>((r) => { release = r })
+    const write = store.write
+    const after: string[] = []
+    let stopped = false
+    store.write = async (p, c) => { if (stopped) after.push(p); reached(); await go; return write(p, c) }
+    const syncing = m.syncNow({ force: true })
+    await atFirst
+    await m.disconnect()
+    stopped = true
+    release()
+    await syncing
+    expect(after).toEqual([])
+  })
+  it('disproved: this device is full during a sync: the pill does not say that the storage is full', async () => {
+    const store = await connected([makeEntry('here', DAY, 'e1')])
+    theirs(store, 'e1', 'theirs', Date.now() + 1000)
+    const proto = (globalThis as never as { IDBObjectStore: { prototype: Record<string, unknown> } }).IDBObjectStore.prototype
+    const put = proto.put
+    const name = Object.getOwnPropertyDescriptor(proto, 'put')!
+    Object.defineProperty(proto, 'put', { ...name, value(this: { name: string }, ...a: unknown[]) {
+      if (this.name === 'entries' || this.name === 'versions') throw new DOMException('full', 'QuotaExceededError')
+      return (put as (...x: unknown[]) => unknown).apply(this, a)
+    } })
+    try { await m.syncNow({ force: true }) } finally { Object.defineProperty(proto, 'put', name) }
+    expect(m.storageState().status).toBe('error')
+    expect(m.storageState().problem).not.toBe('full')
+  })
+  it('N3b after "nothing was erased" and Restore, both photos are in storage again', async () => {
+    const store = await connected([])
+    await dbm.db.entries.put({ ...makeEntry('private', DAY, 'e1', [P('a'), P('b')]) })
+    await photoHere('a'); await photoHere('b')
+    await m.syncNow({ force: true })
+    await dbm.deleteEntry('e1')
+    const removeBlob = store.removeBlob
+    store.removeBlob = async (p) => { if (p === path('b')) throw new Error('connection lost'); return removeBlob(p) }
+    await expect(m.purgeDeleted(['e1'])).rejects.toThrow()
+    store.removeBlob = removeBlob
+    await dbm.restoreEntry('e1')
+    await m.syncNow({ force: true })
+    expect((await row('e1'))!.images).toHaveLength(2)
+    expect([...store.blobs.keys()].sort()).toEqual([path('a'), path('b')])
+  })
+})
+
+describe('round 3', () => {
+  async function erasedThen(startOver: boolean) {
+    const store = await connected([makeEntry('private', DAY, 'e1'), makeEntry('ordinary', DAY + 1, 'e2')])
+    const old = store.files.get(FILE)!.content
+    await dbm.deleteEntry('e1')
+    expect(await m.purgeDeleted(['e1'])).toBe(1)
+    await m.syncNow({ force: true })
+    if (startOver) { await m.startOver(); await m.syncNow({ force: true }) }
+    store.files.set(FILE, { content: old, rev: 'restored' }) // an older copy of the day file is put back
+    await m.syncNow({ force: true })
+    return (await dbm.db.entries.toArray()).filter((e) => !e.deleted).map((e) => e.text).sort()
+  }
+  it('N6 an entry erased for good stays erased when an old day file is put back after Start over', async () => {
+    expect(await erasedThen(true)).toEqual(['ordinary'])
+  })
+  it('control: the same without Start over', async () => {
+    expect(await erasedThen(false)).toEqual(['ordinary'])
+  })
+  it('N3c storage full: Delete permanently says plainly that nothing was erased', async () => {
+    const store = await connected([makeEntry('private', DAY, 'e1')])
+    store.write = async () => { throw new Error('Your Dropbox is full.') }
+    await dbm.deleteEntry('e1')
+    const e = await m.purgeDeleted(['e1']).catch((x: Error) => x) as Error
+    expect((await row('e1'))!.text).toBe('private')
+    expect(e.message).toMatch(/nothing was erased/i)
+  })
+})
