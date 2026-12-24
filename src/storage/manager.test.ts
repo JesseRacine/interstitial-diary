@@ -463,6 +463,96 @@ describe('manager: start over', () => {
   })
 })
 
+describe('manager: files brought back from Dropbox after a start-over (O4)', () => {
+  const MARKER = '/.meta/reset.json'
+  const PHOTO = { hash: 'a18b869b2e81c0c5', ext: 'jpg', w: 4, h: 4 } // the real hash of 'full'
+  const NEXT_DAY = DAY + 24 * 3_600_000
+  type Files = Map<string, Uint8Array>
+  const live = async () => (await dbm.db.entries.toArray()).filter((e) => !e.deleted).map((e) => e.text).sort()
+
+  /** The real Dropbox module on the fake Dropbox: a file with the same contents as before has the same rev as before. */
+  async function dropbox() {
+    const { fakeDropbox } = await import('./backends/fake-dropbox')
+    const { dropboxStore } = await import('./backends/dropbox-store')
+    const fake = fakeDropbox()
+    h.stores['cloud:A1'] = dropboxStore({ fetch: fake.fetch, token: async () => fake.token }) as unknown as MemStore
+    return fake
+  }
+  const contents = (fake: Awaited<ReturnType<typeof dropbox>>): Files => new Map([...fake.files.values()].map((f) => [f.display, f.bytes]))
+
+  /** A device that synced: an entry with a photo, one on the next day, and a deleted one. Returns what Dropbox had then. */
+  async function syncedDevice(startedOverBefore = false) {
+    await load()
+    const fake = await dropbox()
+    if (startedOverBefore) await fake.put(MARKER, JSON.stringify({ id: 'm0', at: 1 }))
+    await dbm.setMeta('storage', { backendId: 'cloud', config: { account: 'A1' }, connectedAt: 1 })
+    await dbm.db.blobs.put({ hash: PHOTO.hash, blob: new Blob(['full']), mime: 'image/jpeg', size: 4, onRemote: 0, addedAt: 1 })
+    await dbm.db.thumbs.put({ hash: PHOTO.hash, blob: new Blob(['t']), w: 4, h: 4 })
+    await dbm.db.entries.bulkPut([
+      makeEntry('old with photo', DAY, 'e1', [PHOTO]), makeEntry('old next day', NEXT_DAY, 'e2'),
+      { ...makeEntry('deleted long ago', DAY + 1, 'e3'), deleted: 1 as const },
+    ])
+    await load()
+    await m.initStorage()
+    expect(m.storageState()).toMatchObject({ status: 'ok', imageError: null })
+    return { fake, before: contents(fake) }
+  }
+
+  async function expectAllBack(texts: string[], thumb = true) {
+    expect(m.storageState()).toMatchObject({ status: 'ok', imageError: null })
+    expect(await live()).toEqual(texts)
+    expect(!!(await dbm.db.thumbs.get(PHOTO.hash))).toBe(thumb)
+    expect(m.missingImages.has(PHOTO.hash)).toBe(!thumb)
+    expect((await m.loadOriginal(PHOTO, '2026-11-08')).kind).toBe('ok') // the full photo opens either way
+    await new Promise((r) => setTimeout(r, 10)) // it makes room in the background
+  }
+
+  /** Start over, write an entry on a day that also has an old file, then put old files back in Dropbox and sync. */
+  async function startOverAndBringBack(startedOverBefore: boolean, wanted: (path: string) => boolean) {
+    const { fake, before } = await syncedDevice(startedOverBefore)
+    await m.startOver()
+    await m.syncNow()
+    expect(await live()).toEqual([])
+    expect([...contents(fake).keys()]).toEqual([MARKER])
+    await dbm.addEntry('written since', [], DAY + 60_000)
+    await m.syncNow({ force: true })
+    expect(fake.text('/2026/2026-11-08.md')).toContain('written since')
+    await until(() => m.storageState().pending === 0, 'nothing waiting')
+
+    for (const [path, bytes] of before) if (wanted(path)) await fake.put(path, bytes) // that day: an older version of the file
+    await m.syncNow() // not forced: the cheap check must notice it
+    return fake
+  }
+
+  it.each([
+    ['everything', () => true, true],
+    ['only the year folder (the hidden .thumbs forgotten)', (path: string) => path.startsWith('/2026/'), false],
+  ])('are read in again on the device that started over: %s', async (_what, wanted, thumb) => {
+    const fake = await startOverAndBringBack(false, wanted)
+    await expectAllBack(['old next day', 'old with photo', 'written since'], thumb)
+    for (const text of ['old with photo', 'written since']) expect(fake.text('/2026/2026-11-08.md')).toContain(text)
+    await m.syncNow({ force: true }) // and it stays that way
+    expect(await live()).toEqual(['old next day', 'old with photo', 'written since'])
+  })
+
+  // Records a known weakness, not a wish: when it is fixed, 'written since' must be there too, and no notice.
+  it('KNOWN PROBLEM (O4): the marker of an earlier start-over, brought back too, counts as a new one and clears the device', async () => {
+    const fake = await startOverAndBringBack(true, () => true)
+    expect(m.storageState().startedOverAt).toBe(1)
+    expect(await live()).toEqual(['old next day', 'old with photo'])
+    expect(fake.text('/2026/2026-11-08.md')).not.toContain('written since') // its file was rolled back, and nobody has it any more
+  })
+
+  it('are read in again on another device, also when it had not heard of the start-over yet', async () => {
+    const { fake, before } = await syncedDevice()
+    await fake.put(MARKER, JSON.stringify({ id: 'm1', at: 1234 })) // elsewhere: started over, and the files brought back since
+    for (const [path, bytes] of before) await fake.put(path, bytes)
+    await m.syncNow()
+    expect(m.storageState().startedOverAt).toBe(1234) // it did clear itself first
+    await expectAllBack(['old next day', 'old with photo'])
+  })
+})
+
 describe('manager: started over while this device was signed out, stopped or offline', () => {
   const MARKER = '.meta/reset.json'
   const PHOTO = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }

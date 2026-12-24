@@ -182,8 +182,16 @@ back (tested). **Decide:** whether any guard is wanted (for example, never accep
   no text was sent or fetched, not even for entries without a photo, and the next opening began with the same photo again.
   Nothing was lost on the device. Shown by a test with a store in memory, not on a real phone.
   Left: an entry written during a photo upload waits for it (docs/LIMITS-AND-IDEAS.md).
-- **O4. Restoring files from Dropbox's "Deleted files" after Start over:** should be read in again (the devices and the
-  lists are empty then). Never tried; try it with the fake Dropbox or the memory store.
+- **O4. Restoring files from Dropbox's "Deleted files" after Start over: works, tested 2026-12-23** (`manager.test.ts`, "(O4)"; the real
+  Dropbox module on the fake Dropbox, not dropbox.com itself).
+  - **Works:** the entries and photos are read in again, on the device that started over and on one that had not heard of it yet.
+    Entries written since stay, also when an older version of that day's file is put back.
+  - **Only the year folder restored, not the hidden `.thumbs`:** the text is back, but photos show "Not synced yet" until each is opened
+    (the full photo is there). Restoring `.thumbs` too avoids it.
+  - **KNOWN PROBLEM, not fixed:** if Start over was used twice and `.meta/reset.json` is put back to the version of the first time (for
+    instance by rolling back the whole folder), every device takes the old marker for a new start-over and clears itself. What is in the
+    files comes back, but an entry written since whose file was rolled back too is gone. Rare. Fix idea: each device remembers all
+    the marker ids it has acted on and ignores those.
 
 ## Disproved
 

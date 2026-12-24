@@ -12,7 +12,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 29 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 788 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 792 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -166,11 +166,15 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`syncAll.ts`, `onText` in `manager.ts`; DESIGN.md "Images in a sync run"). Tried in the pane on 127.0.0.1:5173 with the fake
   Dropbox and a photo upload that hangs: the text was there, the pill said "Saving…", then the photo followed. Not tried: closing the
   app during a real upload, real Dropbox, two real devices, the native apps.
+- **O4 tested, 2026-12-23, committed locally** (792 tests, no app code changed). Files restored in Dropbox after Start over are read in again, photos
+  too, and entries written since stay; one rare problem found (see Next steps). With the real Dropbox module on the fake Dropbox;
+  not on dropbox.com. Details: findings doc, O4.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **First: O4** (a test): restoring from Dropbox's "Deleted files" after Start over: are the files read in again? Use the
-    fake Dropbox or the memory store (findings doc, O4).
+  - **First: ask the user about the O4 leftover** (found 2026-12-23): after two start-overs, rolling the Dropbox folder back to before the second one
+    makes every device clear itself, and entries written since can be lost. Rare. Proposed: remember every start-over marker already
+    acted on (`resetAction` in `storage/startOver.ts`); turn the "KNOWN PROBLEM (O4)" test in `manager.test.ts` around.
   - **O2** is the user's one-minute check on the Pixel (Android Back twice while typing, then the same while editing an
     entry; is the text still there?).
   - **App rebuild, after check 55 passes** (Claude's advice, so the apps don't get the checksum before the real Dropbox has
@@ -364,3 +368,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: O3 confirmed by a test (no app code changed): a photo that never finishes before the app is closed holds back all
   text. The user decides about "text first". Check 55 and O2 not tried yet; the user wants to keep developing.
 - 2026-12-23: O3 fixed and committed locally: text first, then photos (the user's choice). Next in the queue: O4.
+- 2026-12-23: the user chose to go on without pushing. O4 tested: restored files come back; one rare problem recorded, the user decides.
