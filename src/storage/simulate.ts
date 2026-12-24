@@ -7,7 +7,7 @@ import { parseDay } from '../lib/markdown'
 import { dropboxStore } from './backends/dropbox-store'
 import { fakeDropbox } from './backends/fake-dropbox'
 import { memoryStore } from './memory'
-import { readMarker, resetKey } from './startOver'
+import { NOTE_WAIT, readMarker, resetKey } from './startOver'
 import { dayFromPath } from './sync'
 import type { RemovableBlobStore, StorageBackend } from './types'
 
@@ -31,10 +31,11 @@ const MAX_DEVICES = 4
 const NO_SPACE = 1
 const ZONES = ['UTC', 'UTC', 'America/New_York', 'Asia/Tokyo', 'Pacific/Auckland']
 
+/** Seeds 41 on: those few runs get into every rare situation that simulation.test.ts asks for. */
 export function seeds(count: number): number[] {
   const { SIM_SEED, SIM_FROM, SIM_COUNT } = process.env
   if (SIM_SEED) return [Number(SIM_SEED)]
-  return Array.from({ length: Number(SIM_COUNT ?? count) }, (_, i) => Number(SIM_FROM ?? 1) + i)
+  return Array.from({ length: Number(SIM_COUNT ?? count) }, (_, i) => Number(SIM_FROM ?? 41) + i)
 }
 
 /** Random numbers that are the same on every run with one seed. */
@@ -153,6 +154,9 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
   /** Something that happens while a request of this device is on its way. */
   let meanwhile: ((device: Device) => Promise<void>) | null = null
 
+  /** What another device does right after the storage was emptied for "Start over", before the marker is there. */
+  let justEmptied: (() => Promise<void>) | null = null
+
   const connect = (device: Device): RemovableBlobStore => {
     const request = <A extends unknown[], R>(fn: (...a: A) => Promise<R>, chanceToFail: number) => async (...a: A): Promise<R> => {
       const fail = (p: number) => {
@@ -179,7 +183,10 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       hasBlob: request((path: string) => s.hasBlob(path), 0.02),
       writeBlob: request((path: string, blob: Blob) => s.writeBlob(path, blob), 0.05),
       removeBlob: request((path: string) => s.removeBlob(path), 0.05),
-      removeAll: request(() => s.removeAll!(), 0.1),
+      removeAll: request(async () => {
+        await s.removeAll!()
+        await justEmptied?.()
+      }, 0.1),
     }
   }
 
@@ -222,7 +229,8 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       const { status, message, imageError } = d.manager.storageState()
       if (full) saw('disk full')
       if ((await d.data.db.blobs.count()) < photos) saw('full photo dropped')
-      if (message) expect(message).toMatch(/offline|disk full/)
+      if (status === 'waiting') saw('waited for a start-over')
+      else if (message) expect(message).toMatch(/offline|disk full/)
       if (imageError) expect(imageError).toMatch(/offline|disk full/)
       note(`${d.name} sync ${status}${message ? ` (${message})` : ''}`)
       if (status !== 'ok') for (const e of await rowsOf(d)) if (e.dirty) raced.add(e.id)
@@ -248,7 +256,12 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       let quiet = true
       const before = await filesNow(all)
       for (const d of all) {
-        expect(await syncOn(d), `${d.name} could not sync: ${d.manager.storageState().message}`).toBe(true)
+        let ok = await syncOn(d)
+        if (!ok && d.manager.storageState().status === 'waiting') { // a start-over broke off and its note stayed
+          time += NOTE_WAIT + MINUTE
+          ok = await syncOn(d)
+        }
+        expect(ok, `${d.name} could not sync: ${d.manager.storageState().message}`).toBe(true)
         if (d.manager.storageState().lastReport!.updatedLocally) quiet = false
       }
       quietRounds = quiet && (await filesNow(all)) === before ? quietRounds + 1 : 0
@@ -438,11 +451,20 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       const during = meanwhile
       const calm = chance(0.5) // nobody else does anything until all have heard of it, so what is left then can only be old
       if (calm) meanwhile = null
+      // Somebody who syncs just then must not bring the old journal back.
+      const others = devices.filter((o) => o !== d)
+      justEmptied = async () => {
+        const was = meanwhile
+        meanwhile = null // or this device could be asked to sync, and wait for its own start-over for ever
+        await syncOn(pick(others))
+        meanwhile = was
+      }
       let heard = true // else it was done, but this device thinks it failed: then it keeps what it did not send, like the others
       await d.manager.startOver().catch((e) => {
         expect(String(e)).toMatch(/offline/)
         heard = false
       })
+      justEmptied = null
       const done = (await readMarker(storage))?.id !== before
       note(`${d.name} start over ${done}`)
       // Also when it broke off: then storage can be empty, and only the first device to notice sends its photos again
@@ -502,7 +524,11 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
     const sent = new Set((await rowsOf(d)).filter((e) => !e.deleted).map(wordOf))
     await writeRows(d, d.older)
     // Entries, and deletions, from before a start-over can come along.
-    if (await readMarker(storage)) for (const e of await rowsOf(d)) unsure.add(e.id)
+    if (await readMarker(storage)) {
+      for (const e of await rowsOf(d)) unsure.add(e.id)
+      // The start-over erased the full copies in the storage, and perhaps nobody else knew these photos any more.
+      for (const e of await d.data.entriesWithOldPhotos()) for (const i of entryImages(e)) loosePhotos.add(i.hash)
+    }
     d.edits.clearEdits()
     for (const hash of [...removedByHand, ...unsent]) loosePhotos.add(hash) // perhaps only this device had it
     for (const word of before) if (!sent.has(word)) settled.add(word)

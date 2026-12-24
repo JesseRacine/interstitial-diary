@@ -59,6 +59,7 @@ export function statusText(s: StorageState): string {
     case 'syncing': return left.length ? 'Saving…' : 'Checking…'
     case 'ok': return (s.pending ? left : [`Saved ${ago(s.lastSync)}`, ...left]).join(' · ')
     case 'needs-permission': return 'Access needed'
+    case 'waiting': return ['Another device is starting over', ...left].join(' · ')
     case 'error': return [problemText(s), ...left].join(' · ')
     default: return 'Not saved to files'
   }

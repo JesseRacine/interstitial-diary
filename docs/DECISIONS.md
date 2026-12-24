@@ -100,3 +100,7 @@
   first" stay untested on the real Dropbox, and the native apps stay at build 26 until the user asks for a rebuild.
 - 2026-12-24: Sync is also tested by a random simulation of several devices, as in LogNotes. The user's request. Only the method was taken over, not the
   checks: LogNotes keeps both versions of a text, here the newest wins and the replaced one is kept for 30 days on one device.
+- 2026-12-24: Start over leaves a note in the storage before emptying it, and other devices wait while it is there (S4). Chosen by the user, with
+  the wording and the 10 minutes after which a note is no longer believed. Why: it closes the gap without deleting anything. Rejected: the marker first
+  (devices would clear themselves although the emptying can fail, and send everything again), and looking once more afterward for files that came back
+  (a device can still be sending then, and it deletes).

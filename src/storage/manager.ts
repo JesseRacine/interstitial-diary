@@ -19,7 +19,10 @@ import { type CleanupLocal, type CleanupPlan, type CleanupResult, type UnusedIma
 import { metaPending } from './oauthPending'
 import { fetchOriginal, isStored, limitMode } from './originals'
 import { resumeFromRedirect } from './resume'
-import { NO_MARKER, type ResetMarker, type SeenMarkers, eraseStorage, newResetId, readMarker, resetAction, resetKey, seenAfter } from './startOver'
+import {
+  NOTE_WAIT, NO_MARKER, type ResetMarker, type SeenMarkers, StartedOverError, StartingOverError, eraseStorage, newResetId, readMarker, readNote,
+  removeNote, resetAction, resetKey, seenAfter,
+} from './startOver'
 import { type ProblemKind, problemKind } from './statusText'
 import { emptySyncState } from './sync'
 import { syncAll } from './syncAll'
@@ -56,7 +59,7 @@ interface SavedStorage {
   connectedAt?: number
 }
 
-export type StorageStatus = 'off' | 'needs-permission' | 'syncing' | 'ok' | 'error'
+export type StorageStatus = 'off' | 'needs-permission' | 'syncing' | 'ok' | 'error' | 'waiting' // waiting: another device is starting over
 
 export interface StorageState {
   backendId: string | null
@@ -136,6 +139,7 @@ const missingKey = (id: string) => `missing:${id}` // since when photos of other
 const lastSyncKey = (id: string) => `lastSync:${id}` // when a sync with that storage last worked, for after a restart
 const accountKey = (id: string) => `account:${id}` // the account last used there, kept after Stop or a change of storage
 const seenKey = (id: string) => `resets:${id}` // every start-over marker acted on there; counts only together with `reset:<id>`
+const noteKey = (id: string) => `startingOver:${id}` // the start-over note this device saw there last, or wrote itself
 const eraseKey = (id: string) => `erase:${id}` // photos of entries erased for good, still to be removed there and here
 
 const imagesFor = (id: string): ImageLocal => ({
@@ -203,6 +207,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
           }
         }
         const mark = current.changes ? await current.changes.bookmark() : null // before reading anything, so a change made during this sync still shows up next time
+        await waitForStartOver(id, current) // the note first, then the marker: see eraseStorage
         await followStartOver(id, current) // before reading the sync state: clearing resets it
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: send nothing more
         const prev = await getMeta<SyncState>(syncKey(id), emptySyncState())
@@ -216,6 +221,9 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
           await setMeta(syncKey(id), synced)
           await setMeta(lastSyncKey(id), at)
           if (store === current) set({ lastSync: at })
+        }, async () => {
+          await waitForStartOver(id, current)
+          if (resetAction(await readSeen(id), await readMarker(current), true) === 'clear') throw new StartedOverError()
         })
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: its result is nobody's
         await setMeta(imagesKey(id), [...r.confirmed])
@@ -231,6 +239,12 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
       } catch (e) {
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: not this storage's error
         bookmark = null // after a failure the next check is a full one
+        if (e instanceof StartedOverError) { again = true; continue }
+        if (e instanceof StartingOverError) {
+          set({ status: 'waiting', message: e.message, activity: null })
+          schedule(20_000) // usually done in seconds
+          break
+        }
         const lost = e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
         set(lost ? { status: 'needs-permission', message: describe(e), activity: null } : { ...failed(e), activity: null })
         if (lost) store = null
@@ -288,6 +302,30 @@ async function saveSeen(id: string, seen: string[], marker: ResetMarker | null) 
   await setMeta(resetKey(id), marker?.id ?? NO_MARKER)
 }
 
+/** Held while this device starts over, so its other windows can tell a note of now from one left behind. */
+const ERASING = 'interstitial-diary:start-over'
+const erasingNow = async () => !!(await navigator.locks?.query())?.held?.some((l) => l.name === ERASING)
+const whileErasing = (job: () => Promise<void>): Promise<void> => (navigator.locks ? navigator.locks.request(ERASING, job) : job())
+
+/**
+ * Throws when a device is emptying this storage right now (startOver.ts, the note): sending the old journal again would undo that,
+ * and what is new here would be erased there. It ends by itself: the note's marker is there (finished), or this device has
+ * known the note for NOTE_WAIT (broke off). A note this device left behind itself is removed.
+ */
+async function waitForStartOver(id: string, s: FileStore) {
+  const note = await readNote(s)
+  if (!note) return
+  const known = await getMeta<{ id: string; since: number; own?: boolean } | null>(noteKey(id), null)
+  const own = known?.id === note && !!known.own
+  if (own && !(await erasingNow())) return removeNote(s)
+  const marker = await readMarker(s)
+  if (marker && (marker.id === note || marker.before?.includes(note))) return
+  if (known?.id !== note) await setMeta(noteKey(id), { id: note, since: Date.now() })
+  // Either way: a clock that was set back must not make it wait for longer.
+  else if (!own && Math.abs(Date.now() - known.since) >= NOTE_WAIT) return
+  throw new StartingOverError()
+}
+
 /**
  * If another device started the journal over since this device last synced with this storage, clear this device's
  * copy first (so the next sync doesn't upload it all again), except what the storage never got: this device has the only
@@ -316,18 +354,20 @@ export async function startOver(): Promise<void> {
   if (state.backendId && !store) {
     throw new Error(`Allow access to ${state.label ?? 'your storage'} first, so it can be emptied too.`)
   }
-  await exclusive(async () => {
+  await exclusive(() => whileErasing(async () => {
     const id = state.backendId
     if (id && store) {
       const seen = await readSeen(id)
-      const marker = await eraseStorage(store, newResetId(), Date.now(), seen)
+      const resetId = newResetId()
+      await setMeta(noteKey(id), { id: resetId, since: Date.now(), own: true })
+      const marker = await eraseStorage(store, resetId, Date.now(), seen)
       await saveSeen(id, seenAfter(seen, marker), marker)
     }
     await eraseLocalJournal()
     clearDraft()
     clearMissing()
     set({ lastReport: null, imagesFailed: 0, imageError: null, startedOverAt: null })
-  })
+  }))
   void syncNow({ force: true })
 }
 

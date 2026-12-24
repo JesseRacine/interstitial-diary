@@ -13,7 +13,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 31 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 852 tests pass and 3 are expected to fail (S1, S2 and S4 below), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 865 tests pass and 2 are expected to fail (S1 and S2 below), `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -190,14 +190,14 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   the real manager and database, checked against a separate account of what was typed (`storage/simulate.ts`, rules in
   `.claude/rules/testing.md`). 40 runs in `npm test`, thousands with `npm run simulate`. Broke 13 safeguards on purpose: all caught. It does
   not cover: the screens, unsaved drafts, folders that a sync app delivers late, a switch between storages, the native apps, the real Dropbox.
-  It found four problems, **S3 is fixed, the user decides on the others** (docs/LIMITS-AND-IDEAS.md, each with a test marked `it.fails`):
+  It found four problems, **S3 and S4 are fixed, the user decides on the others** (docs/LIMITS-AND-IDEAS.md, each with a test marked `it.fails`):
   **S1.** devices in different time zones rewrite the same day files for ever; **S2.** a photo moved across New Year can end up in the wrong year's folder;
   **S3.** a full photo that only an older version uses is dropped without asking the storage first, also when an entry on
   another device still has it: **fixed 2026-12-24, see below**;
-  **S4.** the old journal comes back when another device syncs just while Start over is emptying the storage.
+  **S4.** the old journal comes back when another device syncs just while Start over is emptying the storage: **fixed 2026-12-24, see below**.
   Last round: 5,000 new seeds, none failed. An odd failure in a big batch can still be the simulation's own account (most were, while
   it was built); some rounds of 5,000 had one to three. It allows for S1 and S2 on purpose, so **a fix must also take that allowance out** of
-  `simulate.ts`: S1 the heading times in `filesNow`; S2 the loop over `year - 1, year + 1` in check 5. (S4 has none of its own: "Start over" is only checked strictly while nothing else happens, `calm`.)
+  `simulate.ts`: S1 the heading times in `filesNow`; S2 the loop over `year - 1, year + 1` in check 5.
 - **S3 fixed, 2026-12-24, committed locally, not pushed** (852 tests). Before a full photo is dropped to make room, the storage is now
   also asked when only an older version uses it; if the file is gone, this device keeps its copy and sends it when that version is
   brought back (`trimOriginals` in `storage/manager.ts`). The allowance is out of `simulate.ts`; seed 19000507 passes. Of 12,000 new runs one failed,
@@ -206,21 +206,23 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   `openEdits.ts`, as the app does, and a test in `manager.test.ts` shows that the app keeps and sends that photo. With the safeguard taken
   out, the test and the seed fail. 5,250 runs after that, that seed included: none failed.
   Nothing to see in the pane; not tried with real Dropbox, two real devices or in the native apps.
-- **Not pushed yet, 2026-12-24:** everything after `74aee37` (7 commits up to `eb0df77`, and the wrap-up notes). Only the S3 fix (`a70f549`)
-  changes the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
+- **S4 fixed, 2026-12-24, committed locally, not pushed** (865 tests). Start over puts a note in the storage before it empties it; a device that syncs
+  meanwhile waits ("Another device is starting over") instead of sending the old journal again (DESIGN.md "Start over"; docs/DECISIONS.md).
+  A note left by a crash is believed for 10 minutes. Eight safeguards broken on purpose, all caught. The simulation now lets a device sync right after every
+  emptying; without the note 35 of 300 runs fail. Of 3,000 new runs one failed, **seed 1798122400: not S4**, the old code fails the
+  same way (docs/LIMITS-AND-IDEAS.md, a photo file deleted by hand). `npm test` now uses seeds 41 to 80, which cover all rare situations. Tried in the pane on
+  127.0.0.1:5173 with a throwaway folder (phone width, dark): the pill, the text in Settings, nothing sent, "Saved" after 10 minutes. Not tried with real Dropbox, two real
+  devices or in the native apps. **Every device needs this build before anyone starts over.**
+- **Not pushed yet, 2026-12-24:** everything after `74aee37` (7 commits up to `eb0df77`, the wrap-up notes and the S4 fix). Only the S3 fix (`a70f549`) and the S4 fix
+  change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask). The Dropbox findings
   queue is done. All items are **proposed**: Claude suggested them, the user has not picked one yet, so ask first.
 
   Bugs from the simulation, in Claude's order (each: change its `it.fails` to `it`, fix, take the allowance out of `simulate.ts`,
   `npm test`, `npm run simulate`, and update docs/LIMITS-AND-IDEAS.md):
-  1. **S4, Start over undone.** `eraseStorage` in `src/storage/startOver.ts` empties the storage and writes the marker last, on purpose
-     (a failure half-way must leave no marker), so weigh the order before changing it. Start: the `it.fails` test "stays started over when
-     this device syncs just between the emptying and the marker" in `manager.test.ts` (`npx vitest run src/storage/manager.test.ts`).
-     DESIGN.md "Start over" has the rules. One idea, not tried: after the marker is written, look once more for files that arrived in
-     between; but entries that a device wrote after following the marker must not be removed. Asked twice, the user has not said yes or no.
-  2. **S1, endless rewriting between time zones.** The `## 09:14` heading is in local time. A design choice (the file format, or not
+  1. **S1, endless rewriting between time zones.** The `## 09:14` heading is in local time. A design choice (the file format, or not
      rewriting a file when only heading times differ): ask the user.
-  3. **S2, a photo left in the old year's folder.** Look in the other years' folders too, or move the file.
+  2. **S2, a photo left in the old year's folder.** Look in the other years' folders too, or move the file.
 
   New features and chores:
   1. **"Mentioned together with"** (Claude's pick of these: it only reads entries, no sync or file format change): a person's or place's
@@ -450,3 +452,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: S3 fixed (the lost photo), committed locally, not pushed. Next: ask the user about S4.
 - 2026-12-24: the simulation's edit boxes now use the app's unfinished edits; its one failing seed was a false alarm. Not pushed.
 - 2026-12-24: Session wrapped up (S3 fixed, simulation corrected; 852 tests pass, 3 expected to fail; nothing pushed, the live site is still build 31). Proposed next: S4.
+- 2026-12-24: S4 fixed (Start over undone by another device's sync), committed locally, not pushed. The user chose the note.

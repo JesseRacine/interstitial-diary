@@ -4,7 +4,9 @@ import type { FileStore } from './types'
  * "Start over": erase the whole journal, on this device and in the storage, and make the other devices erase their
  * copy too (otherwise their next sync would upload it all again).
  *
- * The device that starts over empties the storage (FileStore.removeAll) and then writes a marker file with a new id.
+ * The device that starts over leaves a note, empties the storage (FileStore.removeAll), writes a marker file with a new id and
+ * takes the note away. The note tells a device that syncs in between why its files are gone, so it waits instead of sending
+ * them again (`waitForStartOver` in manager.ts). It lies outside the folders that are emptied.
  * Every device remembers, per storage module, the marker ids it has already acted on (`resetKey`). On each sync:
  * - a marker this device hasn't seen, while it had seen another one or none ("none") → this device clears its own
  *   copy first, then syncs (so it gets only what was written after the start-over). Live entries that the storage never
@@ -22,6 +24,26 @@ import type { FileStore } from './types'
  */
 
 export const RESET_PATH = '.meta/reset.json'
+
+/** "A device is emptying this storage": `{ id }`, the id its marker will get. Not a diary file either. */
+export const NOTE_PATH = 'starting-over.json'
+
+/**
+ * How long a device believes one and the same note, from when it first saw it, by its own clock. After that the device
+ * that wrote it probably broke off, and everything goes on as if there were no note.
+ */
+export const NOTE_WAIT = 10 * 60_000
+
+/** Another device is emptying the storage: this sync must not send anything. */
+export class StartingOverError extends Error {
+  constructor() {
+    super('Another device is erasing the journal. This device waits before it syncs. What you write is saved here. If the other device doesn’t finish, syncing starts again by itself.')
+    this.name = 'StartingOverError'
+  }
+}
+
+/** The journal was started over after this sync began: it must begin again, and follow the marker. */
+export class StartedOverError extends Error {}
 
 export interface ResetMarker {
   id: string
@@ -49,6 +71,23 @@ export async function readMarker(store: FileStore): Promise<ResetMarker | null> 
   }
 }
 
+/** The id in the note, or null when there is none (a damaged one counts as none). */
+export async function readNote(store: FileStore): Promise<string | null> {
+  const text = await store.read(NOTE_PATH)
+  if (!text) return null
+  try {
+    const id = (JSON.parse(text) as { id?: unknown } | null)?.id
+    return typeof id === 'string' && id ? id : null
+  } catch {
+    return null
+  }
+}
+
+/** Take the note away. When that fails it does no harm: it is ignored once its marker is there, or after NOTE_WAIT. */
+export async function removeNote(store: FileStore): Promise<void> {
+  await store.remove(NOTE_PATH).catch((e) => console.warn('Could not remove the start-over note:', e))
+}
+
 export type ResetAction = 'none' | 'remember' | 'clear'
 
 /**
@@ -71,16 +110,22 @@ export const seenAfter = (seen: SeenMarkers, marker: ResetMarker | null): string
 
 /**
  * Empty the storage and leave a new marker. Throws (changing nothing) if the module can't empty its storage. The marker
- * is written last, so a failure part-way leaves no marker and other devices keep their copies. `seen`: what this device
+ * is written after that, so a failure part-way leaves no marker and other devices keep their copies. The note goes first and
+ * is taken away last: whoever finds files gone finds the note or the marker, if it looks for them in that order. `seen`: what this device
  * remembers; those ids and the ones in storage are named in the new marker.
  */
 export async function eraseStorage(store: FileStore, id: string, now = Date.now(), seen?: SeenMarkers): Promise<ResetMarker> {
   if (!store.removeAll) throw new Error('This storage can’t be emptied by the app. Delete its files yourself, then try again.')
   const old = await readMarker(store)
   const before = [...new Set([...(old ? [old.id, ...(old.before ?? [])] : []), ...(seen ?? [])])].filter((b) => b !== NO_MARKER)
-  await store.removeAll()
   const marker: ResetMarker = { id, at: now, ...(before.length && { before }) }
-  await store.write(RESET_PATH, JSON.stringify(marker))
+  try {
+    await store.write(NOTE_PATH, JSON.stringify({ id }))
+    await store.removeAll()
+    await store.write(RESET_PATH, JSON.stringify(marker))
+  } finally {
+    await removeNote(store)
+  }
   return marker
 }
 

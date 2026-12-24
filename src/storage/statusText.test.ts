@@ -47,6 +47,11 @@ describe('statusText: the pill', () => {
     expect(statusText(state({ status: 'error', problem: 'other', imagesWaiting: 1 }))).toBe('Problem saving · 1 photo waiting')
   })
 
+  it('while another device is starting over it says so, and counts what waits', () => {
+    expect(statusText(state({ status: 'waiting' }))).toBe('Another device is starting over')
+    expect(statusText(state({ status: 'waiting', pending: 3 }))).toBe('Another device is starting over · 3 changes waiting')
+  })
+
   it('says the same as before when nothing is wrong', () => {
     expect(statusText(state({ pending: 2, imagesWaiting: 1 }))).toBe('2 changes waiting · 1 photo waiting')
     expect(statusText(state({ lastSync: null }))).toBe('Saved never')
@@ -59,7 +64,7 @@ describe('statusText: the pill', () => {
 
 describe('typingTrouble: what the thin bar shows while the phone keyboard is up', () => {
   it('nothing while saving works, is running, or no storage is chosen', () => {
-    for (const status of ['ok', 'syncing', 'off'] as const) expect(typingTrouble(state({ status, pending: 5 }), true)).toBeNull()
+    for (const status of ['ok', 'syncing', 'off', 'waiting'] as const) expect(typingTrouble(state({ status, pending: 5 }), true)).toBeNull()
   })
 
   it('the reason of a failed sync, without the counts (the bar is narrow); a tap opens Settings', () => {

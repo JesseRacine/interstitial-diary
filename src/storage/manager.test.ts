@@ -650,9 +650,7 @@ describe('manager: started over while this device was signed out, stopped or off
     expect(await dbm.getMeta('reset:cloud', null)).toBe('m1')
   })
 
-  // Known problem, not fixed (docs/LIMITS-AND-IDEAS.md): the marker is written after the storage is emptied, so a sync in between
-  // sends the old journal again. When this is fixed, change `it.fails` to `it`.
-  it.fails('stays started over when this device syncs just between the emptying and the marker', async () => {
+  it('stays started over when this device syncs just between the emptying and the marker', async () => {
     const { eraseStorage } = await import('./startOver')
     await synced()
     const store = cloud()
@@ -665,6 +663,144 @@ describe('manager: started over while this device was signed out, stopped or off
     expect(m.storageState()).toMatchObject({ status: 'ok' })
     expect(await dbm.getMeta('reset:cloud', null)).toBe('m1') // it did follow
     expect(await texts()).toEqual([])
+    expect(inFiles()).not.toContain('old one')
+  })
+
+  /** What a device that broke off halfway leaves: the note, and (part of) the storage emptied. */
+  const NOTE = 'starting-over.json'
+  const MINUTE = 60_000
+  function brokeOff(id = 'm1') {
+    cloud().files.clear()
+    cloud().files.set(NOTE, { content: JSON.stringify({ id }), rev: 'n' })
+  }
+
+  it('waits while another device is starting over: sends nothing, keeps what is written, and follows when it is done', async () => {
+    await synced()
+    await writeUnsent()
+    cloud().files.set(NOTE, { content: JSON.stringify({ id: 'm1' }), rev: 'n' }) // it has not emptied anything yet
+    await m.syncNow({ force: true })
+    expect(m.storageState()).toMatchObject({ status: 'waiting', problem: null })
+    expect(inFiles()).not.toContain('never sent') // or it would be erased there while this device thinks it is safe
+    expect(cloud().blobs.size).toBe(0)
+    startedOverElsewhere() // the note is gone
+    await m.syncNow({ force: true })
+    expect(m.storageState()).toMatchObject({ status: 'ok', startedOverAt: 1234 })
+    expect(await texts()).toEqual(['fresh start', 'never sent', 'old two, changed'])
+    expect(inFiles()).toContain('never sent')
+    expect(inFiles()).not.toContain('old one')
+  })
+
+  it('a note that stays is believed for 10 minutes from when it was first seen, also when the app was closed meanwhile', async () => {
+    await synced()
+    brokeOff()
+    const start = Date.now()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(start)
+    await m.syncNow({ force: true })
+    expect(m.storageState().status).toBe('waiting')
+    now.mockReturnValue(start + 9 * MINUTE)
+    await load() // closed and opened again
+    await m.initStorage()
+    expect(m.storageState().status).toBe('waiting')
+    expect(inFiles()).toBe('')
+    now.mockReturnValue(start + 10 * MINUTE)
+    await load()
+    await m.initStorage()
+    expect(m.storageState()).toMatchObject({ status: 'ok', startedOverAt: null })
+    expect(await texts()).toEqual(['old one', 'old two'])
+    expect(inFiles()).toContain('old one')
+
+    brokeOff('m2') // tried again: that is another note, believed again
+    await m.syncNow({ force: true })
+    expect(m.storageState().status).toBe('waiting')
+  })
+
+  it.each([
+    ['the note', () => cloud().files.set(NOTE, { content: '{"id":"m1"}', rev: 'n' }), 'waiting'],
+    ['the marker', () => startedOverElsewhere(), 'ok'],
+  ] as const)('looks again before it sends lost files back, when a start-over began after this sync did: %s', async (_what, elsewhere, status) => {
+    await synced()
+    const list = cloud().list
+    cloud().list = async () => {
+      cloud().list = list
+      cloud().files.clear()
+      cloud().blobs.clear()
+      elsewhere()
+      return list()
+    }
+    await m.syncNow({ force: true })
+    expect(m.storageState().status).toBe(status)
+    expect(inFiles()).not.toContain('old one')
+    expect(await texts()).toEqual(status === 'ok' ? ['fresh start'] : ['old one', 'old two'])
+  })
+
+  it('sends no photos either when it finds out halfway that another device is starting over', async () => {
+    await synced()
+    await writeUnsent()
+    const list = cloud().list
+    cloud().list = async () => {
+      cloud().list = list
+      brokeOff()
+      return list()
+    }
+    await m.syncNow({ force: true })
+    expect(m.storageState().status).toBe('waiting')
+    expect(cloud().blobs.size).toBe(0)
+    expect(inFiles()).toBe('')
+  })
+
+  it('a note that stayed behind after a start-over that did finish stops nobody', async () => {
+    await synced()
+    startedOverElsewhere()
+    cloud().files.set(NOTE, { content: '{"id":"m1"}', rev: 'n' })
+    await m.syncNow({ force: true })
+    expect(m.storageState()).toMatchObject({ status: 'ok', startedOverAt: 1234 })
+    expect(await texts()).toEqual(['fresh start'])
+  })
+
+  it('when emptying fails, the note is taken away, no marker is left and this device sends its copy again', async () => {
+    await synced()
+    const removeAll = cloud().removeAll
+    cloud().removeAll = async () => { await removeAll(); throw new Error('offline') }
+    await expect(m.startOver()).rejects.toThrow('offline')
+    expect([...cloud().files.keys()]).toEqual([])
+    await m.syncNow({ force: true })
+    expect(await texts()).toEqual(['old one', 'old two'])
+    expect(inFiles()).toContain('old one')
+  })
+
+  it('the device that broke off knows its own note after a restart: it removes it and does not wait', async () => {
+    await synced()
+    const { removeAll, remove } = cloud()
+    cloud().removeAll = async () => { await removeAll(); throw new Error('offline') }
+    cloud().remove = async () => { throw new Error('offline') }
+    await expect(m.startOver()).rejects.toThrow('offline')
+    expect(cloud().files.has(NOTE)).toBe(true)
+    cloud().removeAll = removeAll
+    cloud().remove = remove
+    await load()
+    await m.initStorage()
+    expect(m.storageState().status).toBe('ok')
+    expect(cloud().files.has(NOTE)).toBe(false)
+    expect(inFiles()).toContain('old one')
+  })
+
+  it('another window of the device that is starting over waits too: that note is not left over', async () => {
+    await synced()
+    const first = m
+    vi.resetModules()
+    const second = await import('./manager')
+    const secondDb = await import('../lib/db')
+    await second.initStorage()
+    const { removeAll } = cloud()
+    let during = ''
+    cloud().removeAll = async () => {
+      await removeAll()
+      await second.syncNow({ force: true })
+      during = `${second.storageState().status} ${inFiles()}`
+    }
+    await first.startOver()
+    secondDb.db.close()
+    expect(during).toBe('waiting ')
     expect(inFiles()).not.toContain('old one')
   })
 

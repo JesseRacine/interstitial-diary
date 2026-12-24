@@ -548,7 +548,7 @@ button.track-title:hover:not(:disabled) { text-decoration: underline; border-col
 /* Storage */
 .badge { margin-left: auto; font-size: 0.8rem; border-radius: 999px; padding: 0.15rem 0.65rem; color: var(--muted); display: inline-flex; align-items: center; gap: 0.4rem; }
 .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--heat-3); }
-.badge.syncing .dot { background: var(--mark); }
+.badge.syncing .dot, .badge.waiting .dot { background: var(--mark); }
 .badge.error { color: var(--danger); }
 .badge.error .dot { background: var(--danger); }
 .badge.warn { color: var(--danger); border-color: var(--danger); }

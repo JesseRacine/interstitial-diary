@@ -125,6 +125,7 @@ export function StorageCard() {
                 ? ` · last run read ${s.lastReport.read}, wrote ${s.lastReport.written} file${s.lastReport.written === 1 ? '' : 's'}`
                 : ''}
             </div>
+            {s.status === 'waiting' && <div className="muted">{s.message}</div>}
             {s.imageError && <div className="muted error">Photos: {s.imageError} (will retry)</div>}
             {missing > 0 && (
               <div className="muted">

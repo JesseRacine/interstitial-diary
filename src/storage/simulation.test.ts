@@ -20,7 +20,7 @@ test.runIf(RUNS.length >= 40)('the runs really get into the rare situations', ()
   const wanted = [
     'deleted for good', 'disk full', 'edited by hand', 'edited entry was gone', 'full photo dropped', 'moved to another day',
     'newer version was shown', 'older app data put back', 'older version brought back', 'photo checked', 'photo file removed by hand', 'photos sent again', 'something during a sync',
-    'start over followed by everybody', 'started over', 'two edits with one stamp',
+    'start over followed by everybody', 'started over', 'two edits with one stamp', 'waited for a start-over',
   ]
   expect(wanted.filter((what) => !seen[what]), 'these never happened').toEqual([])
 })

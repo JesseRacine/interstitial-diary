@@ -504,8 +504,14 @@ storage before** (its `sync:<id>` lists files: it ran an older version) and ther
 just connected (sync state empty), it only remembers the marker, so connecting a device still merges its entries.
 (Fixed 2026-11-12 after the first real test: a phone that updated after the PC started over remembered nothing and
 uploaded its old copy again.) Order on the starting
-device: `removeAll()`, then the marker, then the local erase, so a failure part-way never leaves a marker without the
-storage emptied, and a failure before that changes nothing locally.
+device: a note (`starting-over.json`, `{ id }`, in the top folder, which is not emptied), `removeAll()`, the marker, the note away, then the
+local erase. So a failure part-way never leaves a marker without the storage emptied, and a failure before that changes nothing locally.
+**While another device is emptying the storage** (2026-12-24; `waitForStartOver` in `manager.ts`): a sync that finds the note sends
+nothing (status `waiting`, "Another device is starting over") and tries again after 20 seconds. It looks at the start of each sync, and again before
+it writes back day files that vanished (`beforeWriteBack` in `syncAll.ts`): the note first, then the marker, so one of the two is always found. A marker found
+there starts the sync again, to follow it. A note counts for 10 minutes from when this device first saw it, by its own clock and
+also while the app is closed (meta `startingOver:<id>`); after that the other device probably broke off and all goes on as if there were no
+note. A note whose marker is there is ignored. The device that wrote it removes it at its next sync, unless another window of it is starting over right now (a Web Lock).
 **An old marker that comes back** (2026-12-23; files restored in Dropbox) is not a new start-over: a device ignores every id it
 has acted on, and each marker names the earlier ones in `before`, for devices that joined later. `reset:<id>` stays plain text
 because a tab still running build 29 or older reads it.

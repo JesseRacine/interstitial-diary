@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStore } from './memory'
-import { NO_MARKER, RESET_PATH, eraseStorage, newResetId, readMarker, resetAction, seenAfter } from './startOver'
+import { NOTE_PATH, NO_MARKER, RESET_PATH, eraseStorage, newResetId, readMarker, readNote, resetAction, seenAfter } from './startOver'
 import type { FileStore } from './types'
 
 const M = { id: 'm2', at: 5 }
@@ -70,6 +70,25 @@ describe('eraseStorage', () => {
     const store = memoryStore({ [RESET_PATH]: JSON.stringify({ ...M, before: ['m1'] }) })
     expect(await eraseStorage(store, 'm3', 42, [NO_MARKER, 'm0', 'm2'])).toEqual({ id: 'm3', at: 42, before: ['m2', 'm1', 'm0'] })
     expect((await readMarker(store))?.before).toEqual(['m2', 'm1', 'm0'])
+  })
+
+  it('leaves a note before anything is emptied, and takes it away only after the marker is there', async () => {
+    const full = memoryStore({ '2026/2026-11-08.md': 'day' })
+    const steps: string[] = []
+    const store: FileStore = {
+      ...full,
+      write: async (p, t) => { steps.push(`write ${p}`); return full.write(p, t) },
+      remove: async (p) => { steps.push(`remove ${p}`); return full.remove(p) },
+      removeAll: async () => { steps.push(`empty, note ${await readNote(full)}`); return full.removeAll() },
+    }
+    await eraseStorage(store, 'm3')
+    expect(steps).toEqual([`write ${NOTE_PATH}`, 'empty, note m3', `write ${RESET_PATH}`, `remove ${NOTE_PATH}`])
+  })
+
+  it('a note that cannot be taken away afterwards is no failure; a damaged one is no note', async () => {
+    const store = { ...memoryStore(), remove: async () => { throw new Error('offline') } }
+    expect(await eraseStorage(store, 'm3', 42)).toEqual({ id: 'm3', at: 42 })
+    for (const text of ['', '{', 'null', '{"id":7}']) expect(await readNote(memoryStore({ [NOTE_PATH]: text }))).toBeNull()
   })
 
   it('refuses, changing nothing, when the storage can\'t be emptied', async () => {

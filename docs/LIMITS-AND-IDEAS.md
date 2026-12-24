@@ -37,9 +37,11 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - A different Dropbox account is only noticed on a device that used Dropbox before (DESIGN.md "A different account"). A new
   device, or one whose app data was cleared, has nothing to compare with. The question cannot name either account: the
   app only knows their ids.
-- **The old journal can come back when another device syncs at the very moment of Start over** (found by the simulation, 2026-12-24;
-  not fixed): the storage is emptied first and the marker is written last, so a device that syncs in between sends its old copy
-  again, and every device reads it in. Starting over again helps. Pinned by a failing test in `manager.test.ts`.
+- **Start over while another device syncs** (S4, fixed 2026-12-24, DESIGN.md "Start over"). What is left: a sync that had already listed the
+  files when the emptying began can still write back the days it was changing, with their old entries; a device with a build before the fix does
+  not know the note and sends everything again; in a folder that another app syncs, the note can arrive too late. Starting over again helps.
+- **A full photo whose file was deleted from storage by hand can be lost** (simulation seed 1798122400, 2026-12-24; also in the code before
+  the S4 fix; not looked into): the entry's photo was taken out on one device and brought back from an older version on another.
 - When Start over breaks off halfway, the list of what was deleted permanently can be gone from the storage. An older copy of a
   device's app data, put back, can then show such an entry under Recently deleted again (found by the simulation, 2026-12-24).
 - After Start over on another device, an old entry that was changed here and not sent comes back on every device (DESIGN.md

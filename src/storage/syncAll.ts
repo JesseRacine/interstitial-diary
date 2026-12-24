@@ -18,6 +18,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
  *   the same, so a day file that keeps failing does not strand them; not when the storage stopped answering.
  * - When a day file had vanished from storage, the photos may have too: everything known about them is forgotten before
  *   the day file is written back (afterwards nothing would show that something was lost), so all are looked for again.
+ * - `beforeWriteBack` is called (and awaited) before that. If it throws, nothing is sent, no photos either: the files are gone
+ *   because the journal is being started over (manager.ts `waitForStartOver`).
  * - Photos of entries erased for good on another device are not pushed, and what was there already is removed after the
  *   text sync (cleanup.ts `erasePhotos`).
  */
@@ -29,6 +31,7 @@ export async function syncAll(
   confirmed: ReadonlySet<string>,
   onProgress?: (text: string) => void,
   onText?: (state: SyncState) => Promise<void>,
+  beforeWriteBack?: () => Promise<void>,
 ): Promise<{
   state: SyncState
   report: SyncReport
@@ -50,7 +53,11 @@ export async function syncAll(
       return { written: 0, pending: 0, errors: [message(e)] }
     }
   }
+  let stopped = false
   const onLostDay = async () => {
+    stopped = true
+    await beforeWriteBack?.()
+    stopped = false
     nextConfirmed = new Set()
     if (!blobs) return
     try {
@@ -64,7 +71,7 @@ export async function syncAll(
   try {
     text = await syncOnce(local, store, prev, onLostDay, (entries) => noteErased(images.erase, entries))
   } catch (e) {
-    if (blobs && !(e instanceof RequestTimeoutError)) await push(store)
+    if (blobs && !stopped && !(e instanceof RequestTimeoutError)) await push(store)
     throw e
   }
   const { state, report } = text
