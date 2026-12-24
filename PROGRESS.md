@@ -206,13 +206,18 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   `openEdits.ts`, as the app does, and a test in `manager.test.ts` shows that the app keeps and sends that photo. With the safeguard taken
   out, the test and the seed fail. 5,250 runs after that, that seed included: none failed.
   Nothing to see in the pane; not tried with real Dropbox, two real devices or in the native apps.
+- **Not pushed yet, 2026-12-24:** everything after `74aee37` (7 commits up to `eb0df77`, and the wrap-up notes). Only the S3 fix (`a70f549`)
+  changes the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask). The Dropbox findings
   queue is done. All items are **proposed**: Claude suggested them, the user has not picked one yet, so ask first.
 
   Bugs from the simulation, in Claude's order (each: change its `it.fails` to `it`, fix, take the allowance out of `simulate.ts`,
   `npm test`, `npm run simulate`, and update docs/LIMITS-AND-IDEAS.md):
   1. **S4, Start over undone.** `eraseStorage` in `src/storage/startOver.ts` empties the storage and writes the marker last, on purpose
-     (a failure half-way must leave no marker), so weigh the order before changing it.
+     (a failure half-way must leave no marker), so weigh the order before changing it. Start: the `it.fails` test "stays started over when
+     this device syncs just between the emptying and the marker" in `manager.test.ts` (`npx vitest run src/storage/manager.test.ts`).
+     DESIGN.md "Start over" has the rules. One idea, not tried: after the marker is written, look once more for files that arrived in
+     between; but entries that a device wrote after following the marker must not be removed. Asked twice, the user has not said yes or no.
   2. **S1, endless rewriting between time zones.** The `## 09:14` heading is in local time. A design choice (the file format, or not
      rewriting a file when only heading times differ): ask the user.
   3. **S2, a photo left in the old year's folder.** Look in the other years' folders too, or move the file.
@@ -444,3 +449,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (`7f13832` and earlier notes not pushed; tests only, the live site is still build 31). Proposed next: S3, the lost photo.
 - 2026-12-24: S3 fixed (the lost photo), committed locally, not pushed. Next: ask the user about S4.
 - 2026-12-24: the simulation's edit boxes now use the app's unfinished edits; its one failing seed was a false alarm. Not pushed.
+- 2026-12-24: Session wrapped up (S3 fixed, simulation corrected; 852 tests pass, 3 expected to fail; nothing pushed, the live site is still build 31). Proposed next: S4.
