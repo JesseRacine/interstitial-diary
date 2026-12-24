@@ -156,18 +156,18 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   "Sync rules"). The user chose "only clear damage" and no new notice: changed or shortened text is still taken as an edit, the
   old text stays 30 days under "Older version". Tested with the real sync on a store in memory; not in the pane (only the
   Manual's wording shows), on real Dropbox or in the native apps.
-- **O1 looked at, 2026-12-23** (Dropbox's public docs and our code read; no code changed, nothing tried on real Dropbox): a
-  half-written file in Dropbox is unlikely, but their docs don't promise it. They do recommend sending a checksum
-  (`content_hash`) so a damaged upload is refused; the app doesn't send one and would not notice. Details and the fix idea:
-  docs/DROPBOX-SYNC-FINDINGS.md, O1.
+- **O1 fixed, 2026-12-23, `b5547d7`, local, not pushed** (785 tests). Dropbox's docs don't rule out a damaged upload and recommend a
+  checksum, so every upload now carries its `content_hash`: Dropbox refuses a file that arrived cut off or changed, what was
+  there stays, and it is sent again at the next sync (`contentHash`, `upload` in `backends/dropbox-store.ts`; DESIGN.md
+  "Dropbox notes"). The hash was checked against openssl; the refusal only with the fake Dropbox. Not tried: real Dropbox
+  accepting the hash (check 55), the native apps.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
   - **Build 28 is pushed (2026-12-23).** The native apps are still build 26: ask whether to rebuild them (app repo,
     `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 54 below can be done on the
     website now; in the Android app and the `.exe` only after that rebuild.
-  - **First: O1's fix, if the user says yes** (asked 2026-12-23): send `content_hash` with every Dropbox upload
-    (`upload` in `storage/backends/dropbox-store.ts`; a failing test first, with an upload cut short in `fake-dropbox.ts`).
+  - **First: ask whether to push build 29** (O1; raise `BUILD_NUMBER` from 28 to 29; docs/PUSHING.md).
   - **Investigate after that:** O2 Android Back twice while typing
     (the user's one-minute check on the Pixel); O3 a slow photo holding back text for days (a test); O4 restoring
     from Dropbox's "Deleted files" after Start over (a test).
@@ -183,6 +183,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **55 Saving still works** (after the next push; with Dropbox): save an entry with a photo. The pill should go to "Saved",
+    and the entry and photo should open on the other device. (Every upload now carries a checksum Dropbox compares.)
   - **54 Start over and Stop** (build 28; **test data only, never the real journal: Start over erases everything in
     Dropbox**; needs a second Dropbox account and two devices or browsers): sync both, press Stop on B and write an entry there,
     Start over on A, then connect B again. B should ask; "Clear this device" should leave only the new entry, on both.
@@ -250,7 +252,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 28 (`595c252`, 2026-12-23); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 28 (`595c252`, 2026-12-23); O1 (`b5547d7`) and notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -348,3 +350,4 @@ _Append only, newest at the bottom, one or two lines each._
   then O1.
 - 2026-12-23: pushed as build 28 on the user's request (`595c252`, deploy run 51483833025 green, R4 to R7). O1 looked at (docs and code
   only): a half-written file is unlikely but not ruled out by Dropbox; sending a checksum is proposed, the user decides.
+- 2026-12-23: O1 fixed and committed locally (`b5547d7`): every Dropbox upload carries a checksum. Next: ask about build 29, then O2 to O4.
