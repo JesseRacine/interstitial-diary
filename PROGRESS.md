@@ -297,21 +297,30 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   with real Dropbox, on devices or in the native apps. Details: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md); the queue is under Next steps.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **1. Fix what the sync interview found. Start here** ([docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md): N1 to N11 with evidence and fix ideas; the
-     failing tests are in [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt)). Nothing is fixed. **Ask the user before the first one.** The order is Claude's proposal;
-     **Decide** = the user chooses first:
-     1. **N1** Removing a photo that has not arrived yet can delete the only copy, 30 days later. **Decide.** Start: `dropVersions` in `lib/db.ts`, the question in `Lightbox.tsx`.
-     2. **N2** Unsent writing in an entry erased on another device disappears without a word. **Decide.** Start: `applySynced` in `lib/db.ts`.
-     3. **N3** "Nothing was erased" can be untrue, and an erase that breaks off does not go on by itself. Start: `purgeDeleted` in `storage/manager.ts`.
-     4. **N4** A photo taken out of an entry before the erase stays in Dropbox. The small half first (`noteErased` with old versions); **Decide** about the rest.
-     5. **N5** Erasing after Stop leaves things in Dropbox, and the app does not say so. **Decide** (warn or refuse). Goes well with N3.
-     6. **N6** Start over forgets which entries were erased for good. Start: `eraseStorage` in `storage/startOver.ts`.
-     7. **N7** A wrong date deletes the older versions at once. Start: `expireVersions` in `lib/db.ts`.
-     8. **N8** The old journal comes back after Start over without a question about it: a folder chosen again, or another account in between. Start: `finishSignInReturn`, `connect`.
-     9. **N11** Photos that did arrive are shown as missing (small: the order in `wantedFiles`). It makes N1 more likely, so it could go with that.
-     10. **N9** Stop does not end a sync that is already sending (small).
-     11. **N10** Deletions made in another account travel back to your own. **Decide:** probably only words, no code.
-     Then the smaller ones and the texts to correct, listed in that doc under "Read in the code, smaller".
+  **1. Fix what the sync interview found. Start here with N1** (all queued by the user, 2026-12-24; nothing is fixed yet). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
+     Failing tests, same ids: [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt) (its top says how to run them; move each into the real test file with its fix). The approaches are Claude's
+     recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
+     Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
+     1. **N1 (say first)** The only copy of a photo that was never sent can be deleted 30 days after another device took it out of the entry. Never delete a photo that no storage has (`onRemote: 0`) in `dropVersions`
+        (`lib/db.ts`); the question in `Lightbox.tsx` says so when the photo has not arrived. To work out: how the person gets rid of such a photo, and what happens with no storage connected (then every photo is `onRemote: 0`).
+     2. **N11** Photos that did arrive show as missing. In `wantedFiles` (`storage/attachments.ts`) send each photo's thumbnail next to the photo itself, not all thumbnails last.
+     3. **N2 (say first)** Unsent writing in an entry erased elsewhere disappears without a word. Keep that text on the device and ask: save as a new entry, or erase. Also for an open edit box, which changes the choice of
+        2026-12-23 that it is forgotten (docs/DECISIONS.md). Start: `applySynced` (`lib/db.ts`), `UnfinishedEdits.tsx`. The erased entry itself must stay erased everywhere.
+     4. **N3** "Nothing was erased" can be untrue, and an erase that breaks off does not go on. Write the photos down first (`noteErased`), erase the text, let each sync remove the photos (`erasePhotos`). Start: `purgeDeleted`
+        (`storage/manager.ts`). Also a plain message when the storage is full (test N3c). Correct DESIGN.md "Delete permanently".
+     5. **N5 (say first; after N3)** Erasing after Stop leaves photos in Dropbox. Keep the list of photos for the storage used before, and say in `DeletedEntriesCard.tsx` that Dropbox and the other devices still have the entry until this
+        device is connected again. Warn, not refuse: someone who left Dropbox for good must still be able to erase here.
+     6. **N4 (after N3)** A photo taken out of an entry before the erase stays in Dropbox. First: old versions' photos in `noteErased` (test N4). Then **(say first)**: remember on the device which photos an entry used to have (test N4b).
+     7. **N6** Start over forgets what was erased for good. Read the ids of `purged.json` before emptying and write them back after (`eraseStorage`, `storage/startOver.ts`); mind the devices' own rows (`eraseLocalJournal`).
+     8. **N7** A wrong date deletes the older versions at once. Delete only what was already too old at an earlier start on another day, or count days on which the app was open. Start: `expireVersions` (`lib/db.ts`).
+     9. **N8** The old journal comes back after Start over without a question about it (a folder chosen again; another account in between). Ask whenever this device synced there before and finds a marker it has not seen. Start:
+        `finishSignInReturn`, `connect`, `replaceSaved` (`storage/manager.ts`).
+     10. **N9** Stop does not end a sync that is already sending. Give the sync a store that refuses once the window has let go of it (`syncNow`).
+     11. **Small, together:** a message when saving or deleting an entry fails (`saveNow` in `Capture.tsx`, Delete in `EntryItem.tsx`) and when the unsaved entry can't be kept (`lib/draft.ts`); a line when this device's own
+         Start over broke off.
+     12. **Words only:** N10 (the question about another account says that going back does not separate the journals); the Manual: the website and the web app installed from the same browser share one journal, a lost phone,
+         the way back from a wrong account, how to put an export back; the Dropbox hint in `DeletedEntriesCard.tsx` (version history, not only "Deleted files").
+     **Not queued, on purpose** (now in docs/LIMITS-AND-IDEAS.md): code against N10, a clock that is set right before the first upload, a date change that loses against a text edit. Too rare for what they would add to the sync.
 
   **2. The code review of 2026-12-24 is finished:** C1 to C9 are fixed, pushed and in build 33, web and apps ([docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). A window still
      on an older build takes no turns, so C1 and C2 count once every window has build 33. The minor notes at the end of that doc have no fix decided: ask first.
@@ -576,3 +585,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: build 33 installed on the Pixel 9a on the user's request (over build 26, data kept); not opened yet. Next: the user opens it and tries one export.
 - 2026-12-24: Session wrapped up (C7 to C9 fixed; build 33 live, both apps built, installed on the Pixel; 930 tests pass; only notes commits are not pushed). Next: the sync interview, brief under Next steps.
 - 2026-12-24: sync interview at build 33 (no code changed, nothing pushed): eleven problems confirmed by tests, written up in docs/SYNC-FINDINGS-2026-12-24.md and queued. Next: N1 (ask the user first).
+- 2026-12-24: Session wrapped up (sync interview done; the user queued all its fixes, two small limits written down instead; no code changed; 930 tests pass; only notes commits are not pushed, build 33 is live). Next: N1, its starting point is under Next steps.

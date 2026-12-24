@@ -21,6 +21,7 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   the entry was deleted around then too, it can come back (found by the simulation, 2026-12-24).
   With Dropbox the app warns about a clock that is 5 minutes or more off (DESIGN.md "This device's clock"), but only after a
   day file was sent, and not after a restart until the next one. With a folder nothing can tell.
+  Nor when the clock was set right before the first upload: the edit made with the wrong clock keeps its stamp and can still win.
 - **The times in a day file's headings are those of the device that last wrote it** (S1, 2026-12-24, the user's choice). With devices in two
   time zones, files can show different local times; the app itself always shows each device's own. A heading time changed by hand never changed
   the entry, and now also stays in the file until that is next rewritten.
@@ -38,6 +39,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - A different Dropbox account is only noticed on a device that used Dropbox before (DESIGN.md "A different account"). A new
   device, or one whose app data was cleared, has nothing to compare with. The question cannot name either account: the
   app only knows their ids.
+- **"Use this account" with someone else's Dropbox makes one journal of two.** Entries deleted there while this device is connected are deleted here too, and in the
+  own account after going back (they can be restored under Deleted entries); the other person's entries come along (sync interview, N10).
 - **Start over while another device syncs** (S4, fixed 2026-12-24, DESIGN.md "Start over"). What is left: a sync that had already listed the
   files when the emptying began can still write back the days it was changing, with their old entries; a device with a build before the fix does
   not know the note and sends everything again; in a folder that another app syncs, the note can arrive too late. Starting over again helps.
@@ -71,7 +74,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   (night 0–6, morning 6–12, afternoon 12–18, evening 18–24; shown as 12 AM–6 AM and so on on a 12-hour clock). A tag counts once per entry however often it is written.
 - Editing an entry's time: not into the future; the time is to the minute (the entry keeps its seconds). Changing the
   time in a day file by hand (`## 09:14`) is ignored when the heading has the id comment: use the app's "When" field.
-  A time edit and a text edit of the same entry on two devices before they sync keep only the newer one.
+  A time edit and a text edit of the same entry on two devices before they sync keep only the newer one. If the text edit is newer, the picked
+  time is kept nowhere: "Older version" holds text and photos, not the time.
 - The folder module needs Chrome/Edge on desktop and usually needs "Reconnect folder" after a browser restart.
 - On Android the only copy outside the app is Dropbox (or an Export); without Dropbox the app warns about this in the
   header and Settings and reminds you to export every couple of weeks. pCloud is not possible from a web page

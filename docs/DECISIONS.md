@@ -110,3 +110,5 @@
   with one lock an entry could wait minutes for the other window's photos. A window that finds more to do than text waits for both.
 - 2026-12-24: Stop, or another storage chosen, in one window counts for all windows of the device (C2). Claude's choice while building it: a window that
   missed it refuses Start over and other erasing instead of following and going on. Why: the person agreed to erase what that window showed.
+- 2026-12-24: All fixes from the sync interview (N1 to N11) are queued, chosen by the user. How each is built is Claude's recommendation so far (PROGRESS.md "Next steps"), not a choice of the user's. Left out by
+  Claude, told to the user: code against N10, a clock set right before the first upload, and keeping a lost date change. Why: rare, and each would add to the sync.
