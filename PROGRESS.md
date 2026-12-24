@@ -359,14 +359,19 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      6. **N4: done, both parts, not pushed** (see Current state).
         - Still open, not looked into: simulation seed 1798137478, `.thumbs/0000000000000002.webp was deleted for good, but is still in storage`. From the steps it looks like two entries had the photo: one was
           erased, and the other lost the photo later. Then the photo may have left the erase list because the other entry still used it (a guess: `erasePhotos` drops such photos from the list). Not caused by N1
-          (build 33's code fails it too); still fails after N3, N4 and N5. Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so one that
+          (build 33's code fails it too); still fails after N3, N4, N5, N7 and N8 (the same message). Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so one that
           passes does not mean it is fixed.
-        - Proposed, small: `npm run simulate` took 102 seconds with its 8 parts of 250. The same 2,000 runs as 16 parts of 125 took 58 seconds on this PC (32 threads, 15 GB in WSL). `SIZE` in `scripts/simulate.mjs`.
+        - Proposed, small: `npm run simulate` took 102 seconds with its 8 parts of 250. The same 2,000 runs as 16 parts of 125 took 43 to 58 seconds on this PC (5 runs; 32 threads, 15 GB in WSL). `SIZE` in `scripts/simulate.mjs`.
+          Also proposed: a time limit for each part there. A seed that hangs (2026-12-24, a mistake in the simulation) now holds up the whole run for ever and is not named.
         - Proposed, small: let the simulation put an old day file back after a Start over, so that it covers N6 too.
      7. **N6: done, not pushed** (see Current state).
      8. **N7: done, not pushed** (see Current state).
      9. **N8: done, not pushed** (see Current state).
      10. **N9 (start here)** Stop does not end a sync that is already sending. Give the sync a store that refuses once the window has let go of it (`syncNow`).
+        Start with test N9 in the `-tests.txt` (move it to `manager.test.ts`): it holds the first day file's write, presses Stop, and expects no other write after it. `syncNow` (`storage/manager.ts`) only looks at
+        `store !== current` between steps, while `syncOnce` and `pushImages` go on by themselves. Proposed: wrap `current` once per pass so that every call throws when `store !== current`; the `catch` there already
+        treats an error after Stop as nobody's. Keep the optional methods optional in the wrapper (`supportsBlobs`, `changes`, `clockOff`, `removeAll`). A request already on its way can't be called back: say so in DESIGN.md
+        "Start over" (last lines). Check that the sync state is not saved as if all was sent. The same holds for a storage chosen in place of another; another *window* is a known limit (docs/LIMITS-AND-IDEAS.md).
      11. **Small, together:** a message when saving or deleting an entry fails (`saveNow` in `Capture.tsx`, Delete in `EntryItem.tsx`) and when the unsaved entry can't be kept (`lib/draft.ts`); a line when this device's own
          Start over broke off.
      12. **Words only:** N10 (the question about another account says that going back does not separate the journals); the Manual: the website and the web app installed from the same browser share one journal, a lost phone,
@@ -651,3 +656,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (N6 fixed, 976 tests pass; nothing pushed since build 33, a push would be build 34). Next: N7, its starting point is under Next steps.
 - 2026-12-24: N7 fixed (a wrong date for a moment no longer deletes the older versions). 980 tests pass, not pushed. Next: N8.
 - 2026-12-24: N8 fixed (a start-over is asked about for a folder chosen again and for an account used earlier). 988 tests pass, not pushed. Next: N9.
+- 2026-12-24: Session wrapped up (N7 and N8 fixed, 988 tests pass; nothing pushed since build 33, a push would be build 34). Next: N9, its starting point is under Next steps.

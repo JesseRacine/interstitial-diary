@@ -20,7 +20,9 @@ paths:
   thing the person can do to entries or photos belongs in its `act`.
 - One more storage request in a sync, or one more random choice in the simulation, turns every seed into another run. To see whether old code fails a
   seed too, give the old code the same extra request and compare the steps. A simulation that hangs with an idle CPU is waiting for itself: a device
-  asked to sync in the middle of its own `startOver`.
+  asked to sync in the middle of its own `startOver`, or a sync that nobody waited for and that went on with the next device's locks (`navigator` is
+  shared by all of them). `syncNow` returns at once while no storage is open, so after answering a question wait for `storageState().backendId` first.
+  To find the seed: run the part in smaller pieces, each with `timeout 45`, then `SIM_SEED`.
   When most parts of `npm run simulate` stop at once, it is probably not a seed: 6,000 runs beside `npm test` did that (2026-12-24, much swap in use).
   Run it alone, 2,000 at a time.
   Another project's tests in WSL slow it down just as much: with those running, 2,000 runs took longer than 110 seconds (81 alone). Look at `uptime` before
