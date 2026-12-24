@@ -324,17 +324,21 @@ export const entriesWithOldPhotos = (): Promise<Entry[]> =>
   db.transaction('r', db.entries, db.versions, async () => withOldPhotos(await db.entries.toArray(), await db.versions.toArray()))
 
 /**
- * Erase these deleted entries' text, old versions and photo references on this device for good (see purge.ts). Only entries that are
+ * Erase these deleted entries' text, old versions and photos on this device for good (see purge.ts). Only entries that are
  * deleted and not yet erased. With `requireSynced` (a storage is connected) also only ones whose deletion has already
  * synced (`dirty: 0`): otherwise the tombstone would never reach the storage and another device would bring the entry
  * back. The scrubbed rows are marked dirty so the next sync lists them in purged.json. Returns how many were erased.
- * The caller removes the entries' photos first (storage/manager.ts), because afterwards nothing names them.
+ * All or nothing. A photo that something else uses (also a deleted entry that can be restored) stays. The caller writes down
+ * which files to remove from storage first (`noteErased` in storage/cleanup.ts), because afterwards nothing names them.
  */
 export async function purgeLocal(ids: string[], requireSynced: boolean): Promise<number> {
-  return db.transaction('rw', db.entries, db.versions, async () => {
+  return db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {
     const rows = (await db.entries.bulkGet(ids)).filter((e): e is Entry => !!e && !!e.deleted && !e.purged && !(requireSynced && e.dirty))
     await db.entries.bulkPut(rows.map((e) => ({ ...scrubEntry(e), dirty: 1 as const })))
-    await db.versions.where('entryId').anyOf(rows.map((e) => e.id)).delete()
+    const versions = db.versions.where('entryId').anyOf(rows.map((e) => e.id))
+    const photos = withOldPhotos(rows, await versions.toArray()).flatMap((e) => (e.images ?? []).map((i) => i.hash))
+    await versions.delete()
+    await removeLocalImagesUnlessUsed(photos, { keepRestorable: true })
     return rows.length
   })
 }
@@ -452,7 +456,7 @@ export async function localImageSizes(hash: string): Promise<{ original: number;
  * Remove these photos' original and thumbnail from this device, but NOT any that a live entry (or an old version of it) or
  * the unsaved new entry (lib/draft.ts) uses. The check and the delete are one transaction, so an entry saved a moment ago (even with a photo
  * attached just now) can't lose its photo. `keepRestorable`: also keep those of deleted entries that can still be
- * restored. Only for storage/cleanup.ts and dropVersions. Returns the hashes removed.
+ * restored. Only for storage/cleanup.ts, purgeLocal and dropVersions. Returns the hashes removed.
  */
 export async function removeLocalImagesUnlessUsed(hashes: string[], opts: { keepRestorable?: boolean } = {}): Promise<string[]> {
   return db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, async () => {

@@ -59,7 +59,7 @@ src/
     retime.ts           editing an entry's time/date: retimedCreatedAt, isAllowedTime, retimeEntry (sets the local-only
                         `prevDay` that sync uses to rewrite the old day's file), datetime-local helpers
     (search/syntax.ts   SEARCH_SYNTAX: the search help table, shared by SearchBar and the Manual)
-    purge.ts            delete permanently: scrubEntry, restorable (the Deleted entries list), purgedIds/parsePurged
+    purge.ts            delete permanently: scrubEntry, restorable (the Deleted entries list), erasedMessage, purgedIds/parsePurged
                         (`.meta/purged.json`); merge.ts takes the purged ids; manager.ts `purgeDeleted` orders the steps
     hooks.ts            useLive: a Dexie liveQuery as React state; useAutoGrow (a text box as tall as its wrapped text,
                         capped by CSS `max-height`; the entry box uses it)
@@ -97,7 +97,7 @@ src/
                         cache-limit setting (choices, normalizeLimit) and limitMode
     cleanup.ts          "remove photos of deleted entries": unusedImages / planCleanup / removeUnusedImages
                         (the ONLY deletion of image files; user-confirmed; see DESIGN.md); inEveryYear: also looks in other years;
-                        noteErased / erasePhotos: photos of entries erased for good on another device
+                        noteErased / erasePhotos: photos of entries erased for good, here or on another device
     syncAll.ts          one sync run: syncOnce -> pushImages -> erasePhotos -> pullImages (image passes in their own try/catch)
     turns.ts            the windows of one device take turns at syncing (Web Locks; testLocks.ts gives each test device its own)
     manager.ts          runtime singleton: active backend, auto-sync, status for the UI, `exclusive` jobs,

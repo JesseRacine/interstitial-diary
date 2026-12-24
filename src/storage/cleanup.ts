@@ -6,8 +6,8 @@ import { type FileStore, supportsBlobRemoval } from './types'
 
 /*
  * The only place image files are ever deleted. Backend-agnostic, like attachments.ts. Two ways in:
- * 1. "Remove photos of deleted entries" and "Delete permanently", on the device where the user asks and confirms.
- * 2. On every other device, for entries that were erased for good ("Delete permanently") there: `erasePhotos`, below.
+ * 1. "Remove photos of deleted entries", on the device where the user asks and confirms.
+ * 2. For entries that were erased for good ("Delete permanently"), here or on another device: `erasePhotos`, below.
  *
  * The rules for the first, every one of them there to avoid losing a photo:
  *
@@ -187,10 +187,12 @@ export async function removeUnusedImages(
 }
 
 /*
- * Photos of entries erased for good on ANOTHER device. This one may hold photos the erasing device never heard of (added
- * offline, or uploaded by a sync that broke off). Once the entry is scrubbed here nothing names them, so sync first
- * writes them down (`noteErased`, before the scrubbed entry is saved) and removes them after the text sync
- * (`erasePhotos`), when every entry that just arrived is known. What fails stays on the list for the next sync.
+ * Photos of entries erased for good. Once an entry is scrubbed nothing names its photos, so they are written down first
+ * (`noteErased`, before the scrubbed entry is saved) and removed afterwards (`erasePhotos`). What fails stays on the list, and
+ * every sync goes on with it until it is empty.
+ * - On the device that erases: manager.ts `purgeDeleted`, which tries to remove them right away.
+ * - On every other device: the sync that hears of it, after its text, when every entry that just arrived is known. It may
+ *   hold photos the erasing device never heard of (added offline, or uploaded by a sync that broke off).
  */
 
 /** What erasing needs from this device. The list belongs to one storage module (its paths are there). */
@@ -218,7 +220,8 @@ export async function noteErased(local: EraseLocal, entries: readonly Entry[]): 
 
 export interface EraseReport {
   removed: number // photos taken off this device
-  errors: string[] // left for the next sync (and why)
+  left: number // photos storage did not let go of: the next sync tries again
+  errors: string[] // why
 }
 
 /**
@@ -233,7 +236,7 @@ export async function erasePhotos(
   confirmed: ReadonlySet<string>,
 ): Promise<{ confirmed: Set<string>; report: EraseReport }> {
   const next = new Set(confirmed)
-  const report: EraseReport = { removed: 0, errors: [] }
+  const report: EraseReport = { removed: 0, left: 0, errors: [] }
   const pending = await local.pending()
   if (!pending.length) return { confirmed: next, report }
 
@@ -248,7 +251,8 @@ export async function erasePhotos(
   let stalled = false
   for (const p of pending) {
     if (used.has(p.hash)) continue
-    if (stalled || draft.has(p.hash)) { wait.push(p); continue }
+    if (draft.has(p.hash)) { wait.push(p); continue }
+    if (stalled) { wait.push(p); report.left++; continue }
     try {
       for (const path of storage ? everywhere(p.paths) : []) {
         if (await storage!.hasBlob(path)) await storage!.removeBlob(path)
@@ -257,6 +261,7 @@ export async function erasePhotos(
       gone.push(p)
     } catch (e) {
       wait.push(p)
+      report.left++
       report.errors.push(`${p.paths[0]}: ${e instanceof Error ? e.message : String(e)}`)
       stalled = e instanceof RequestTimeoutError // trying the rest would only wait for each of them
     }

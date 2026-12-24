@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Entry, makeEntry } from './entry'
 import { merge } from './merge'
-import { parsePurged, purgedIds, restorable, scrubEntry } from './purge'
+import { erasedMessage, parsePurged, purgedIds, restorable, scrubEntry } from './purge'
 
 const IMG = { hash: '3f9a2c1b7d04e8aa', ext: 'jpg', w: 640, h: 480 }
 const deleted = (id: string, text: string, createdAt: number): Entry => ({ ...makeEntry(text, createdAt, id), deleted: 1 })
@@ -33,6 +33,15 @@ describe('purged ids', () => {
     const local = [scrubEntry(deleted('m', 'x', 1)), deleted('z', 'not erased', 2), makeEntry('live', 3, 'l')]
     expect(purgedIds(local, ['k', 'm'])).toEqual(['k', 'm'])
     expect(purgedIds([], [])).toEqual([])
+  })
+
+  it.each([
+    [1, 0, 'Erased 1 entry for good.'],
+    [3, 0, 'Erased 3 entries for good.'],
+    [1, 1, 'Erased 1 entry for good. 1 photo could not be removed from Dropbox yet. The app tries again at every sync until it is gone.'],
+    [2, 4, 'Erased 2 entries for good. 4 photos could not be removed from Dropbox yet. The app tries again at every sync until they are gone.'],
+  ])('erasedMessage: %i erased, %i photos left', (erased, left, text) => {
+    expect(erasedMessage(erased, left, 'Dropbox')).toBe(text)
   })
 
   it('parsePurged accepts a list of strings and treats anything else as empty', () => {

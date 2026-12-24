@@ -1,6 +1,6 @@
 # Sync interview: findings (2026-12-24, build 33)
 
-_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1, N2 and N11 are fixed; the rest is not yet. The
+_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1, N2, N3 and N11 are fixed; the rest is not yet. The
 interview before this one: [DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)._
 
 **How it was found:** two agents without the code played users (an unlucky traveler, a careful PC user who erases things) and
@@ -41,6 +41,8 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
   device until the question is answered.
 
 ### N3. "Nothing was erased" can be untrue
+- **Fixed 2026-12-24** with the recommended idea below (DESIGN.md "Delete permanently"). Tests N3 and N3b expect the old message, so they still fail: the entry
+  is now erased and the photos follow. Their replacements are in `manager.test.ts`.
 - **What:** "Delete permanently" on an entry with several photos; the connection drops halfway. The app says "A photo could not be removed, so nothing was
   erased", but the photos before that one are gone, from storage and from this device. After Restore the entry has empty places, and
   another device that still has a full copy does not send it, because it thinks the file is in storage (that last part is Read; a known limit for files deleted by hand).

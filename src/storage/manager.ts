@@ -6,7 +6,7 @@ import {
 } from '../lib/db'
 import { choiceDialog, confirmDialog } from '../lib/dialog'
 import { clearDraft, draftPhotoHashes } from '../lib/draft'
-import { type Entry, type ImageRef, entryImages } from '../lib/entry'
+import { type Entry, type ImageRef } from '../lib/entry'
 import { makeThumbnail } from '../lib/imageClient'
 import { KeySet } from '../lib/keySet'
 import { type MissingSince, latePhotos, noteMissing } from '../lib/latePhotos'
@@ -15,7 +15,7 @@ import { dropEdit } from '../lib/openEdits'
 import { type ImageLocal, type PullReport, imagesWaiting } from './attachments'
 import { backendById } from './backends'
 import { RequestTimeoutError } from './backends/timeout'
-import { type CleanupLocal, type CleanupPlan, type CleanupResult, type UnusedImage, planCleanup, removeUnusedImages } from './cleanup'
+import { type CleanupLocal, type CleanupPlan, type CleanupResult, type UnusedImage, erasePhotos, noteErased, planCleanup, removeUnusedImages } from './cleanup'
 import { metaPending } from './oauthPending'
 import { fetchOriginal, isStored, limitMode, otherYears } from './originals'
 import { resumeFromRedirect } from './resume'
@@ -293,7 +293,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         }, turn.textDone)
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: its result is nobody's
         await setMeta(imagesKey(id), [...r.confirmed])
-        bookmark = mark
+        bookmark = r.erased.errors.length ? null : mark // photos still to be erased: the next check must be a full sync, which goes on
         set({
           status: 'ok', message: null, activity: null, lastSync: at, lastReport: r.report, clockOff: current.clockOff?.() ?? null,
           imagesFailed: r.pulled?.failed ?? 0, // failed writes stay unsaved, so imagesWaiting already counts them
@@ -481,12 +481,15 @@ const exclusiveHere = <T>(job: () => Promise<T>): Promise<T> => exclusive(async 
 /**
  * Before deciding which photos are unused, bring the entries up to date: another device may have started using a photo
  * (its entry arrives in this sync). Without that, or with a storage that can't be reached, nothing is decided.
+ * `erasing`: for "Delete permanently", whose message must say that nothing was erased.
  */
-async function bringEntriesUpToDate(): Promise<void> {
+async function bringEntriesUpToDate(erasing = false): Promise<void> {
   if (!state.backendId) return // no storage: nothing to sync with
+  if (!store && erasing) throw new Error(`Nothing was erased. Allow access to ${state.label ?? 'your storage'} first, then try again.`)
   if (!store) throw new Error(`Allow access to ${state.label ?? 'your storage'} first, so photos can be checked against the latest entries.`)
   await syncNow({ force: true }) // a full look: the decision below must be made from the latest files
   if (state.status !== 'ok') {
+    if (erasing) throw new Error(`Nothing was erased, because saving to ${state.label ?? 'storage'} didn't work.${state.message ? ` ${state.message}` : ''}`)
     throw new Error(`Saving to ${state.label ?? 'storage'} didn't work, so photos can't be checked safely yet${state.message ? `: ${state.message}` : ''}.`)
   }
 }
@@ -520,36 +523,40 @@ export async function removeImagesOfDeletedEntries(approved: string[]): Promise<
   return result
 }
 
+export interface PurgeResult {
+  erased: number // entries
+  photosLeft: number // photos the storage did not let go of yet: every sync tries again
+}
+
 /**
  * "Delete permanently": erase these deleted entries for good, on this device and, at their next sync, on the others
- * (see lib/purge.ts). Order matters: the deletion is synced first (so the tombstone is in storage), then photos only
- * these entries used are removed (afterwards nothing would name them), then the entries are scrubbed. A photo another
- * entry (live or still restorable) uses stays. Throws, erasing nothing, when the storage can't be reached or a photo
- * can't be removed. Can't be undone (call only after the user confirmed). Returns how many entries were erased.
+ * (see lib/purge.ts). Order matters: the deletion is synced first (so the tombstone is in storage), then the entries' photos
+ * are written down (afterwards nothing would name them), then the entries are scrubbed and their photos leave this device,
+ * in one transaction, and last the photo files leave the storage. When that breaks off, every later sync goes on with it.
+ * A photo another entry (live or still restorable) uses stays. Throws, erasing nothing, when the storage can't be reached.
+ * Can't be undone (call only after the user confirmed).
  */
-export async function purgeDeleted(ids: string[]): Promise<number> {
-  await bringEntriesUpToDate()
+export async function purgeDeleted(ids: string[]): Promise<PurgeResult> {
+  await bringEntriesUpToDate(true)
   const synced = !!state.backendId
-  const count = await exclusiveHere(async () => {
-    const all = await entriesWithOldPhotos()
+  const result = await exclusiveHere(async (): Promise<PurgeResult> => {
+    const from = store // read together: Stop can be pressed meanwhile
+    const id = state.backendId
     const wanted = new Set(ids)
-    const target = all.filter((e) => wanted.has(e.id) && e.deleted && !e.purged && !(synced && e.dirty))
-    if (!target.length) return 0
+    const target = (await entriesWithOldPhotos()).filter((e) => wanted.has(e.id) && e.deleted && !e.purged && !(synced && e.dirty))
+    if (!target.length) return { erased: 0, photosLeft: 0 }
+    const images = id ? imagesFor(id) : null
+    if (images) await noteErased(images.erase, target)
     for (const e of target) dropEdit(e.id) // an unfinished edit holds the same text, and would keep its photos here
-    const keep = new Set<string>() // photos a restorable deleted entry (not in this purge) still uses
-    for (const e of all) if (e.deleted && !e.purged && !wanted.has(e.id)) for (const i of entryImages(e)) keep.add(i.hash)
-    const approved = new Set(target.flatMap((e) => entryImages(e).map((i) => i.hash)).filter((h) => !keep.has(h)))
-    if (approved.size) {
-      const id = state.backendId
-      const confirmed = new Set(id ? await getMeta<string[]>(imagesKey(id), []) : [])
-      const r = await removeUnusedImages(dexieCleanup, store, approved, confirmed)
-      if (id) await setMeta(imagesKey(id), [...r.confirmed])
-      if (r.errors.length) throw new Error(`A photo could not be removed, so nothing was erased: ${r.errors[0]}`)
-    }
-    return purgeLocal(target.map((e) => e.id), synced)
+    const erased = await purgeLocal(target.map((e) => e.id), synced)
+    if (!from || !id || !images) return { erased, photosLeft: 0 }
+    const confirmed = new Set(await getMeta<string[]>(imagesKey(id), []))
+    const r = await erasePhotos(images.erase, dexieLocal.snapshot, from, confirmed)
+    await setMeta(imagesKey(id), [...r.confirmed])
+    return { erased, photosLeft: r.report.left }
   })
   void syncNow({ force: true }) // lists them in purged.json
-  return count
+  return result
 }
 
 /** Originals on screen (the photo viewer), never dropped while shown. hash -> number of holders. */

@@ -1004,7 +1004,7 @@ describe('manager: delete permanently', () => {
   it('syncs the deletion first, then erases the entry, lists it in purged.json and keeps the tombstone', async () => {
     const store = await connectedWith([makeEntry('secret', DAY, 'e1'), makeEntry('keep', DAY + 1, 'e2')])
     await dbm.deleteEntry('e1') // dirty: not in storage yet
-    expect(await m.purgeDeleted(['e1', 'e2'])).toBe(1) // e2 is live: untouched
+    expect(await m.purgeDeleted(['e1', 'e2'])).toEqual({ erased: 1, photosLeft: 0 }) // e2 is live: untouched
     await m.syncNow()
     expect(await row('e1')).toMatchObject({ text: '', deleted: 1, purged: 1, dirty: 0 })
     expect((await row('e2'))!.text).toBe('keep')
@@ -1058,7 +1058,7 @@ describe('manager: delete permanently', () => {
     expect((await dbm.db.versions.toArray()).map((v) => v.text).sort()).toEqual(['mine', 'secret'])
 
     await dbm.deleteEntry('e1')
-    expect(await m.purgeDeleted(['e1'])).toBe(1)
+    expect(await m.purgeDeleted(['e1'])).toEqual({ erased: 1, photosLeft: 0 })
     expect((await dbm.db.versions.toArray()).map((v) => v.text)).toEqual(['mine'])
     expect(await dbm.db.blobs.toCollection().primaryKeys()).toEqual([B.hash])
     expect([...store.blobs.keys()]).toEqual([`2026/images/${B.hash}.jpg`])
@@ -1170,22 +1170,118 @@ describe('manager: delete permanently', () => {
     })
   })
 
-  it('erases nothing when the storage can’t be reached or a photo can’t be removed', async () => {
+  it('erases nothing when the storage can’t be reached, and says so', async () => {
     const store = await connectedWith([makeEntry('secret', DAY, 'e1', [PHOTO])])
     store.blobs.set('2026/images/aaaaaaaaaaaaaaaa.jpg', new Blob(['a']))
+    const write = store.write
+    store.write = async () => { throw new Error('Your Dropbox is full.') } // N3c
     await dbm.deleteEntry('e1')
-    await m.syncNow()
-    const removeBlob = store.removeBlob
-    store.removeBlob = async () => { throw new Error('locked') }
-    await expect(m.purgeDeleted(['e1'])).rejects.toThrow(/nothing was erased: .*locked/)
+    await expect(m.purgeDeleted(['e1'])).rejects.toThrow(/^Nothing was erased.*Your Dropbox is full\./)
     expect((await row('e1'))!.text).toBe('secret')
-    store.removeBlob = removeBlob
+    store.write = write
+    await m.syncNow()
 
     h.openRefuses = true
     await load()
     await m.initStorage()
-    await expect(m.purgeDeleted(['e1'])).rejects.toThrow(/Allow access/)
+    await expect(m.purgeDeleted(['e1'])).rejects.toThrow(/^Nothing was erased.*[Aa]llow access/)
     expect((await row('e1'))!.text).toBe('secret')
+    expect(store.blobs.size).toBe(1)
+  })
+
+  describe('when a photo can’t be removed from the storage (N3)', () => {
+    const B = { ...PHOTO, hash: 'bbbbbbbbbbbbbbbb' }
+    const path = (p: typeof PHOTO) => `2026/images/${p.hash}.jpg`
+
+    /** e1 with two photos, in storage and here, deleted; the storage refuses to remove the second one until `mend`. */
+    async function brokenOff() {
+      const store = await connectedWith([])
+      for (const { hash } of [PHOTO, B]) {
+        await dbm.db.blobs.put({ hash, blob: new Blob(['a']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 1 })
+        await dbm.db.thumbs.put({ hash, blob: new Blob(['t']), w: 4, h: 4 })
+      }
+      await dbm.db.entries.put(makeEntry('secret', DAY, 'e1', [PHOTO, B]))
+      const seen = { skipped: 0 }
+      Object.assign(store, { changes: { bookmark: async () => 'b', changedSince: async () => { seen.skipped++; return false } } })
+      await m.syncNow({ force: true })
+      expect([...store.blobs.keys()]).toEqual(expect.arrayContaining([path(PHOTO), path(B)]))
+      await dbm.deleteEntry('e1')
+      const removeBlob = store.removeBlob
+      store.removeBlob = async (p) => { if (p === path(B)) throw new Error('connection lost'); return removeBlob(p) }
+      return { store, seen, mend: () => { store.removeBlob = removeBlob } }
+    }
+
+    it('the entry is erased here with its photos, it says what is left, and an ordinary later sync finishes it', async () => {
+      const { store, seen, mend } = await brokenOff()
+      expect(await m.purgeDeleted(['e1'])).toEqual({ erased: 1, photosLeft: 1 })
+      expect(await row('e1')).toMatchObject({ text: '', purged: 1 })
+      expect([await dbm.db.blobs.count(), await dbm.db.thumbs.count()]).toEqual([0, 0])
+      expect(store.blobs.has(path(PHOTO))).toBe(false)
+      expect(store.blobs.has(path(B))).toBe(true)
+      await m.syncNow() // still failing
+      expect(m.storageState()).toMatchObject({ status: 'ok', imageError: expect.stringContaining('connection lost') })
+      expect(JSON.parse(store.files.get('.meta/purged.json')!.content)).toEqual(['e1'])
+
+      mend()
+      seen.skipped = 0
+      await m.syncNow() // nothing new anywhere: it must not end after the cheap question
+      expect(seen.skipped).toBe(0)
+      expect(store.blobs.size).toBe(0)
+      expect(await dbm.getMeta('erase:cloud', null)).toBeNull()
+      expect(m.storageState().imageError).toBeNull()
+    })
+
+    it('it goes on after the app was closed', async () => {
+      const { store, mend } = await brokenOff()
+      await m.purgeDeleted(['e1'])
+      await m.syncNow()
+      mend()
+      await load()
+      await m.initStorage()
+      await until(() => store.blobs.size === 0, 'the photo to be removed')
+    })
+
+    it('closed before the text was erased: the entry and its photos are untouched and can be restored', async () => {
+      const { store, mend } = await brokenOff()
+      mend()
+      await m.syncNow({ force: true })
+      vi.spyOn(dbm.db.versions, 'where').mockImplementation(() => { throw new Error('closed') }) // the first step after noting the photos
+      await expect(m.purgeDeleted(['e1'])).rejects.toThrow('closed')
+      vi.mocked(dbm.db.versions.where).mockRestore()
+      await m.syncNow({ force: true })
+      expect(await row('e1')).toMatchObject({ text: 'secret', images: [PHOTO, B] })
+      expect(await dbm.db.blobs.count()).toBe(2)
+      expect([...store.blobs.keys()]).toEqual(expect.arrayContaining([path(PHOTO), path(B)]))
+    })
+
+    it('a photo that another entry uses by then is left alone', async () => {
+      const { store, mend } = await brokenOff()
+      await m.purgeDeleted(['e1'])
+      await m.syncNow()
+      mend()
+      await dbm.db.blobs.put({ hash: B.hash, blob: new Blob(['a']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 2 })
+      await dbm.db.entries.put(makeEntry('new one', DAY + 1, 'e2', [B]))
+      await m.syncNow({ force: true })
+      expect(store.blobs.has(path(B))).toBe(true)
+      expect(await dbm.db.blobs.count()).toBe(1)
+      expect(await dbm.getMeta('erase:cloud', null)).toBeNull()
+    })
+  })
+
+  it('without a storage the photos on this device go right away, except those another entry uses', async () => {
+    await load()
+    await m.initStorage()
+    const B = { ...PHOTO, hash: 'bbbbbbbbbbbbbbbb' }
+    const OLD = { ...PHOTO, hash: 'cccccccccccccccc' } // only on an old version of e1
+    for (const { hash } of [PHOTO, B, OLD]) await dbm.db.blobs.put({ hash, blob: new Blob(['a']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 1 })
+    await dbm.db.entries.bulkPut([makeEntry('secret', DAY, 'e1', [PHOTO, B]), makeEntry('waits in the trash', DAY + 1, 'e2', [B])])
+    const { oldVersion } = await import('../lib/versions')
+    await dbm.db.versions.put(oldVersion(makeEntry('older', DAY, 'e1', [OLD]), 'sync', Date.now()))
+    await dbm.deleteEntry('e1')
+    await dbm.deleteEntry('e2')
+    expect(await m.purgeDeleted(['e1'])).toEqual({ erased: 1, photosLeft: 0 })
+    expect(await dbm.db.blobs.toCollection().primaryKeys()).toEqual([B.hash])
+    expect(await dbm.db.versions.count()).toBe(0)
   })
 
   it('without a storage it erases right away, and lists the id once a storage is connected', async () => {
@@ -1193,7 +1289,7 @@ describe('manager: delete permanently', () => {
     await dbm.db.entries.put(makeEntry('secret', DAY, 'e1'))
     await m.initStorage()
     await dbm.deleteEntry('e1')
-    expect(await m.purgeDeleted(['e1'])).toBe(1)
+    expect(await m.purgeDeleted(['e1'])).toEqual({ erased: 1, photosLeft: 0 })
     expect(await row('e1')).toMatchObject({ text: '', purged: 1 })
     await m.connect('local')
     expect(JSON.parse(h.stores['local:L'].files.get('.meta/purged.json')!.content)).toEqual(['e1'])

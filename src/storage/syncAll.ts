@@ -23,7 +23,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
  * - `beforeWriteBack` is called (and awaited) before that. If it throws, nothing is sent, no photos either: the files are gone
  *   because the journal is being started over (manager.ts `waitForStartOver`).
  * - Photos of entries erased for good on another device are not pushed, and what was there already is removed after the
- *   text sync (cleanup.ts `erasePhotos`).
+ *   text sync (cleanup.ts `erasePhotos`). So is what an erase on this device could not remove yet.
  */
 export async function syncAll(
   local: LocalStore,
@@ -82,7 +82,7 @@ export async function syncAll(
   await onText?.(state)
   await onTextEnd?.()
   const imageReport = blobs ? await push(store) : null
-  let erased: EraseReport = { removed: 0, errors: [] }
+  let erased: EraseReport = { removed: 0, left: 0, errors: [] }
   try {
     const r = await erasePhotos(images.erase, () => local.snapshot(), store, nextConfirmed)
     erased = r.report

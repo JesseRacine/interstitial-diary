@@ -399,17 +399,22 @@ it scrubs the row instead (`scrubEntry`: `text: ''`, no images, no tags, `delete
 unchanged) and lists its id in `.meta/purged.json`. Order, so nothing can come back or be orphaned:
 1. sync first (the tombstone must be in storage; with a storage connected only rows with `dirty: 0` are erased; with
    no storage they are erased directly, and `purged.json` is written when one is connected later);
-2. remove the photo files only these entries use (`removeUnusedImages`; a photo a live entry or a restorable deleted
-   entry still uses stays; if a file can't be removed nothing is erased), because afterwards nothing names them. They are looked
-   for in every year folder the viewer would try (`inEveryYear` in `cleanup.ts`), here and on the other devices: an entry that
-   moved to another year can have left its file in the old one;
-3. scrub the rows (`purgeLocal`, marked dirty so the next sync writes `purged.json`).
+2. write down the entries' photos and their paths, old versions' included (`erase:<backendId>` in `meta`, `noteErased`), because
+   afterwards nothing names them. Closed after this step, nothing is lost: a photo an entry still uses only leaves the list;
+3. scrub the rows (`purgeLocal`, marked dirty so the next sync writes `purged.json`) and drop their old versions and photos from this
+   device, all in one transaction;
+4. remove the photo files from storage (`erasePhotos`), in every year folder the viewer would try (`inEveryYear` in `cleanup.ts`), here
+   and on the other devices: an entry that moved to another year can have left its file in the old one.
+A photo a live entry or a restorable deleted entry still uses stays. **Step 4 may fail or break off** (N3, 2026-12-24): what is left
+stays on the list, the message says how many photos could not be removed yet, and every sync goes on until they are gone (while
+some are left, a check never ends after the cheap "anything changed?" question). "Nothing was erased" is said only when step 1 fails (no
+access, no connection, storage full) or the storage was changed in another window, and then it is true. With no storage connected there is
+no list: what is in a storage used before stays there (N5 in [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md)).
 Other devices read `purged.json` at their next sync and scrub their copy (a tombstone alone leaves a deleted entry's
 text on the device that holds it). Their photos go too (2026-12-23, `storage/cleanup.ts`):
 - photos of an entry on the list are not sent any more (`pushImages` reads `purged.json` when it has something to send);
-- before the scrubbed entry is saved, its photos and their paths are written down (`erase:<backendId>` in `meta`,
-  `noteErased`), because afterwards nothing names them. After the text sync they are removed from storage and then from the
-  device (`erasePhotos`). What fails stays on the list for the next sync;
+- before the scrubbed entry is saved, its photos are written down in the same list. After the text sync they are removed from
+  storage and then from the device (`erasePhotos`). What fails stays on the list for the next sync;
 - a photo that any live or restorable entry uses stays; one on the unsaved new entry waits until that is saved or dropped.
 
 A device still running an older app version ignores the list and keeps its deleted

@@ -3,7 +3,7 @@ import { db, restoreEntry } from '../lib/db'
 import { clockLabel } from '../lib/clock'
 import { entryImages, shortDayLabel } from '../lib/entry'
 import { useLive } from '../lib/hooks'
-import { restorable } from '../lib/purge'
+import { erasedMessage, restorable } from '../lib/purge'
 import { purgeDeleted, useStorage } from '../storage/manager'
 
 const PHRASE = 'DELETE FOREVER'
@@ -29,9 +29,9 @@ export function DeletedEntriesCard() {
     setBusy(true)
     setMessage(null)
     try {
-      const n = await purgeDeleted(ids)
+      const { erased, photosLeft } = await purgeDeleted(ids)
       close()
-      setMessage(n === 1 ? 'Erased 1 entry for good.' : `Erased ${n} entries for good.`)
+      setMessage(erasedMessage(erased, photosLeft, storage))
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e))
     } finally {

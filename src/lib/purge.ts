@@ -22,6 +22,14 @@ export const restorable = (entries: readonly Entry[]): Entry[] =>
 export const purgedIds = (entries: readonly Entry[], remote: readonly string[]): string[] =>
   [...new Set([...remote, ...entries.filter((e) => e.purged).map((e) => e.id)])].sort()
 
+/** What to say after "Delete permanently". `photosLeft`: photo files that `storage` did not let go of yet. */
+export function erasedMessage(erased: number, photosLeft: number, storage: string | null): string {
+  const done = `Erased ${erased} ${erased === 1 ? 'entry' : 'entries'} for good.`
+  if (!photosLeft) return done
+  const [photos, they] = photosLeft === 1 ? ['1 photo', 'it is'] : [`${photosLeft} photos`, 'they are']
+  return `${done} ${photos} could not be removed from ${storage ?? 'your storage'} yet. The app tries again at every sync until ${they} gone.`
+}
+
 /** Parse purged.json: a JSON array of id strings; anything else (damaged, not ours) counts as an empty list. */
 export function parsePurged(text: string | null): string[] {
   if (!text) return []
