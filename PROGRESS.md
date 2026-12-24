@@ -228,15 +228,16 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   gone, and its check is stricter: at the end nobody may write any file, for without that it did not notice when the fix was taken out (now most runs
   fail then). 2,000 new runs: none failed. The Manual has a few words about it, not looked at in the pane. Not tried with real Dropbox, two real devices or
   in the native apps. It stops as soon as one of the two devices has the fix (reasoned, not tested).
-- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S1, S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`) and lost photo (`aaacb11`) fixes
+- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S1 (`0178f3e`), S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`) and lost photo (`aaacb11`) fixes
   change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **Queued by the user, 2026-12-24, in this order:**
+  **Queued by the user, 2026-12-24** (S2, the lost photo and S1 are done; this one is left):
   1. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
      page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
      `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
-     `npm test`. Ask the user how many to show and whether events and plain tags count.
+     `npm test`. **Not decided yet, ask before building:** Claude proposed the top 5 people and top 5 places, without events and plain tags; the user
+     said "Not now" (2026-12-24), so it was not started.
 
   The fixes above stay unpushed: the user said "Not now" to a push (2026-12-24).
 
@@ -247,7 +248,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   3. **Photos on notes** (docs/LIMITS-AND-IDEAS.md): touches sync, so read `.claude/rules/data-safety.md` first.
   4. **A new backup zip**: the newest is build 26 (2026-12-17), five builds behind.
   5. **Erased photos in an old year's folder** (seen while fixing S2, in the code only): "Delete permanently" and the cleanup of deleted entries' photos
-     look only in the entry's own year, so a photo left in another year's folder stays in storage. It deletes files: ask first, and a failing test first.
+     look only in the entry's own year, so a photo left in another year's folder stays in storage. It deletes files: ask first, and a failing test first. Start: `noteErased` and `unusedImages` in
+     `src/storage/cleanup.ts`; `otherYears` in `originals.ts` knows where else to look.
 
   Standing:
   - **O2 checked by the user on the website, 2026-12-23** (build 31, incognito, no Dropbox): text typed in a new entry was still
@@ -471,3 +473,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: S2 fixed (a photo left in the old year's folder), committed locally, not pushed. Next in the queue: the photo lost after a file was deleted by hand.
 - 2026-12-24: the photo lost after its file was deleted by hand: cause found and fixed, committed locally, not pushed. Next in the queue: S1 (ask the user first).
 - 2026-12-24: S1 fixed (endless rewriting between time zones), committed locally, not pushed. The user chose to leave the file alone. Next in the queue: "Mentioned together with" (ask first).
+- 2026-12-24: Session wrapped up (S2, the lost photo and S1 fixed; 887 tests pass; nothing pushed, the live site is still build 31). Next: "Mentioned together with", to be decided with the user.
