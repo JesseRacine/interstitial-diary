@@ -220,6 +220,9 @@ export default function App() {
   }, [])
 
   const searching = query.trim() !== ''
+  // A day or entry that was asked for counts until the journal leaves the screen; after that it opens at the newest entry again.
+  const journalShown = view === 'journal' && !searching
+  useEffect(() => (journalShown ? () => setJump(null) : undefined), [journalShown])
   const typing = useTypingMode()
 
   return (

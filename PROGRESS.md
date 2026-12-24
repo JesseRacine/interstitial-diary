@@ -14,9 +14,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 32 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 922 tests pass (with the local, unpushed C1 to C4 fixes), `npx tsc -b` clean, lint 0 errors (4 old warnings).
-- **Code review, 2026-12-24** (both repos, build 32; C1 to C4 are fixed since, the rest is open): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
+  "Write for this day"). 922 tests pass (with the local, unpushed C1 to C6 fixes), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+- **Code review, 2026-12-24** (both repos, build 32; C1 to C6 are fixed since, the rest is open): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
+- **C5 and C6 fixed, 2026-12-24, committed locally, not pushed.** Canceling Delete on a tracked item's page keeps the page open (`TrackingView.tsx`). The Journal
+  tab opens at the newest entry again after a day was opened from the calendar, a search or a page (`App.tsx`: that day is forgotten when the journal leaves the
+  screen). No automated test (the repo has no component tests): both were reproduced in the pane on 127.0.0.1:5173 before the fix and gone after it; opening
+  an old entry with its highlight, "Back to results" and a real Delete still worked. Not tried on a phone or in the native apps.
 - **C4 fixed, 2026-12-24, committed locally, not pushed** (922 tests). When two devices add the same photo and make thumbnails of different sizes, the one in
   storage stays and there is no error any more; also when the other device's arrives between the check and the write. An empty thumbnail file still
   gives the error, and so does a different full photo under the same name. Failing-then-passing tests with made-up files, mutation-checked; `npm run simulate`:
@@ -271,12 +275,12 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **First: the fixes from the code review of 2026-12-24** (queued by the user; where, proof and fix idea of each:
-  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C4 are done, C5 and C6 are next. One per turn, in this order:
+  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C6 are done, C7 and C8 are next. One per turn, in this order:
   1. **C1: two windows syncing at once: done 2026-12-24** (Current state above).
   2. **C2: Stop in one window does not stop another: done 2026-12-24** (Current state above).
   3. **C3: a photo pasted or dropped while writing a Note is lost: done 2026-12-24** (Current state above).
   4. **C4: thumbnails of different sizes give an error at every sync: done 2026-12-24** (Current state above).
-  5. **C5 and C6, small screen bugs:** canceling Delete closes a tracked item's page; the Journal tab goes back to an old day.
+  5. **C5 and C6, small screen bugs: done 2026-12-24** (Current state above).
   6. **C7 and C8, small:** the same photo twice in one batch; read and write in one transaction in `lib/db.ts`.
   7. **C9, app repo:** delete a half-written export (`MainActivity.kt`; leave the user's uncommitted app id edits out of the commit).
   The minor notes at the end of that doc have no fix decided: ask first.
@@ -531,3 +535,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: C2 fixed (Stop, or another storage chosen, in one window counts for all windows of the device); committed locally, not pushed. Next: C3 (a photo pasted while writing a Note is lost).
 - 2026-12-24: C3 fixed (a note takes no photos and says so); committed locally, not pushed. Next: C4 (thumbnails of different sizes give an error at every sync).
 - 2026-12-24: C4 fixed (a thumbnail another device made counts as done); committed locally, not pushed. Next: C5 and C6 (small screen bugs).
+- 2026-12-24: C5 and C6 fixed (canceled Delete, old day in the Journal tab); committed locally, not pushed. Next: C7 and C8 (small, in `lib/attach.ts` and `lib/db.ts`).

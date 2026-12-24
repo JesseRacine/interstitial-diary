@@ -12,9 +12,11 @@ type Show = 'active' | 'done' | 'all'
 const SHOWS: [Show, string][] = [['active', 'Active'], ['done', 'Done'], ['all', 'All']]
 const SORTS: [TrackingSort, string][] = [['newest', 'Newest'], ['oldest', 'Oldest'], ['name', 'A–Z']]
 
-const remove = async (item: TrackingItem) => {
+/** Asks first. Whether it was deleted. */
+const remove = async (item: TrackingItem): Promise<boolean> => {
   const sure = await confirmDialog(`Delete "${item.title}"? It leaves your journal too. You can restore it from Settings > Deleted entries.`, { confirmLabel: 'Delete', danger: true })
   if (sure) await deleteEntry(item.id)
+  return sure
 }
 
 /** The buttons that change an item: Star / Unstar and Done for one being watched, Track again for a done one. */
@@ -32,7 +34,7 @@ function ItemActions({ item, onDeleted }: { item: TrackingItem; onDeleted?: () =
           <button type="button" onClick={() => void setTracking(item.id, 'done')}>✓ Done</button>
         </>
       )}
-      <button type="button" className="ghost danger" onClick={async () => { await remove(item); onDeleted?.() }}>Delete</button>
+      <button type="button" className="ghost danger" onClick={async () => { if (await remove(item)) onDeleted?.() }}>Delete</button>
     </div>
   )
 }

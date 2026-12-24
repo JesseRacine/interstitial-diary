@@ -655,6 +655,7 @@ search bar. Results are sorted by relevance when there are keywords, otherwise n
   Two layouts, chosen with the **Days / Stream** toggle and remembered: *Days* puts each day in its own box with a date
   header and entry count; *Stream* is one unbroken chat with a thin date divider between days. The header shows the day
   currently at the top; the arrows, date picker and **Latest** button jump between days. Saving an entry scrolls to it.
+  A day or entry opened from elsewhere (calendar, search, a page) counts until the journal leaves the screen; after that it opens at the newest entry.
 - **Photos:** attach in the capture box (or while editing) by pasting (only taken over when the clipboard holds
   files), dropping, or the Photo button; up to 10 per entry, a warning over 100 MB, text still required. In a bubble: one
   photo at its ratio (max 320×260), 2–4 as a grid of squares, 5+ as four with "+N". Clicking opens the **lightbox**:
