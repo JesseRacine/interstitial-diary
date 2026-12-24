@@ -79,6 +79,7 @@ export interface StorageState {
   restored: boolean // the saved storage (if any) has been read at startup; before that 'off' just means "not known yet"
   signInError: string | null // a sign-in on another site (Dropbox) that could not be finished; the old storage stays
   startedOverAt: number | null // another device started the journal over (when), so this device cleared its copy
+  startOverBrokeOff: boolean // this device's own Start over was cut short (the app was closed): the journal is still here
   activity: string | null // what a running sync is doing right now ("Sending photo file 1 of 3 (4.2 MB)"); null when none runs
   clockOff: number | null // how far this device's clock is ahead of the storage's (ms), when that is known (see FileStore.clockOff)
 }
@@ -88,7 +89,7 @@ export const imagesPending = (s: StorageState) => s.imagesWaiting + s.imagesFail
 
 let state: StorageState = {
   backendId: null, label: null, status: 'off', message: null, problem: null, lastSync: null, lastReport: null, pending: 0,
-  imagesWaiting: 0, imagesFailed: 0, imageError: null, restored: false, signInError: null, startedOverAt: null, activity: null, clockOff: null,
+  imagesWaiting: 0, imagesFailed: 0, imageError: null, restored: false, signInError: null, startedOverAt: null, startOverBrokeOff: false, activity: null, clockOff: null,
 }
 const listeners = new Set<() => void>()
 function set(patch: Partial<StorageState>) {
@@ -430,9 +431,15 @@ async function waitForStartOver(id: string, s: FileStore) {
   if (!note) return
   const known = await getMeta<{ id: string; since: number; own?: boolean } | null>(noteKey(id), null)
   const own = known?.id === note && !!known.own
-  if (own && !(await erasingNow())) return removeNote(s)
   const marker = await readMarker(s)
-  if (marker && (marker.id === note || marker.before?.includes(note))) return
+  const done = !!marker && (marker.id === note || !!marker.before?.includes(note))
+  if (own && !(await erasingNow())) {
+    // Left behind by this device: the app was closed while it started over. Without the marker the storage was not (all)
+    // emptied and this device was not cleared, so the journal is still here and is sent again: say so.
+    if (!done) set({ startOverBrokeOff: true })
+    return removeNote(s)
+  }
+  if (done) return
   if (known?.id !== note) await setMeta(noteKey(id), { id: note, since: Date.now() })
   // Either way: a clock that was set back must not make it wait for longer.
   else if (!own && Math.abs(Date.now() - known.since) >= NOTE_WAIT) return
@@ -481,9 +488,14 @@ export async function startOver(): Promise<void> {
     await eraseLocalJournal()
     clearDraft()
     clearMissing()
-    set({ lastReport: null, imagesFailed: 0, imageError: null, startedOverAt: null })
+    set({ lastReport: null, imagesFailed: 0, imageError: null, startedOverAt: null, startOverBrokeOff: false })
   }))
   void syncNow({ force: true })
+}
+
+/** Hide the notice that this device's own Start over did not finish. */
+export function dismissStartOverBrokeOff() {
+  set({ startOverBrokeOff: false })
 }
 
 /** Hide the "started over on another device" notice. */

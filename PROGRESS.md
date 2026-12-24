@@ -15,7 +15,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 33 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 990 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 997 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-24** (both repos, build 32; C1 to C9 are fixed since): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
 - **C9 fixed, 2026-12-24, app repo `510b13e`, pushed, in the build 33 apps.** When closing an export file fails in the Android app, `finish()` in
@@ -355,9 +355,17 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   message as the known seed 1798137478, and it fails the same way without this change. Not looked at in the pane (nothing on screen changed); not tried with real Dropbox, on a
   device or in the native apps. What is left: the one file or photo being sent at that moment can still arrive (docs/LIMITS-AND-IDEAS.md). Another storage chosen during a sync
   still waits for that sync to finish, as before.
+- **The small messages done (item 11), 2026-12-24, not pushed** (997 tests). (a) When the database refuses a new entry, the box says "Not saved: this device is full. Free some space, then
+  try again. What you typed is still in the box."; a failed Delete or a failed save of an edit says it in a message box (`lib/failure.ts`, tested; `Capture.tsx`, `EntryItem.tsx`). The edit was not in
+  the queue, it is the same three lines. (b) When the unsaved entry can't be written down (localStorage full or blocked), the box says that it is lost if the app is closed (`draftKept` in
+  `lib/draft.ts`, failing-then-passing tests). (c) A Start over that this device began and that was cut short shows "Start over didn't finish" in the header and in Settings at the next sync
+  (`startOverBrokeOff`, set in `waitForStartOver` in `storage/manager.ts`; failing-then-passing tests, one for when it must not show; not mutation-checked, it only sets a notice). The notice is in
+  memory only: closed before OK, it is gone. `npm run simulate`: 2,000 runs, 1 failed, the known seed 1798143810 again. In the pane on 127.0.0.1:5173, with the writes made to fail by hand and
+  "Files inside this browser": all five messages, the retry that saves, the badge, the notice and its OK; desktop width, dark only. Not tried on a really full device, at phone width, on a phone
+  or in the native apps.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **1. Fix what the sync interview found. Start here with item 11, the small messages** (all queued by the user, 2026-12-24; N1 to N9 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
+  **1. Fix what the sync interview found. Start here with item 12, words only** (all queued by the user, 2026-12-24; N1 to N9 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
      Failing tests, same ids: [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt) (its top says how to run them; move each into the real test file with its fix). The approaches are Claude's
      recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
      Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
@@ -374,9 +382,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      8. **N7: done, not pushed** (see Current state).
      9. **N8: done, not pushed** (see Current state).
      10. **N9: done, not pushed** (see Current state).
-     11. **Small, together (start here):** a message when saving or deleting an entry fails (`saveNow` in `Capture.tsx`, Delete in `EntryItem.tsx`) and when the unsaved entry can't be kept (`lib/draft.ts`); a line when this device's own
-         Start over broke off.
-     12. **Words only:** N10 (the question about another account says that going back does not separate the journals); the Manual: the website and the web app installed from the same browser share one journal, a lost phone,
+     11. **Small, together: done, not pushed** (see Current state).
+     12. **Words only (start here):** N10 (the question about another account says that going back does not separate the journals); the Manual: the website and the web app installed from the same browser share one journal, a lost phone,
          the way back from a wrong account, how to put an export back; the Dropbox hint in `DeletedEntriesCard.tsx` (version history, not only "Deleted files").
      **Not queued, on purpose** (now in docs/LIMITS-AND-IDEAS.md): code against N10, a clock that is set right before the first upload, a date change that loses against a text edit. Too rare for what they would add to the sync.
 
@@ -660,3 +667,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: N8 fixed (a start-over is asked about for a folder chosen again and for an account used earlier). 988 tests pass, not pushed. Next: N9.
 - 2026-12-24: Session wrapped up (N7 and N8 fixed, 988 tests pass; nothing pushed since build 33, a push would be build 34). Next: N9, its starting point is under Next steps.
 - 2026-12-24: N9 fixed (Stop ends a sync that is already sending). 990 tests pass, not pushed. Next: the small messages (item 11).
+- 2026-12-24: the small messages done (a failed save or delete, an unsaved entry that can't be kept, a Start over that broke off). 997 tests pass, not pushed. Next: item 12, words only.

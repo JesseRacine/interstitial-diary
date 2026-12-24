@@ -56,6 +56,22 @@ function load(): Draft {
 let current: Draft | null = null // this window's copy; also what is left when localStorage is blocked or full
 const now = () => (current ??= load())
 
+// Whether what is in the box is also in localStorage. false: it lasts only while the app stays open, and the box says so.
+let kept = true
+const keptListeners = new Set<() => void>()
+function setKept(value: boolean) {
+  if (kept === value) return
+  kept = value
+  keptListeners.forEach((l) => l())
+}
+/** false while the unsaved entry could not be written down (localStorage full or blocked): closing the app would lose it. */
+export const draftKept = (): boolean => kept
+/** Told when draftKept changes. Returns how to stop. */
+export function onDraftKept(listener: () => void): () => void {
+  keptListeners.add(listener)
+  return () => { keptListeners.delete(listener) }
+}
+
 /** The draft to put in the box. */
 export function readDraft(): Draft {
   const d = now()
@@ -71,7 +87,10 @@ export function writeDraft(patch: Partial<Draft>): void {
   try {
     if (hasContent(next)) localStorage.setItem(KEY, JSON.stringify(next))
     else if (hasContent(before)) localStorage.removeItem(KEY)
-  } catch { /* blocked or full: kept while the app is open */ }
+    setKept(true)
+  } catch {
+    setKept(!hasContent(next)) // blocked or full: kept while the app is open, and the box says so
+  }
 }
 
 /**
@@ -89,6 +108,7 @@ export function clearDraft(): void {
   clearEdits()
   current = EMPTY_DRAFT
   try { localStorage.removeItem(KEY) } catch { /* blocked: nothing was saved */ }
+  setKept(true)
   cleared.forEach((l) => l())
 }
 

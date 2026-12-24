@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { GONE, deleteEntry, saveEdit } from '../lib/db'
 import { clockLabel } from '../lib/clock'
-import { confirmDialog } from '../lib/dialog'
+import { alertDialog, confirmDialog } from '../lib/dialog'
+import { failureText } from '../lib/failure'
 import { type Entry, dayKey, entryImages, formatGap, sameImages, shortDayLabel } from '../lib/entry'
 import { fromDateTimeInput, isAllowedTime, retimedCreatedAt, toDateTimeInput } from '../lib/retime'
 import { AttachButton, DraftChips } from './DraftImages'
@@ -83,13 +84,24 @@ export function EntryItem({ entry, gapMinutes, showDate, terms, highlighted, bub
   /** `over`: the version this may replace. A version the person has not seen stops the save and is shown. */
   const save = async (over: EditBase) => {
     if (!canSave) return
-    const stoppedBy = await saveEdit(over, { text: draft, images: photos.refs, time: picked })
+    let stoppedBy: Awaited<ReturnType<typeof saveEdit>>
+    try {
+      stoppedBy = await saveEdit(over, { text: draft, images: photos.refs, time: picked })
+    } catch (e) {
+      void alertDialog(failureText(e, 'Not saved') + ' Your changes are still in the box.') // the edit stays open, and is kept (openEdits.ts)
+      return
+    }
     if (stoppedBy === null) endEdit()
     else if (stoppedBy === GONE) setEditing(false) // the edit is kept: UnfinishedEdits offers it back
     else setNewer(stoppedBy)
   }
   const remove = async () => {
-    if (await confirmDialog('Delete this entry?', { confirmLabel: 'Delete', danger: true })) await deleteEntry(entry.id)
+    if (!(await confirmDialog('Delete this entry?', { confirmLabel: 'Delete', danger: true }))) return
+    try {
+      await deleteEntry(entry.id)
+    } catch (e) {
+      void alertDialog(failureText(e, 'Not deleted') + ' The entry is still here.')
+    }
   }
 
   // A note on a person or place (lib/notes.ts) has no day that matters, and the journal does not show it: no date, time

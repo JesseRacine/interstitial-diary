@@ -751,6 +751,44 @@ describe('manager: started over while this device was signed out, stopped or off
     cloud().files.set(NOTE, { content: JSON.stringify({ id }), rev: 'n' })
   }
 
+  it('says so when this device\'s own Start over broke off: the journal is still here and goes to the storage again', async () => {
+    await synced()
+    brokeOff('mine') // the app was closed while it emptied the storage
+    await dbm.setMeta('startingOver:cloud', { id: 'mine', since: Date.now(), own: true })
+    await load() // opened again
+    await m.initStorage()
+    expect(m.storageState()).toMatchObject({ status: 'ok', startOverBrokeOff: true, startedOverAt: null })
+    expect(cloud().files.has(NOTE)).toBe(false)
+    expect(await texts()).toEqual(['old one', 'old two'])
+    expect(inFiles()).toContain('old one')
+    await m.syncNow({ force: true })
+    expect(m.storageState().startOverBrokeOff).toBe(true) // stays until it is read
+    m.dismissStartOverBrokeOff()
+    expect(m.storageState().startOverBrokeOff).toBe(false)
+  })
+
+  it('does not say that for a Start over that another device broke off, or for one of its own that got through', async () => {
+    await synced()
+    brokeOff('theirs')
+    const start = Date.now()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(start)
+    await m.syncNow({ force: true })
+    now.mockReturnValue(start + 10 * MINUTE)
+    await m.syncNow({ force: true })
+    expect(m.storageState()).toMatchObject({ status: 'ok', startOverBrokeOff: false })
+    now.mockRestore()
+
+    // Its own: the storage was emptied and has the marker, but the app was closed before the note was taken away.
+    cloud().files.clear()
+    cloud().files.set(NOTE, { content: JSON.stringify({ id: 'mine' }), rev: 'n' })
+    cloud().files.set('.meta/reset.json', { content: JSON.stringify({ id: 'mine', at: 1234 }), rev: 'm' })
+    await dbm.setMeta('startingOver:cloud', { id: 'mine', since: Date.now(), own: true })
+    await load()
+    await m.initStorage()
+    expect(m.storageState()).toMatchObject({ status: 'ok', startOverBrokeOff: false })
+    expect(cloud().files.has(NOTE)).toBe(false)
+  })
+
   it('waits while another device is starting over: sends nothing, keeps what is written, and follows when it is done', async () => {
     await synced()
     await writeUnsent()

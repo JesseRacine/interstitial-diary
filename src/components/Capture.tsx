@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { addEntry } from '../lib/db'
 import { enterAction, hasCoarsePointer } from '../lib/dom'
 import { clockLabel } from '../lib/clock'
 import { dayGaps, nextCatchUpTime } from '../lib/catchUp'
-import { type CaptureMode, readDraft, withShared, writeDraft } from '../lib/draft'
+import { type CaptureMode, draftKept, onDraftKept, readDraft, withShared, writeDraft } from '../lib/draft'
+import { failureText } from '../lib/failure'
 import { addDays, dayKey, extractTags, shortDayLabel, timeLabel } from '../lib/entry'
 import { useAutoGrow, useCoarsePointer } from '../lib/hooks'
 import { oneAtATime } from '../lib/oneAtATime'
@@ -135,6 +136,8 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
   const [timeStr, setTimeStr] = useState(kept.time)
   const [exact, setExact] = useState<number | null>(kept.exact) // the guess to the millisecond (near midnight); used while the field still shows it
   const [timeError, setTimeError] = useState('')
+  const [saveError, setSaveError] = useState('') // the database refused the entry (a full device, mostly)
+  const draftIsKept = useSyncExternalStore(onDraftKept, draftKept) // false: what is typed lasts only while the app stays open
   const yesterday = addDays(dayKey(now), -1)
   const catching = day !== null && !noting
   const dayTimes = useMemo(() => (day ? entries.map((e) => e.createdAt).filter((t) => dayKey(t) === day).sort((a, b) => a - b) : []), [entries, day])
@@ -170,12 +173,18 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
   const saveNow = async () => {
     if (!canSave) return
     let saved: { createdAt: number } | null
-    if (track && !('error' in parsedName)) {
-      saved = await addEntry(trackingEntryText(parsedName.title, text), draft.refs.slice(0, 1), at ?? undefined)
-    } else if (noting && noteKey) {
-      saved = await addEntry(noteText(noteKey, text)) // text only: the form takes no photos (max above)
-    } else {
-      saved = await addEntry(text, draft.refs, at ?? undefined)
+    setSaveError('')
+    try {
+      if (track && !('error' in parsedName)) {
+        saved = await addEntry(trackingEntryText(parsedName.title, text), draft.refs.slice(0, 1), at ?? undefined)
+      } else if (noting && noteKey) {
+        saved = await addEntry(noteText(noteKey, text)) // text only: the form takes no photos (max above)
+      } else {
+        saved = await addEntry(text, draft.refs, at ?? undefined)
+      }
+    } catch (e) {
+      setSaveError(failureText(e, 'Not saved') + ' What you typed is still in the box.') // nothing was saved: keep what was typed
+      return
     }
     if (!saved) {
       setTimeError("That time can't be used (it may be in the future). Pick another.") // nothing was saved: keep what was typed
@@ -336,6 +345,12 @@ export function Capture({ photos, tagStats, entries, lastEvent, onSaved, onOpenN
 
       <DraftChips draft={draft} />
       {input.dragging && <p className="capture-notice drop-hint">{noting ? 'A note is text only: photos can’t be added' : 'Drop photos to attach them'}</p>}
+      {saveError && <p className="capture-notice" role="alert">{saveError}</p>}
+      {!draftIsKept && !saveError && (
+        <p className="capture-notice" role="status">
+          What you type here can’t be kept if the app is closed: this browser’s storage is full or blocked. Save the entry before you leave.
+        </p>
+      )}
       {savedNote && (
         <p className="capture-notice note-saved" role="status">
           Saved as a note for {tagLabel(savedNote)}

@@ -82,6 +82,37 @@ describe('the unsaved new entry', () => {
     expect(d.readDraft().text).toBe('still here')
   })
 
+  it('says when it can only be kept while the app is open, and when that is over', () => {
+    const told: boolean[] = []
+    const stop = d.onDraftKept(() => told.push(d.draftKept()))
+    expect(d.draftKept()).toBe(true)
+    const real = localStorage
+    vi.stubGlobal('localStorage', { ...real, setItem() { throw new Error('full') } })
+    d.writeDraft({ text: 'only in memory' })
+    expect(d.draftKept()).toBe(false)
+    d.writeDraft({ text: 'only in memory, more' }) // still not kept: told once
+    vi.stubGlobal('localStorage', real)
+    d.writeDraft({ text: 'room again' })
+    expect(d.draftKept()).toBe(true)
+    expect(saved.get('entryDraft')).toContain('room again')
+    expect(told).toEqual([false, true])
+    stop()
+    d.writeDraft({ text: '' })
+    expect(told).toEqual([false, true])
+  })
+
+  it('has nothing to warn about once the box is empty or the draft is forgotten, also when nothing can be written', () => {
+    vi.stubGlobal('localStorage', { getItem() { throw new Error('blocked') }, setItem() { throw new Error('full') }, removeItem() { throw new Error('blocked') } })
+    d.writeDraft({ text: 'not kept' })
+    expect(d.draftKept()).toBe(false)
+    d.writeDraft({ text: '' }) // saved as an entry, or deleted by hand
+    expect(d.draftKept()).toBe(true)
+    d.writeDraft({ text: 'again' })
+    expect(d.draftKept()).toBe(false)
+    d.clearDraft()
+    expect(d.draftKept()).toBe(true)
+  })
+
   it('lists its photos, also those of a draft another window saved', async () => {
     const first = d
     await restart()

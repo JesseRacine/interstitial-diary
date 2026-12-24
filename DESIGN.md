@@ -282,6 +282,9 @@ picked day alone is not kept). `App` holds its photo list (`useEntryDraftImages`
 either. Text shared from another app goes below it. Its photos are never removed as unused (`removeLocalImagesUnlessUsed`).
 Start over forgets it on the device that starts over; a device that follows keeps it, photos included. Edits of
 existing entries: "Unfinished edits" above.
+When `localStorage` is full or blocked the draft lasts only while the app is open, and the box says so until it can be written
+again or is empty (`draftKept`, 2026-12-24). When the database refuses a new entry, an edit or a delete (a full device, mostly),
+the box or a message says "Not saved: …" / "Not deleted: …" and what was typed stays (`lib/failure.ts`).
 
 Other local data lives in the Dexie `meta` table: `savedSearches`, `recentSearches`, `storage` (active backend id +
 config, e.g. a folder handle), `sync:<backendId>` (file revisions from the last sync), `images:<backendId>` (image
@@ -596,6 +599,9 @@ the start-over; "Clear this device" keeps what that account never got, also when
 Stop pressed during a sync ends it before it clears or sends anything more: the sync works with the store through `whileOurs` (`manager.ts`), which refuses every
 request once this window has let go of the store, also in the middle of the day files or the photos (N9, 2026-12-24). The one request already on its way can't be called
 back, so that one file or photo may still arrive; nothing of that sync is saved as sent. Another storage chosen while a sync runs waits until that sync is done.
+A Start over that this device began and did not finish (the app was closed while the storage was being emptied) is said at the next sync: the device finds its own
+note without the marker, takes the note away and shows "Start over didn't finish" in the header and in Settings until OK (`startOverBrokeOff`, in memory only). The journal
+is still on the device and goes to the storage again. With the marker there, the storage was emptied: the device then clears itself like one that follows.
 Limits: an old entry with an unsent change comes back on every device; its photos do not if only the storage had
 the full copies; a device still running an older version uploads its old copy (open the app on every
 device first); "Folder on this computer" can't reach other copies of that folder's files in other sync apps' history.

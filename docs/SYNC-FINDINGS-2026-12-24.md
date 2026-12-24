@@ -127,12 +127,12 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
 
 ## Read in the code, smaller
 
-- **Saving can fail without a message when the device is full:** `saveNow` in `Capture.tsx` and the entry's Delete have no error handling. The text stays in the box.
-- **The unsaved entry is only in memory when the browser's small storage (localStorage) is full or blocked** (tested), and nothing says so.
+- **Saving can fail without a message when the device is full:** `saveNow` in `Capture.tsx` and the entry's Delete have no error handling. The text stays in the box. **Fixed 2026-12-24:** both say so now, and so does saving an edit.
+- **The unsaved entry is only in memory when the browser's small storage (localStorage) is full or blocked** (tested), and nothing says so. **Fixed 2026-12-24:** the entry box says so.
 - **No clock warning when the clock is set right before the first upload:** the edit keeps its wrong stamp and can still win.
 - **A date change that loses against a text edit is kept nowhere:** older versions hold no time.
 - **A Start over that broke off is not mentioned** on the device that did it when it is opened again; the journal is simply back. Photos that only one device has in
-  full can stay missing in storage then (the cause is a known limit: photo files deleted by hand).
+  full can stay missing in storage then (the cause is a known limit: photo files deleted by hand). **Fixed 2026-12-24:** "Start over didn't finish" in the header and in Settings.
 - **Texts to correct:** the Manual says the website and the installed web app each keep their own copy, but installed from the same browser they share one (DESIGN.md "Two windows of one device"). The
   warning under "Delete permanently" points to Dropbox's "Deleted files"; the old text is in the *version history* of that day's file.
 - **Missing in the Manual:** a lost or stolen phone (removing the app's access at Dropbox first means that phone never hears about an erase); how to put an export back (there is no import).

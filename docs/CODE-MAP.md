@@ -41,7 +41,8 @@ src/
                         cached originals (touchOriginal, saveFetchedOriginal, evictOriginals*, getOriginalsLimit),
                         photoUsage, localImageSizes, removeLocalImagesUnlessUsed;
                         photos taken out of an entry, for erasing it later: rememberTakenOut, withEveryPhoto (`had:*` in meta)
-    draft.ts            the unsaved new entry: kept in memory and localStorage (readDraft, writeDraft, clearDraft, draftPhotoHashes)
+    draft.ts            the unsaved new entry: kept in memory and localStorage (readDraft, writeDraft, clearDraft, draftPhotoHashes; draftKept when it can't be written down)
+    failure.ts          the words when a save or a delete fails on this device (failureText, isDeviceFull)
     versions.ts         replaced versions of entries, kept 30 days (KEEP_DAYS, withOldPhotos; saved, brought back and expired in db.ts, onlyCopies there)
     newNotes.ts         a new note not saved yet (+ Add note), kept with the unfinished edits (keepNewNote, renameInNewNotes)
     openEdits.ts        unfinished edits of existing entries and notes, kept the same way (keepEdit, readEdit, dropEdit, waitingEdits), and unsent

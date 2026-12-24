@@ -6,7 +6,7 @@ import { browserOnlyWarning, showHeaderWarning } from '../lib/dataSafety'
 import { useLive } from '../lib/hooks'
 import { BACKENDS, PLANNED_BACKENDS, backendById } from '../storage/backends'
 import {
-  connect, disconnect, dismissSignInError, dismissStartedOver, lateImages, missingImages, reconnect, syncNow, useStorage,
+  connect, disconnect, dismissSignInError, dismissStartOverBrokeOff, dismissStartedOver, lateImages, missingImages, reconnect, syncNow, useStorage,
 } from '../storage/manager'
 import { ago, statusText, typingTrouble } from '../storage/statusText'
 
@@ -55,6 +55,9 @@ export function StorageBadge({ onOpenSettings }: { onOpenSettings: () => void })
   if (s.startedOverAt) {
     return <button type="button" className="badge warn" onClick={onOpenSettings} title="The journal was started over on another device">ⓘ Journal started over</button>
   }
+  if (s.startOverBrokeOff) {
+    return <button type="button" className="badge warn" onClick={onOpenSettings} title="Start over was interrupted on this device: the journal is still here">⚠ Start over didn’t finish</button>
+  }
   if (s.signInError) {
     return <button type="button" className="badge warn" onClick={onOpenSettings} title={s.signInError}>⚠ Sign-in not finished</button>
   }
@@ -98,6 +101,14 @@ export function StorageCard() {
           journal, so this device’s copy was cleared too. Entries that were
           not saved there yet were kept.{' '}
           <button type="button" className="ghost" onClick={dismissStartedOver}>OK</button>
+        </div>
+      )}
+      {s.startOverBrokeOff && (
+        <div className="notice warn" role="alert">
+          <strong>Start over didn’t finish.</strong> It was interrupted on this device (the app was closed, or the connection was lost),
+          so the journal is still here and is saved to {s.label ?? 'your storage'} again. A photo that only {s.label ?? 'your storage'} had
+          in full may be missing. If you still want an empty journal, start over again.{' '}
+          <button type="button" className="ghost" onClick={dismissStartOverBrokeOff}>OK</button>
         </div>
       )}
       {s.signInError && (
