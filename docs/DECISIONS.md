@@ -82,3 +82,6 @@
   that still shows its id is read as that entry's heading. No notice when a change made in a file is taken over. Both
   chosen by the user. Why: a stray key or a shortened text looks like a real edit, and the old text is kept for 30 days.
   Rejected: also refusing an entry that lost more than half its text (it would undo real edits), and no guard.
+- 2026-12-23: Every Dropbox upload carries a checksum (`content_hash`), so Dropbox refuses a file that arrived damaged. Chosen
+  by the user. Why: Dropbox's docs don't rule out a damaged upload and recommend it, and the app would not have noticed. Claude's
+  choice while building it: a refused file waits for the next sync instead of being sent again at once.

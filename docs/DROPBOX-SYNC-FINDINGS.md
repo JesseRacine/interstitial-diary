@@ -177,7 +177,7 @@ back (tested). **Decide:** whether any guard is wanted (for example, never accep
 - **O2. Android Back pressed twice while typing:** from Tauri's source and Android's docs the app goes to the
   background on Android 12 or newer and the text is still there. The user's check on the Pixel: type a few words, press
   Back twice, reopen; the same while editing an entry.
-- **O3. A slow photo holding back text for days:** photos go first, one at a time, with a timeout of about 5 minutes for
+- **O3 (next in the queue; where to start is in PROGRESS.md). A slow photo holding back text for days:** photos go first, one at a time, with a timeout of about 5 minutes for
   4 MB. If the app is only opened briefly each time, the text may never get its turn. Plausible, not shown; a test
   with a store whose `writeBlob` never finishes within one "opening" would show it.
 - **O4. Restoring files from Dropbox's "Deleted files" after Start over:** should be read in again (the devices and the

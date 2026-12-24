@@ -356,6 +356,19 @@ From the sync interview ([DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)); 
 702 tests, `tsc` and lint clean. Each was tried in the pane on 127.0.0.1:5173 where it shows (details per fix in
 PROGRESS.md as of 2026-12-23); none on real Dropbox, with two real devices or in the native apps before the push.
 
+## Dropbox sync findings, R4 to R7 (build 28) and O1 (build 29) (2026-12-23)
+
+| Commit | What |
+|---|---|
+| `add3bbc` | R4: a warning when this device's clock is wrong (Dropbox); the limit written down |
+| `2d53f5c` | R5: asks before using a different Dropbox account |
+| `1ee58a5` | R6: signing in again no longer undoes Start over |
+| `5a94581` | R7: a damaged day file no longer blanks or doubles entries |
+| `b5547d7` | O1: Dropbox refuses an upload that arrives damaged (a checksum with every upload) |
+
+Pushed as `595c252` (build 28, 780 tests) and `b8f6dd7` (build 29, 785 tests), both deploys green. Checked with fakes only,
+not on real Dropbox, with two real devices or in the native apps before the push.
+
 ## Android Export, fixes 7 and 9 (2026-12-17): build 26
 
 On the Pixel (build 25) "Export with photos" saved as `invalid.zip` and "Export as Markdown" saved nothing: the web view

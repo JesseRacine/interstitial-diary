@@ -164,12 +164,19 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **Build 29 is pushed (2026-12-23).** The native apps are still build 26: ask whether to rebuild them (app repo,
-    `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 55 below can be done on the
-    website now; in the Android app and the `.exe` only after that rebuild.
-  - **Investigate next:** O2 Android Back twice while typing
-    (the user's one-minute check on the Pixel); O3 a slow photo holding back text for days (a test); O4 restoring
-    from Dropbox's "Deleted files" after Start over (a test).
+  - **First: O3, queued by the user 2026-12-23, not started: can a slow photo hold back text for days?** Start with a test only:
+    in `storage/attachments.test.ts` (it has the stalled-photo tests), a store whose `writeBlob` never finishes, a sync that is
+    dropped (the app is closed) and begun again a few times, and a check whether the day file was ever written. The order is in
+    `storage/syncAll.ts` (`push` before `syncOnce`). If it is real, **ask the user before changing it**. Idea: text first,
+    then photos. Mind that photos go first on purpose (DESIGN.md "Images in a sync run": originals land before the day files
+    that refer to them), so another device could show an entry whose photo isn't there yet; and `lostDay` pushes again.
+  - **Then O4** (a test): restoring from Dropbox's "Deleted files" after Start over: are the files read in again? Use the
+    fake Dropbox or the memory store (findings doc, O4).
+  - **O2** is the user's one-minute check on the Pixel (Android Back twice while typing, then the same while editing an
+    entry; is the text still there?).
+  - **App rebuild, after check 55 passes** (Claude's advice, so the apps don't get the checksum before the real Dropbox has
+    accepted it; ask first): the native apps are still build 26 and have none of the fixes of builds 27 to 29. App repo,
+    `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md. Checks 44 to 55 can be done on the website now.
   - Smaller things seen are listed in the findings doc ("Smaller, also seen").
 
   Then the older list:
@@ -351,3 +358,4 @@ _Append only, newest at the bottom, one or two lines each._
   only): a half-written file is unlikely but not ruled out by Dropbox; sending a checksum is proposed, the user decides.
 - 2026-12-23: O1 fixed and committed locally (`b5547d7`): every Dropbox upload carries a checksum. Next: ask about build 29, then O2 to O4.
 - 2026-12-23: pushed as build 29 on the user's request (`b8f6dd7`, deploy run 51488082284 green): O1. Next: O2 to O4; ask about the app rebuild.
+- 2026-12-23: Session wrapped up (builds 28 and 29 live, O1 done). Queued: O3, then O4; the app rebuild after check 55.
