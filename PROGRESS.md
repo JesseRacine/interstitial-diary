@@ -150,6 +150,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   Found while testing and fixed too: Stop pressed during a sync could still clear the device or send entries. Tried in the pane on
   127.0.0.1:5173 with a fake Dropbox (after Stop: all three buttons, phone width dark, desktop light); signing in again without
   Stop only in tests; not with the real Dropbox, two real devices or in the native apps.
+- **R7 fixed, 2026-12-23, `5a94581`, local, not pushed** (780 tests). Clear damage in a day file is repaired instead of taken as an
+  edit: an entry whose text is gone (no photos either) is written back, and a broken heading line that still shows its id is
+  read as that entry's heading (`isBlank` in `storage/sync.ts`, `brokenHead` in `lib/markdown.ts`; DESIGN.md "File format",
+  "Sync rules"). The user chose "only clear damage" and no new notice: changed or shortened text is still taken as an edit, the
+  old text stays 30 days under "Older version". Tested with the real sync on a store in memory; not in the pane (only the
+  Manual's wording shows), on real Dropbox or in the native apps.
+- **Waiting to be pushed as build 28:** R4, R5, R6, R7. Offered 2026-12-23; the user chose to do R7 first and then wrapped up.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
@@ -157,8 +164,11 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     (2026-12-23, "proceed with more fixes"), so don't offer it again until the user asks or the next push (app repo,
     `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 51 below can be done on the
     website now; in the Android app and the `.exe` only after that rebuild.
-  - **R7 A damaged day file is taken for a hand edit** (no damage check). **Next up, not started.** Ask first whether a guard is wanted.
-  - **Investigate:** O1 can Dropbox show a half-written upload (read its docs); O2 Android Back twice while typing
+  - **First: ask whether to push build 28** (R4 to R7; steps in docs/PUSHING.md: raise `BUILD_NUMBER` in `src/build.ts` from 27
+    to 28, then push). The native apps can be rebuilt after it (ask).
+  - **Then O1, next up, not started:** can Dropbox show a half-written upload? Read Dropbox's public docs on `files/upload`
+    (no code). R7 now repairs a file cut off at a heading, but one cut off inside a text still counts as an edit.
+  - **Investigate after that:** O2 Android Back twice while typing
     (the user's one-minute check on the Pixel); O3 a slow photo holding back text for days (a test); O4 restoring
     from Dropbox's "Deleted files" after Start over (a test).
   - Smaller things seen are listed in the findings doc ("Smaller, also seen").
@@ -240,7 +250,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 27 (`baa3daa`, 2026-12-23); R4 (`add3bbc`), R5 (`2d53f5c`), R6 (`1ee58a5`) and notes commits are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 27 (`baa3daa`, 2026-12-23); R4 (`add3bbc`), R5 (`2d53f5c`), R6 (`1ee58a5`), R7 (`5a94581`) and notes commits are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -333,3 +343,6 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: Short session, no code changed, nothing pushed. R6 is still next, and its three questions are not answered yet.
 - 2026-12-23: R6 fixed and committed locally (`1ee58a5`): signing in again follows a start-over, unsent entries are kept, and after Stop
   it asks (the user's choices). Next in the queue: R7 (a damaged day file; ask first).
+- 2026-12-23: R7 fixed and committed locally (`5a94581`): clear damage in a day file is repaired (the user's choice: only clear
+  damage, no notice). Session wrapped up (R6 and R7 done; R4 to R7 not pushed, build 28 would be next). Next: ask about the push,
+  then O1.
