@@ -201,9 +201,10 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **S3 fixed, 2026-12-24, committed locally, not pushed** (851 tests). Before a full photo is dropped to make room, the storage is now
   also asked when only an older version uses it; if the file is gone, this device keeps its copy and sends it when that version is
   brought back (`trimOriginals` in `storage/manager.ts`). The allowance is out of `simulate.ts`; seed 19000507 passes. Of 12,000 new runs one failed,
-  **seed 1798120583, also without the fix, not S3**: another device's Start over reached a device (with older app data put back) while an edit
-  box was open; the photo was cleared as intended, the edit was then saved as a new entry naming it. The simulation allows for an open box
-  only at the moment of Start over (`loosePhotos` in `startOverOn`), not when a device follows later: a gap in its account, not fixed.
+  **seed 1798120583, also without the fix, not S3**: a false alarm. A device followed a Start over while an edit box was open, its photo
+  was cleared, and the edit was saved as a new entry naming it. The app keeps the photos of an unfinished edit then (`draftPhotoHashes` in
+  `followStartOver`; read in the code, no test runs exactly this), but the simulation's edit box (`d.box`) is not registered with
+  `openEdits.ts`, so the app's safeguard never sees it. The simulation is not corrected yet.
   Nothing to see in the pane; not tried with real Dropbox, two real devices or in the native apps.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask). The Dropbox findings
   queue is done. All items are **proposed**: Claude suggested them, the user has not picked one yet, so ask first.
