@@ -206,7 +206,7 @@ export function ManualCard() {
             <li><strong>Start over</strong> erases the whole journal, here and in the storage; your other devices clear themselves
               the next time they sync, also after signing in again. Entries a device had not sent yet are kept and sent. What you deleted
               permanently before stays gone, also when old files are put back later. A device where you
-              pressed <strong>Stop</strong> asks when you connect it again: <strong>Clear this device</strong> or <strong>Keep everything</strong>,
+              pressed <strong>Stop</strong>, or used another storage or account meanwhile, asks when you connect it again: <strong>Clear this device</strong> or <strong>Keep everything</strong>,
               which brings the old journal back. <strong>Another device is starting over</strong> means that this device waits until the
               other one is done; what you write meanwhile is saved here.</li>
           </ul>

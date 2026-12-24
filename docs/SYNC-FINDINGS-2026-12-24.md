@@ -1,6 +1,6 @@
 # Sync interview: findings (2026-12-24, build 33)
 
-_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 to N7 and N11 are fixed; the rest is not yet. The
+_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 to N8 and N11 are fixed; the rest is not yet. The
 interview before this one: [DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)._
 
 **How it was found:** two agents without the code played users (an unlucky traveler, a careful PC user who erases things) and
@@ -94,6 +94,7 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
   count days on which the app was open. The second also helps a PC that stays closed for 30 days, where the text now goes before anyone could see it.
 
 ### N8. Two ways the old journal still comes back after "Start over" without a question about it
+- **Fixed 2026-12-24:** both ask now (DESIGN.md "Start over", "A folder, and an account used earlier").
 - **Folder:** Stop, Start over on another device, choose the same folder again: the old journal is written back, no question. The Manual says a device where you pressed
   Stop asks. With Dropbox it does (control test).
 - **Another account in between:** used account A, then B; meanwhile Start over in A; back to A. The app asks about "a different account", not about the Start over; "Use this

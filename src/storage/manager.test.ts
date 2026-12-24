@@ -1047,6 +1047,131 @@ describe('manager: started over while this device was signed out, stopped or off
     })
   })
 
+  describe('a folder chosen again asks first too (N8)', () => {
+    const folder = () => h.stores['local:L']
+
+    /** This device synced two old entries with a folder, `meanwhile` happens, it writes something, and it was started over elsewhere. */
+    async function folderStartedOver(meanwhile: () => Promise<unknown>) {
+      await load()
+      dialog = await import('../lib/dialog')
+      await m.initStorage()
+      await dbm.db.entries.bulkPut([makeEntry('old one', DAY, 'e1'), makeEntry('old two', DAY + 1, 'e2')])
+      await m.connect('local')
+      expect(inFiles(folder())).toContain('old one')
+      await new Promise((r) => setTimeout(r, 5))
+      await meanwhile()
+      await writeUnsent()
+      startedOverElsewhere(folder())
+    }
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['after Stop', () => m.disconnect()],
+      ['with another storage in between', async () => { await signIn('B2'); await m.syncNow({ force: true }) }],
+      ['while it is still in use', async () => {}],
+    ])('%s: "Clear" keeps and sends what was not saved there', async (_what, meanwhile) => {
+      await folderStartedOver(meanwhile)
+      await m.connect('local')
+      expect(question().message).toMatch(/not the folder/)
+      expect([...folder().files.keys()]).toEqual([MARKER, NEW_FILE]) // nothing was sent
+      expect(await texts()).toEqual(['never sent', 'old one', 'old two, changed']) // nor erased
+      dialog.settleDialog(question(), 'main')
+      await until(() => inFiles(folder()).includes('never sent'), 'synced')
+      await m.syncNow({ force: true })
+      expect(await texts()).toEqual(['fresh start', 'never sent', 'old two, changed'])
+      expect(inFiles(folder())).not.toContain('old one')
+    })
+
+    it('"Keep" sends everything, and is not asked about again; Cancel stays stopped', async () => {
+      await folderStartedOver(() => m.disconnect())
+      await m.connect('local')
+      dialog.settleDialog(question(), null)
+      await new Promise((r) => setTimeout(r, 20))
+      expect(await saved()).toBeNull()
+      expect([...folder().files.keys()]).toEqual([MARKER, NEW_FILE])
+      await m.connect('local')
+      dialog.settleDialog(question(), 'other')
+      await until(() => inFiles(folder()).includes('old one'), 'synced')
+      await m.syncNow({ force: true })
+      expect(await texts()).toEqual(['fresh start', 'never sent', 'old one', 'old two, changed'])
+      await m.disconnect()
+      await m.connect('local')
+      expect(dialog.currentDialog()).toBeNull()
+    })
+
+    it('changes nothing when the folder cannot say whether it was started over', async () => {
+      await folderStartedOver(() => m.disconnect())
+      folder().read = async () => { throw new Error('unreadable') }
+      await m.connect('local')
+      expect(await saved()).toBeNull()
+      expect(m.storageState()).toMatchObject({ status: 'error', message: 'unreadable' })
+    })
+  })
+
+  describe('back from another account asks about a start-over there too (N8)', () => {
+    /** The question about the account comes first. */
+    async function backToA1() {
+      await signIn('A1')
+      expect(dialog.currentDialog()?.message).toMatch(/different Cloud account/)
+      dialog.settleDialog(dialog.currentDialog()!, true)
+    }
+    const goToB2 = async () => {
+      await signIn('B2')
+      dialog.settleDialog(dialog.currentDialog()!, true)
+      await until(() => inFiles(cloud('B2')).includes('old two'), 'synced with B2')
+      await m.syncNow({ force: true })
+    }
+    async function asked() {
+      await synced()
+      await goToB2()
+      await writeUnsent()
+      await m.syncNow({ force: true }) // B2 has it all, A1 does not
+      expect((await dbm.db.entries.toArray()).every((e) => !e.dirty)).toBe(true)
+      startedOverElsewhere()
+      await backToA1()
+      await until(() => dialog.currentDialog() !== null, 'the second question')
+      question()
+      expect([...cloud().files.keys()]).toEqual([MARKER, NEW_FILE])
+    }
+
+    it('"Clear" keeps and sends what that account never got, also when the other one did', async () => {
+      await asked()
+      dialog.settleDialog(question(), 'main')
+      await until(() => inFiles().includes('never sent'), 'synced')
+      await m.syncNow({ force: true })
+      expect(await texts()).toEqual(['fresh start', 'never sent', 'old two, changed'])
+      expect(inFiles()).not.toContain('old one')
+      expect(inFiles(cloud('B2'))).toContain('old one') // the other account's files stay
+    })
+
+    it('Cancel goes on with the other account; "Keep" sends everything', async () => {
+      await asked()
+      dialog.settleDialog(question(), null)
+      await m.syncNow({ force: true })
+      expect(await saved()).toMatchObject({ config: { account: 'B2' } })
+      expect([...cloud().files.keys()]).toEqual([MARKER, NEW_FILE])
+      await backToA1()
+      await until(() => dialog.currentDialog() !== null, 'the second question')
+      dialog.settleDialog(question(), 'other')
+      await until(() => inFiles().includes('old one'), 'synced')
+      await m.syncNow({ force: true })
+      expect(await texts()).toEqual(['fresh start', 'never sent', 'old one', 'old two, changed'])
+    })
+
+    it('does not ask about a start-over this device already followed there', async () => {
+      await synced()
+      startedOverElsewhere()
+      await m.syncNow({ force: true })
+      expect(await texts()).toEqual(['fresh start'])
+      await dbm.addEntry('old two') // what goToB2 waits for
+      await m.syncNow({ force: true })
+      await goToB2()
+      await backToA1()
+      await until(async () => (await saved())?.config !== undefined && m.storageState().label === 'Cloud A1' && m.storageState().status === 'ok', 'back')
+      expect(dialog.currentDialog()).toBeNull()
+      expect(await texts()).toEqual(['fresh start', 'old two'])
+    })
+  })
+
   it.each<[string, string[]]>([
     ['an account that cannot be told', ['unknown']],
     ['the known account after one that cannot be told', ['unknown', 'A1']],

@@ -59,6 +59,10 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - When Start over breaks off in the moment between emptying the storage and writing back the list of what was deleted permanently (N6, 2026-12-24), that list
   can be gone from the storage until a device that knows the entries syncs. A Start over from a build before N6 always loses it. An older copy of a
   device's app data, put back, can then show such an entry under Recently deleted again (found by the simulation, 2026-12-24).
+- **The question about a start-over when a storage is connected again** (N8, 2026-12-24, DESIGN.md "Start over") does not come for a folder that was stopped, or an account
+  that was left, with a build from before N8; nor when the account can't be told. Then the old journal is sent again. For a folder it can come without need (another folder that was
+  started over once), and "Clear this device" can then erase entries that are only in the folder used before; the question warns about that.
+  Connecting in the seconds while the other device is still emptying the storage: with a folder or another account, no question either.
 - After Start over on another device, an old entry that was changed here and not sent comes back on every device (DESIGN.md
   "Start over"). A photo in it comes back only if this device still had the full copy.
 - After Start over, files can be restored on dropbox.com and are read in again. Restore `.thumbs` as well as the year folders, or photos

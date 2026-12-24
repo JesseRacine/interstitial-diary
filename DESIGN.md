@@ -588,6 +588,11 @@ deletions are not kept.
 asks first when old entries would be erased (`startedOverMeanwhile`, `askStartedOver`): "Clear this device", "Keep
 everything" (as if newly connected: the old journal is sent again) or Cancel (stays disconnected). Nothing is sent or erased
 before the answer. If the account is not known on either side, the device counts as newly connected and keeps its entries.
+**A folder, and an account used earlier** (N8, 2026-12-24) ask the same. `connect` looks for a marker this device has not seen before it
+opens a storage without a sign-in, also when that one is still in use. A folder can't be told from another one, so its `reset:<id>` stays after Stop and the
+question warns against "Clear this device" when it is not the folder used last. For accounts, `replaceSaved` keeps what this device knows about the one it leaves
+apart from the others (`lastSync:`, `reset:` and `resets:` with `<id>#<account>`). Back in that account, the question about a different account comes first, then the one about
+the start-over; "Clear this device" keeps what that account never got, also when the other one has it.
 Stop pressed during a sync ends it before it clears or sends anything more.
 Limits: an old entry with an unsent change comes back on every device; its photos do not if only the storage had
 the full copies; a device still running an older version uploads its old copy (open the app on every
@@ -611,7 +616,7 @@ device first); "Folder on this computer" can't reach other copies of that folder
   the account this device last used (`accountId`). When they differ, nothing is saved or synced with the new account until
   the person presses "Use this account"; then the journal is copied there and merged. Cancel, Back or closing the app
   drops the new sign-in. Meanwhile, and after a Cancel, the old storage goes on as it was. The last account's id (no
-  sign-in, no email) stays in meta `account:<id>` after "Stop", a change of storage and Start over. An id that is not
+  sign-in, no email) stays in meta `account:<id>`, and in the keys of accounts used earlier ("Start over"), after "Stop", a change of storage and Start over. An id that is not
   known on either side never blocks a sign-in.
 - **The app:** a **scoped app with App folder access** (`Apps/<app name>/`; the user's app is "Interstitial Journal"),
   scopes `files.metadata.read/write` and `files.content.read/write`, redirect URIs = the hosted address,

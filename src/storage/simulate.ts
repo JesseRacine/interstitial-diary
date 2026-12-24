@@ -58,6 +58,7 @@ interface App {
   /** What is typed in an edit box that is still open. The app looks here too, so it keeps the photos in it. */
   edits: typeof import('../lib/openEdits')
   manager: typeof import('./manager')
+  dialog: typeof import('../lib/dialog')
 }
 
 interface Device extends App {
@@ -97,7 +98,7 @@ async function appNumber(i: number): Promise<App> {
     ;(await import('./originals')).ORIGINALS_LIMIT_CHOICES.push({ bytes: NO_SPACE, label: 'test' })
     const data = await import('../lib/db')
     await data.db.open()
-    apps.push({ data, edits: await import('../lib/openEdits'), manager: await import('./manager') })
+    apps.push({ data, edits: await import('../lib/openEdits'), manager: await import('./manager'), dialog: await import('../lib/dialog') })
   }
   return apps[i]
 }
@@ -244,6 +245,28 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       if (imageError) expect(imageError).toMatch(/offline|disk full/)
       note(`${d.name} sync ${status}${message ? ` (${message})` : ''}`)
       return status === 'ok'
+    })
+
+  /** After Stop. When the journal was started over meanwhile, the app asks what to do with the old entries. */
+  const connectAgain = (d: Device) =>
+    on(d, async () => {
+      await d.manager.connect(backend.id)
+      const was = failing
+      failing = false // it could not ask the storage about a start-over: the person tries again on a good connection
+      const stopped = async () => !(await d.data.db.meta.get('storage'))
+      if ((await stopped()) && !d.dialog.currentDialog()) await d.manager.connect(backend.id)
+      const question = d.dialog.currentDialog()
+      if (question) {
+        const answer = pick(['main', 'other'])
+        d.dialog.settleDialog(question, answer)
+        // The answer opens the storage and then syncs. Wait for both, or that sync goes on with the locks of the next device.
+        for (let i = 0; i < 1000 && !d.manager.storageState().backendId; i++) await new Promise((r) => setImmediate(r))
+        for (let i = 0; i < 2; i++) await d.manager.syncNow({ force: true })
+        saw(answer === 'main' ? 'cleared after a question' : 'kept after a question')
+      }
+      failing = was
+      expect(await stopped(), `${d.name} is not connected again`).toBe(false)
+      note(`${d.name} connected again${question ? ', asked about a start-over' : ''}`)
     })
 
   /** Everybody syncs on a good connection until nobody has anything left to do. */
@@ -484,7 +507,8 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
         heard = false
       })
       justEmptied = null
-      const done = (await readMarker(storage))?.id !== before
+      const now = (await readMarker(storage))?.id
+      const done = now !== undefined && now !== before // none at all: it broke off right after the emptying
       note(`${d.name} start over ${done}`)
       // Also when it broke off: then storage can be empty, and only the first device to notice sends its photos again
       // (docs/LIMITS-AND-IDEAS.md).
@@ -507,7 +531,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       let allFollow = heard && calm
       for (const other of devices) {
         const finished = (await other.data.getMeta<number | null>(`lastSync:${backend.id}`, null)) !== null
-        if (!finished || (await other.data.getMeta<string | null>(resetKey(backend.id), null)) === null) allFollow = false
+        if (!finished || !other.manager.storageState().backendId || (await other.data.getMeta<string | null>(resetKey(backend.id), null)) === null) allFollow = false
         for (const e of other === d && heard ? [] : await rowsOf(other)) {
           if (!e.dirty || e.deleted) unsure.add(e.id) // it can also still pass on a deletion
           if (e.purged) maybeErased.add(e.id)
@@ -674,8 +698,8 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
         await eraseOn(d)
         saw('erased while stopped')
       }
-      await on(d, () => d.manager.connect(backend.id))
-      note(`${d.name} connected again`)
+      if (chance(0.5)) await startOverOn(pick(devices.filter((o) => o !== d)))
+      await connectAgain(d)
     } else if (dice < 0.986) await startOverOn(d)
     else if (dice < 0.989) await removePhotoByHand(d)
     else if (dice < 0.992) await loseFiles(d)

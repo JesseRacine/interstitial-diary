@@ -142,6 +142,8 @@ const missingKey = (id: string) => `missing:${id}` // since when photos of other
 const lastSyncKey = (id: string) => `lastSync:${id}` // when a sync with that storage last worked, for after a restart
 const accountKey = (id: string) => `account:${id}` // the account last used there, kept after Stop or a change of storage
 const seenKey = (id: string) => `resets:${id}` // every start-over marker acted on there; counts only together with `reset:<id>`
+/** In place of the module's id in the three keys that say what this device knows about a storage: an account it left (`replaceSaved`). */
+const accountPlace = (id: string, account: string) => `${id}#${account}`
 const noteKey = (id: string) => `startingOver:${id}` // the start-over note this device saw there last, or wrote itself
 const eraseKey = (id: string) => `erase:${id}` // photos of entries erased for good, still to be removed there and here
 
@@ -754,10 +756,23 @@ export async function initStorage() {
 const accountOf = (s: { backendId: string; config: unknown }): string | null =>
   backendById(s.backendId)?.accountOf?.(s.config as never) ?? null
 
+const hasAccounts = (backendId: string): boolean => !!backendById(backendId)?.accountOf
+
+/** Copy what this device knows about one storage (its last sync, the start-overs it has seen) to another place. */
+async function copyKnown(from: string, to: string) {
+  for (const key of [lastSyncKey, seenKey, resetKey]) {
+    const row = await db.meta.get(key(from))
+    if (row) await setMeta(key(to), row.value)
+    else await db.meta.delete(key(to))
+  }
+}
+
 /**
  * Save another storage (or none) in place of the current one. The account of the one that goes is kept (only its id), so
- * a later sign-in is known to be the same account or a different one. The start-over markers it has seen (`reset:<id>`)
- * stay only with a known account: they say nothing about another one.
+ * a later sign-in is known to be the same account or a different one. So is what this device knows about that account, apart
+ * from the others, for when it comes back after another one. The start-over markers it has seen (`reset:<id>`) go when the module
+ * has accounts and this one is not known: they say nothing about another account. A folder can't be told from another one,
+ * so there they stay, and the question says so (askStartedOver).
  */
 async function replaceSaved(next: SavedStorage | null) {
   await db.transaction('rw', db.meta, db.entries, async () => {
@@ -770,7 +785,9 @@ async function replaceSaved(next: SavedStorage | null) {
         const sent = (await db.entries.toArray()).filter((e) => !e.dirty)
         await setMeta(lastSyncKey(old.backendId), sent.reduce((t, e) => Math.max(t, e.updatedAt), 1))
       }
-    } else if (old) await db.meta.delete(resetKey(old.backendId))
+      // Without a finished sync there is nothing new to know: what was kept from an earlier time stays.
+      if ((await getMeta<number | null>(lastSyncKey(old.backendId), null)) !== null) await copyKnown(old.backendId, accountPlace(old.backendId, account))
+    } else if (old && hasAccounts(old.backendId)) await db.meta.delete(resetKey(old.backendId))
     if (next) await setMeta('storage', next)
     else await db.meta.delete('storage')
   })
@@ -788,16 +805,15 @@ async function compareAccount(backendId: string, config: unknown): Promise<'same
 
 /**
  * Whether connecting this storage again, after Stop or after using another one, would erase entries here because the
- * journal was started over meanwhile: then the marker, to ask about first. Null when there is nothing to ask. Not for
- * signing in again to the storage in use: that device goes on as if it had stayed signed in.
+ * journal was started over meanwhile: then the marker, to ask about first. Null when there is nothing to ask.
+ * `place`: where what this device knows about it is kept (the module's id, or an `accountPlace`).
  */
-async function startedOverMeanwhile(backendId: string, s: FileStore): Promise<ResetMarker | null> {
-  if ((await getMeta<SavedStorage | null>('storage', null))?.backendId === backendId) return null
-  const seen = await readSeen(backendId)
+async function startedOverMeanwhile(place: string, s: FileStore): Promise<ResetMarker | null> {
+  const seen = await readSeen(place)
   if (seen === undefined) return null
   const marker = await readMarker(s)
   if (resetAction(seen, marker, true) !== 'clear') return null
-  const unsent = await unsentTo(backendId)
+  const unsent = await unsentTo(place)
   return (await db.entries.toArray()).some((e) => !e.deleted && !unsent(e)) ? marker : null
 }
 
@@ -806,17 +822,18 @@ async function startedOverMeanwhile(backendId: string, s: FileStore): Promise<Re
  * sync and lets none start until the switch is complete: a sync with the old storage that ended after this would save
  * its list of confirmed photos (and "saved there" marks) over the fresh start, and the new storage would never get them.
  *
- * `sameAccount`: it is surely the storage this device used before (signed in again). Then it still knows which start-over
- * it has seen there and when it last synced, so a start-over since is followed. Otherwise the device is newly connected:
- * it keeps its entries and only notes the marker.
+ * `place`: it is the storage this device used before (signed in again, or the person said so), and what it knows about it is
+ * kept there: which start-overs it has seen and when it last synced, so a start-over since is followed. Without it the device
+ * is newly connected: it keeps its entries and only notes the marker.
  */
-async function adopt(backendId: string, config: unknown, s: FileStore, label: string, sameAccount = false) {
+async function adopt(backendId: string, config: unknown, s: FileStore, label: string, place?: string) {
   await exclusive(async () => {
     const at = Date.now()
     await replaceSaved({ backendId, config, connectedAt: at })
     await setMeta(syncKey(backendId), emptySyncState()) // new location: compare everything afresh
     await forgetStoredPhotos(backendId) // ...and it doesn't have the photos yet
-    const known = sameAccount && (await readSeen(backendId)) !== undefined
+    const known = place !== undefined && (await readSeen(place)) !== undefined
+    if (known && place !== backendId) await copyKnown(place, backendId)
     if (!known) await db.meta.bulkDelete([lastSyncKey(backendId), resetKey(backendId), missingKey(backendId)])
     const lastSync = await getMeta<number | null>(lastSyncKey(backendId), null)
     store = s
@@ -831,13 +848,19 @@ async function adopt(backendId: string, config: unknown, s: FileStore, label: st
   await syncNow()
 }
 
-/** Choose a storage module (call from a click handler). A module that signs in on another site leaves the page here. */
+/**
+ * Choose a storage module (call from a click handler). A module that signs in on another site leaves the page here. When it was
+ * started over since this device used it, that is asked about first, like after a sign-in; also when it is the one in use, which may
+ * be chosen again before it heard of the start-over.
+ */
 export async function connect(backendId: string) {
   const backend = backendById(backendId)
   if (!backend) return
   try {
     const { config, store: s, label } = await backend.setup()
-    await adopt(backendId, config, s, label)
+    const marker = await startedOverMeanwhile(backendId, s)
+    if (marker) void askStartedOver({ backendId, config, store: s, label }, marker, backendId) // not awaited, like the ones below
+    else await adopt(backendId, config, s, label)
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return // picker canceled
     set(failed(e))
@@ -864,12 +887,14 @@ async function finishSignInReturn(): Promise<boolean> {
       void askOtherAccount(r) // not awaited: the app starts with the old storage while the question is open
       return false
     }
-    const marker = account === 'same' ? await startedOverMeanwhile(r.backendId, r.store) : null
+    // Signing in again to the storage in use asks nothing: that device goes on as if it had stayed signed in.
+    const inUse = (await getMeta<SavedStorage | null>('storage', null))?.backendId === r.backendId
+    const marker = account === 'same' && !inUse ? await startedOverMeanwhile(r.backendId, r.store) : null
     if (marker) {
-      void askStartedOver(r, marker) // not awaited either
+      void askStartedOver(r, marker, r.backendId) // not awaited either
       return false
     }
-    await adopt(r.backendId, r.config, r.store, r.label, account === 'same')
+    await adopt(r.backendId, r.config, r.store, r.label, account === 'same' ? r.backendId : undefined)
     return true
   } catch (e) {
     set({ signInError: describe(e) })
@@ -882,6 +907,7 @@ interface SignedIn { backendId: string; config: unknown; store: FileStore; label
 /**
  * The sign-in was for another account: going on copies this whole journal there and merges it with what is there, so ask
  * first. The new sign-in is only in memory until a yes: Cancel, Back or closing the app drops it and changes nothing.
+ * This device may have used that account earlier; when the journal there was started over since, that is the next question.
  */
 async function askOtherAccount(r: SignedIn) {
   const name = backendById(r.backendId)?.name ?? r.label
@@ -894,7 +920,11 @@ async function askOtherAccount(r: SignedIn) {
   )
   if (!yes) return
   try {
-    await adopt(r.backendId, r.config, r.store, r.label)
+    const account = accountOf(r)
+    const place = account && accountPlace(r.backendId, account)
+    const marker = place ? await startedOverMeanwhile(place, r.store) : null
+    if (place && marker) await askStartedOver(r, marker, place)
+    else await adopt(r.backendId, r.config, r.store, r.label)
   } catch (e) {
     set({ signInError: describe(e) })
   }
@@ -903,21 +933,24 @@ async function askOtherAccount(r: SignedIn) {
 /**
  * The journal was started over while this device was not connected (after Stop, or with another storage). The person may
  * have stopped to keep this copy, so they choose. Like askOtherAccount: Cancel, Back or closing the app changes nothing.
+ * `place`: where what this device knows about that storage is kept (see adopt).
  */
-async function askStartedOver(r: SignedIn, marker: ResetMarker) {
-  const name = backendById(r.backendId)?.name ?? r.label
+async function askStartedOver(r: SignedIn, marker: ResetMarker, place: string) {
+  const accounts = hasAccounts(r.backendId)
+  const name = (accounts && backendById(r.backendId)?.name) || r.label
   const answer = await choiceDialog(
     `The journal in ${name} was started over on another device (${new Date(marker.at).toLocaleString()}), and this device still has old entries.\n\n`
     + `“Clear this device” erases the old entries here, like on your other devices. Entries written or changed here since this device last synced with ${name} are kept and sent there.\n\n`
     + `“Keep everything” sends all entries on this device to ${name}, so the old journal comes back on your other devices too.\n\n`
+    + (accounts ? '' : 'If this is not the folder this device used last, don’t choose “Clear this device”: it could erase entries that were never saved in this folder.\n\n')
     + 'Nothing has been sent or erased yet. Cancel leaves it that way.',
     { confirmLabel: 'Clear this device', otherLabel: 'Keep everything', danger: true },
   )
   if (!answer) return
   try {
-    await adopt(r.backendId, r.config, r.store, r.label, answer === 'main') // 'other': as if newly connected
+    await adopt(r.backendId, r.config, r.store, r.label, answer === 'main' ? place : undefined) // 'other': as if newly connected
   } catch (e) {
-    set({ signInError: describe(e) })
+    set(accounts ? { signInError: describe(e) } : failed(e))
   }
 }
 

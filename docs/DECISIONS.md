@@ -126,3 +126,6 @@
   not only the list in storage. Why: a list lost on the way, or an id that was never sent, is then sent again. Accepted: an erased entry's id and times stay after a Start over, never its text.
 - 2026-12-24: An old version is deleted only when the app finds its time up twice, at least 24 hours apart (N7). Queued by the user; Claude's choice while building it. Why: a clock that is wrong for a moment
   then deletes nothing. 24 hours instead of "another date", because two looks around midnight are not two days. Rejected: counting the days the app was open (more to keep, and "30 days" would no longer be true).
+- 2026-12-24: A folder chosen again, and an account used again after another one, also ask about a start-over since (N8). The user agreed ("Go ahead with N8"). Claude's choices while building it: what a device knows is kept
+  per account, because with one shared "last sync" time "Clear this device" would erase entries that only the other account got; two questions one after the other instead of one long one; a folder's question can come without need,
+  and warns. Rejected: remembering which folder it was (the browser gives folders no lasting name).
