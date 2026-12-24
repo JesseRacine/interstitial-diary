@@ -73,7 +73,7 @@ export function ManualCard() {
             <li>While you type a symbol, up to six matching known names are suggested: <kbd>↑</kbd> <kbd>↓</kbd> to choose,
               <kbd>Tab</kbd> or <kbd>Enter</kbd> to accept, <kbd>Esc</kbd> to dismiss.</li>
             <li>Click a chip to search for it. The <strong>Tags</strong> tab lists them (Tags, People, Places, Restaurants) and can rename or merge
-              one, which fixes every entry at once. A person, place or restaurant has its own page, with its notes at the top (see below).</li>
+              one, which fixes every entry at once, also deleted ones you can still restore on this device. A person, place or restaurant has its own page, with its notes at the top (see below).</li>
             <li>A place you wrote with <code>~</code> that is really a restaurant: open its page and tap <strong>Make this a restaurant</strong>.
               It asks first, then rewrites <code>~name</code> as <code>$name</code> in every entry and note that mentions it. Nothing changes
               until you tap it. A restaurant&apos;s page has <strong>Make this a place</strong> for the other way round. If the other kind already has

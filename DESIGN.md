@@ -75,7 +75,7 @@ symbol (`@sarah_jones`, `~home`, `$blue_door`), so `#sarah`, `@sarah`, `~sarah` 
 Markdown files: the kind is just the symbol in the text (an older app version shows `$blue_door` as plain text; nothing is lost).
 **Place to restaurant and back:** a place's page has "Make this a restaurant" and a restaurant's page has "Make this a place"
 (build 17); either asks first and then calls `renameTag('~x', '$x')` or the reverse (the ordinary rename, which writes the
-new kind's symbol; notes move with it, event/tracking titles and deleted entries are left alone, entries are marked dirty;
+new kind's symbol; notes move with it, event/tracking titles are left alone, entries are marked dirty;
 if the name already exists in the other kind the question says so and the two merge). Only these two kinds, and only one
 name at a time; nothing is converted automatically. Dexie v3 recalculates `tags` for the entries already on a
 device without touching `dirty` or `updatedAt`, so the upgrade syncs nothing.
@@ -651,7 +651,8 @@ search bar. Results are sorted by relevance when there are keywords, otherwise n
   and the `#` title, see "Day file"), the Edit box's date field and the backup date (the browser's own formats), and the
   search words, which accept both clocks. `timeLabel` (24-hour) is for files and the date field only.
 - **Tags:** a Tags / People / Places / Restaurants switch (one tab per kind in `TAG_KINDS`, each with its count); per name the
-  entry count and last-used date; rename/merge within the kind (a person's new name may be typed as "Sara Jones",
+  entry count and last-used date; a rename also changes deleted entries that can be restored, on this device only and without a new
+  `updatedAt` (that is their deletion time) or a sync, and does not count them; rename/merge within the kind (a person's new name may be typed as "Sara Jones",
   stored `@sara_jones`; a name that already exists offers a merge). Clicking a person or place opens **its page** (kinds
   with `hasPage`; plain tags still search straight away): entry count, first and last mention, a bar per month (click a
   bar to show only that month), "Search these entries", and the entries newest first. The page lives inside the Tags view

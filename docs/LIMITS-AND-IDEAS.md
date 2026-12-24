@@ -75,6 +75,9 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   but it shows in color, in the Tags view and in search. Edit the text if that is unwanted.
 - A person or place name has no spaces (`@sarah_jones`); the app shows the underscore as a space. A tag, person and
   place of the same name (`#sarah`, `@sarah`, `~sarah`) are three different things; rename cannot change a tag's kind.
+- A tag rename changes deleted entries only on the device where it is done: the text of a deleted entry is not in the storage, so
+  restoring it on another device still brings the old tag back. Old versions ("Older version") and unfinished edits keep the old
+  tag too, and renaming an event leaves deleted entries alone.
 - Quick capture (PWA): sharing into the app works for text and links only, not photos (needs a POST share target and a
   custom service worker). A shared link such as `https://site/@name` makes a person tag from `@name`, like any text. A
   long share is cut at 2000 characters. On Android the keyboard may not rise by itself when the app opens from the icon

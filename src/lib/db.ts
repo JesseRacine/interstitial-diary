@@ -289,12 +289,21 @@ export async function purgeLocal(ids: string[], requireSynced: boolean): Promise
   })
 }
 
-/** Rename (or merge into an existing) tag across all entries. Returns how many entries changed. */
+/**
+ * Rename (or merge into an existing) tag across all entries. Returns how many entries changed, not counting deleted ones.
+ * A deleted entry gets the new name too, so restoring it does not bring the old one back. But that is not an edit: its
+ * `updatedAt` is when it was deleted, and a later one would beat an edit made after that on another device. Only this
+ * device's copy changes; nothing but the deletion itself is in the storage.
+ */
 export async function renameTag(from: string, to: string): Promise<number> {
-  const affected = (await db.entries.where('tags').equals(from).toArray()).filter((e) => !e.deleted)
-  const updated = affected.map((e) => editEntry(e, { text: replaceTag(e.text, from, to) }))
-  await db.entries.bulkPut(updated)
-  return updated.length
+  return db.transaction('rw', db.entries, async () => {
+    const affected = await db.entries.where('tags').equals(from).toArray()
+    await db.entries.bulkPut(affected.map((e) => {
+      const text = replaceTag(e.text, from, to)
+      return e.deleted ? { ...e, text, tags: extractTags(text) } : editEntry(e, { text })
+    }))
+    return affected.filter((e) => !e.deleted).length
+  })
 }
 
 /**

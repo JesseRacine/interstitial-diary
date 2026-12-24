@@ -12,7 +12,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 29 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 794 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 795 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -45,7 +45,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
       app next to the old one and renames the Windows AppData fallback folder. The user's decision; before installing,
       the old Android app must have synced or exported. Small things in the same repo, offered once and not taken up:
       the README still says "nothing in AppData". (The British spelling in `MainActivity.kt` was fixed in `be3a5c5`.)
-  - Also seen, not in the list: renaming a tag skips deleted entries, so restoring one brings the old tag back.
+  - Also seen, not in the list: renaming a tag skipped deleted entries, so restoring one brought the old tag back. **Fixed
+    2026-12-23, committed locally, not pushed** (`renameTag` in `lib/db.ts`; tests, and tried on the Tags page in the pane on
+    127.0.0.1:5173). Only on the device where the rename is done (docs/LIMITS-AND-IDEAS.md).
 - **Native apps** (repo `interstitial-diary-app`, `origin/main` = `be3a5c5`): now **build 26** (app run 50207510918,
   2026-12-17, all jobs green, so the new Kotlin and Rust compile; the bundle shows Build 26 and has `InterstitialSaver`).
   APK 10,308,287 bytes and `.exe` 6,321,152 copied to `builds\`; the `.exe` started from a scratch copy (window
@@ -175,7 +177,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **The queue of findings is done** except O2 and the app rebuild below. Next: ask the user what they want (the older list below, or a push).
+  - **The queue of findings is done** except O2 and the app rebuild below. Next: ask the user what they want (the older list below, "Smaller, also seen" in the findings doc, or a push).
   - **O2** is the user's one-minute check on the Pixel (Android Back twice while typing, then the same while editing an
     entry; is the text still there?).
   - **App rebuild, after check 55 passes** (Claude's advice, so the apps don't get the checksum before the real Dropbox has
@@ -189,7 +191,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   2. **Fix 10:** on hold: the user chose "leave it for later" (2026-12-17). Their app id edits stay uncommitted in the
      app repo; commit around them (stage with the committed package line / app id, as for `be3a5c5`). Don't raise it
      again unless the user does.
-  3. Proposed, after the review: the tag rename that skips deleted entries (above), the update-banner test, the separate
+  3. Proposed, after the review: the update-banner test, the separate
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
@@ -371,3 +373,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: O3 fixed and committed locally: text first, then photos (the user's choice). Next in the queue: O4.
 - 2026-12-23: the user chose to go on without pushing. O4 tested: restored files come back; one rare problem recorded, the user decides.
 - 2026-12-23: that problem fixed and committed locally (the user's choice): old start-over markers are ignored. O3, O4 and this wait for build 30.
+- 2026-12-23: tag rename fixed and committed locally: it reaches deleted entries too, without touching their deletion time.

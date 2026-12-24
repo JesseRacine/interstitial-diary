@@ -28,7 +28,8 @@ Sync and merge code can lose people's journal entries. A data-loss bug already h
    backend-specific logic in `sync.ts`. To carry photos it implements `readBlob`/`writeBlob`/`hasBlob` (and `removeBlob` for the cleanup).
 4. **The Markdown file format is a public contract.** Users edit the files by hand and older files must keep parsing: changes need
    backward-compatible parsing and tests.
-5. **Every edit/delete bumps `updatedAt` (use `nextStamp` in `db.ts`) and sets `dirty: 1`.** Deletes are soft (`deleted: 1`) so they
+5. **Every edit/delete bumps `updatedAt` (use `nextStamp` in `db.ts`) and sets `dirty: 1`.** One exception: a tag rename changes a
+   deleted entry's text without either (`renameTag`), because its stamp is the deletion time. Deletes are soft (`deleted: 1`) so they
    sync as tombstones; only "Delete permanently" scrubs the text, and it never removes the tombstone (DESIGN.md "Delete
    permanently"). `withDerived` must carry every core field (`images`, `purged` included).
 6. **Do not treat an entry missing from a file as deleted.** Deliberate (DESIGN.md, "Sync rules").

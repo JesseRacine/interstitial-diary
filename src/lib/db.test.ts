@@ -91,7 +91,7 @@ describe('db with images', () => {
     await m.db.entries.bulkPut(rows)
     const before = new Map((await m.db.entries.toArray()).map((e) => [e.id, e.updatedAt]))
 
-    expect(await m.renameTag('~blue_door', '$blue_door')).toBe(4) // m1, m2, m3, m5; the deleted m6 is left alone
+    expect(await m.renameTag('~blue_door', '$blue_door')).toBe(4) // m1, m2, m3, m5; the deleted m6 changes too but is not counted
     const get = async (id: string) => (await m.db.entries.get(id))!
 
     expect((await get('m1')).text).toBe('Dinner at $blue_door with @sam #food')
@@ -102,7 +102,7 @@ describe('db with images', () => {
     expect((await get('m4')).text).toBe('Near ~blue_door_two and ~blue_doors, not the same place')
     expect((await get('m5')).text).toBe('Already $blue_door and $blue_door')
     expect((await get('m5')).tags).toEqual(['$blue_door'])
-    expect((await get('m6')).text).toBe('Old visit ~blue_door')
+    expect((await get('m6')).text).toBe('Old visit $blue_door')
 
     for (const id of ['m1', 'm2', 'm3', 'm5']) {
       const e = await get(id)
@@ -237,6 +237,18 @@ describe('db with images', () => {
     const got = await m.db.entries.get(e!.id)
     expect(got?.text).toBe('note #job')
     expect(got?.images).toEqual([IMG_A])
+  })
+
+  it('renameTag reaches a deleted entry, so restoring it does not bring the old tag back; its deletion stays as it was', async () => {
+    const e = await m.addEntry('note #errand', [IMG_A])
+    await m.deleteEntry(e!.id)
+    await m.db.entries.update(e!.id, { dirty: 0 }) // the deletion was synced
+    const deleted = (await m.db.entries.get(e!.id))!
+    expect(await m.renameTag('errand', 'chore')).toBe(0) // no entry the person can see
+    // Only the text here: a later stamp would beat an edit made on another device after the deletion.
+    expect(await m.db.entries.get(e!.id)).toEqual({ ...deleted, text: 'note #chore', tags: ['chore'] })
+    await m.restoreEntry(e!.id)
+    expect(await m.db.entries.get(e!.id)).toMatchObject({ deleted: 0, dirty: 1, text: 'note #chore', images: [IMG_A] })
   })
 
   it('deleteEntry keeps images on the tombstone', async () => {
