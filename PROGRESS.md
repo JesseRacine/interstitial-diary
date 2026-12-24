@@ -143,7 +143,16 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     (2026-12-23, "proceed with more fixes"), so don't offer it again until the user asks or the next push (app repo,
     `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 51 below can be done on the
     website now; in the Android app and the `.exe` only after that rebuild.
-  - **R5 A different Dropbox account is not noticed: next up, not started** (`accountId` saved, never compared). Decide: ask first.
+  - **R5 A different Dropbox account is not noticed: next up, not started.** The user starts it in a new session (2026-12-23).
+    Signing in with another account uploads the whole journal there and merges it with what is there. Start: read R5 in the
+    findings doc, then `finishSignInReturn` and `adopt` in `src/storage/manager.ts` (every sign-in, also "Sign in again",
+    ends there), `resumeSetup` in `backends/dropbox.ts` (saves `accountId`; '' when Dropbox sent none) and `storage/resume.ts`.
+    At that moment the old config is still in `meta` under `storage`, so the two ids can be compared before `adopt` writes
+    anything. **Disconnect deletes that config**, so an account chosen after Disconnect cannot be compared unless the last id is
+    kept somewhere: part of the question. **Ask first** (not decided): what to do when the account differs (proposed: stop
+    before anything syncs and ask, "Use this account" or go back to the old storage), and whether it should also notice after
+    Disconnect. An unknown id on either side must not block a sign-in. Tests: `src/storage/manager.test.ts` (its fake "cloud"
+    module keeps an `account` and signs in by redirect) and `backends/dropbox.test.ts`.
   - **R6 A device that must sign in again undoes Start over** and revives entries whose deletion it never heard of.
   - **R7 A damaged day file is taken for a hand edit** (no damage check). Decide whether a guard is wanted.
   - **Investigate:** O1 can Dropbox show a half-written upload (read its docs); O2 Android Back twice while typing
@@ -308,3 +317,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: Session wrapped up (R3 done, build 27 live; the app rebuild declined for now). The user starts R4 in a new session.
 - 2026-12-23: R4 done and committed locally (`add3bbc`): the wrong-clock limit is written down, and a notice warns about it with
   Dropbox (the user's choice). Next in the queue: R5 (a different Dropbox account; ask first).
+- 2026-12-23: Session wrapped up (R4 done, `add3bbc`; not pushed, build 28 would be next). The user starts R5 in a new session.
