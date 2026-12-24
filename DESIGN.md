@@ -426,7 +426,8 @@ the photos are still sent, so a day file that keeps failing does not strand them
 2. **Push** (`pushImages`): every
    original this device holds is written to each `<year>/images/` folder whose live entries use it, plus
    `.thumbs/<hash>.webp`. `writeBlob` never overwrites: the same size is accepted, a different file with that name is
-   an error. Paths confirmed in storage are remembered per module (`images:<backendId>` in `meta`), so a quiet sync
+   an error for an original. A thumbnail that is already there counts as done whatever its size, unless it is empty (two devices can make
+   different ones of one photo). Paths confirmed in storage are remembered per module (`images:<backendId>` in `meta`), so a quiet sync
    touches no image files. An original is marked `onRemote: 1` once every year copy it needs is confirmed. One without
    the mark (`ImageLocal.unsaved`) is always looked for, even if its paths were confirmed earlier (attached again after
    the cache dropped it, or found missing before a drop). Choosing a new storage resets that list and every

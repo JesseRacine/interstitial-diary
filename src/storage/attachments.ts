@@ -66,6 +66,12 @@ async function wantedFiles(local: ImageLocal, erased?: ReadonlySet<string>): Pro
 }
 
 /**
+ * Whether a thumbnail could not be written because there is one already. Two devices can make different ones of the same photo,
+ * and either will do. An empty file is none: the folder module can leave one behind when the app is closed while writing.
+ */
+const hasOtherThumb = (e: unknown) => e instanceof BlobCollisionError && e.existing > 0
+
+/**
  * Write missing images to storage, one file at a time. A failure is counted and retried on the next sync; it never
  * throws for a single file. Returns the updated set of confirmed paths (save it per storage module).
  *
@@ -105,6 +111,10 @@ export async function pushImages(
       }
       done.add(job.path)
     } catch (e) {
+      if (job.kind === 'thumb' && hasOtherThumb(e)) {
+        done.add(job.path)
+        continue
+      }
       if (job.kind === 'original') originalFailed.add(job.hash)
       report.pending++
       report.errors.push(e instanceof Error ? e.message : String(e))
@@ -215,7 +225,8 @@ export async function pullImages(
       await store.writeBlob(path, t.thumb)
       done.add(path)
     } catch (e) {
-      fail(e) // the local thumbnail is kept; pushImages writes it on a later sync
+      if (hasOtherThumb(e)) done.add(path) // another device was first
+      else fail(e) // the local thumbnail is kept; pushImages writes it on a later sync
     }
   }
   return { confirmed: done, report }

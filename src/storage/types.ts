@@ -72,9 +72,12 @@ export type RemovableBlobStore = BlobStore & Required<Pick<FileStore, 'removeBlo
 export const supportsBlobRemoval = (s: FileStore): s is RemovableBlobStore => supportsBlobs(s) && !!s.removeBlob
 
 export class BlobCollisionError extends Error {
+  /** Size of the file that is there. */
+  readonly existing: number
   constructor(path: string, existing: number, incoming: number) {
     super(`${path} already exists with different content (${existing} bytes, new file ${incoming} bytes); left as it was`)
     this.name = 'BlobCollisionError'
+    this.existing = existing
   }
 }
 

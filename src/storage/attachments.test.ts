@@ -259,6 +259,45 @@ describe('pushing images to storage', () => {
     expect(store.files.has('2026/2026-11-08.md')).toBe(true)
   })
 
+  // Browsers don't all make the same thumbnail of a photo, and each device makes its own when the photo is added on both.
+  describe('a thumbnail of another size, made by another device', () => {
+    const THUMB = '.thumbs/aaaaaaaaaaaaaaaa.webp'
+    const withPhoto = (thumbs: Record<string, Blob> = { [A.hash]: bytes(4) }) =>
+      device([makeEntry('photo', at(2026, 8, 9), 'x', [A])], { [A.hash]: bytes(10) }, thumbs)
+
+    it('is fine: it stays, there is no error, and it is not looked at again', async () => {
+      const store = memoryStore()
+      const theirs = bytes(3)
+      await withPhoto({ [A.hash]: theirs }).sync(store)
+      const d = withPhoto()
+      expect((await d.sync(store)).images).toEqual({ written: 0, pending: 0, errors: [] })
+      expect(store.blobs.get(THUMB)).toBe(theirs)
+      expect(d.onRemote.has(A.hash)).toBe(true)
+      store.hasBlob = async () => { throw new Error('asked again') }
+      expect((await d.sync(store)).images?.errors).toEqual([])
+    })
+
+    it.each([['sent', undefined], ['made again', {}]])('is fine too when it arrives just before this one is %s', async (_what, thumbs) => {
+      const store = memoryStore()
+      const theirs = bytes(3)
+      const writeBlob = store.writeBlob.bind(store)
+      store.writeBlob = async (p, b) => { if (p === THUMB) store.blobs.set(THUMB, theirs); return writeBlob(p, b) }
+      const r = await withPhoto(thumbs).sync(store)
+      expect(r.images).toMatchObject({ pending: 0, errors: [] })
+      expect(r.pulled).toMatchObject({ failed: 0, errors: [] })
+      expect(r.confirmed.has(THUMB)).toBe(true)
+      expect(store.blobs.get(THUMB)).toBe(theirs)
+    })
+
+    it('an empty file is not a thumbnail: still an error', async () => {
+      const store = memoryStore()
+      store.blobs.set(THUMB, bytes(0))
+      const r = await withPhoto().sync(store)
+      expect(r.images?.errors[0]).toMatch(/different content/)
+      expect(r.confirmed.has(THUMB)).toBe(false)
+    })
+  })
+
   it('writeBlob itself refuses to overwrite a different file', async () => {
     const store = memoryStore()
     await store.writeBlob('x.jpg', bytes(5))
