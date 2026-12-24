@@ -13,8 +13,14 @@ import { EntryText } from './text'
 /**
  * The Notes at the top of a person's or place's page (see lib/notes.ts): facts that do not belong to a day, newest first,
  * with no date. Each note is an ordinary entry written `=@sam_jones fact`; this section only ever shows and edits the fact,
- * and writes the marker itself. What is typed in a new note is kept until it is saved or canceled (lib/newNotes.ts). Add note, Edit and Delete are ordinary entry changes, so they sync like any other.
+ * and writes the marker itself. What is typed in a new note is kept until it is saved or canceled (lib/newNotes.ts).
+ * Add note, Edit and Delete are ordinary entry changes, so they sync like any other.
+ *
+ * Many notes start folded under one line ("3 notes"), so the entries below are not pushed away. A note with an unfinished
+ * edit shows even then: "Go to it" (UnfinishedEdits.tsx) leads here.
  */
+const FOLD_FROM = 3
+
 export function NotesSection({ tag, notes, onTag, onOpenImage }: {
   tag: string // stored key, `@sam_jones` or `~blue_door`
   notes: Note[]
@@ -22,6 +28,9 @@ export function NotesSection({ tag, notes, onTag, onOpenImage }: {
   onOpenImage?: (entryId: string, index: number) => void
 }) {
   const [adding, setAdding] = useState(false)
+  const [folded, setFolded] = useState(notes.length >= FOLD_FROM) // decided once, so nothing folds or opens by itself later
+  const edited = useSyncExternalStore(subscribe, () => notes.filter((n) => hasEdit(n.id)).map((n) => n.id).join()).split(',')
+  const shown = folded ? notes.filter((n) => edited.includes(n.id)) : notes
   const name = displayName(tag)
   const unfinished = useSyncExternalStore(subscribe, () => hasEdit(newNoteId(tag)))
   useEffect(() => (adding ? markOpen(newNoteId(tag)) : undefined), [adding, tag])
@@ -33,19 +42,26 @@ export function NotesSection({ tag, notes, onTag, onOpenImage }: {
   return (
     <section className="notes" aria-label={`Notes about ${name}`}>
       <div className="notes-head">
-        <h3>Notes</h3>
+        <h3>
+          {notes.length === 0 ? 'Notes' : (
+            <button type="button" className="notes-toggle" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+              <span aria-hidden="true">📝</span> {notes.length} {notes.length === 1 ? 'note' : 'notes'} <span aria-hidden="true">{folded ? '▸' : '▾'}</span>
+            </button>
+          )}
+        </h3>
         {!adding && <button type="button" onClick={() => setAdding(true)}>{unfinished ? 'Continue note' : '+ Add note'}</button>}
       </div>
       {adding && (
         <NoteEditor initial={readNewNote(tag)} onText={(text) => keepNewNote(tag, text)} label={`New note about ${name}`} saveLabel="Save note"
-          onSave={async (text) => { await addEntry(noteText(tag, text)); endAdding(); return null }}
+          onSave={async (text) => { await addEntry(noteText(tag, text)); endAdding(); setFolded(false); return null }}
           onCancel={endAdding} />
       )}
-      {notes.length === 0 && !adding ? (
+      {notes.length === 0 && !adding && (
         <p className="muted notes-empty">No notes yet. A note is a fact about {name} that does not belong to a day.</p>
-      ) : (
+      )}
+      {shown.length > 0 && (
         <ul className="note-list">
-          {notes.map((n) => <NoteItem key={n.id} note={n} onTag={onTag} onOpenImage={onOpenImage} />)}
+          {shown.map((n) => <NoteItem key={n.id} note={n} onTag={onTag} onOpenImage={onOpenImage} />)}
         </ul>
       )}
     </section>

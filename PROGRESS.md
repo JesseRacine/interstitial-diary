@@ -182,6 +182,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   restart: "Continue note" on the page and a notice above the search (`lib/newNotes.ts`; DESIGN.md "Unfinished edits"). Tried in the pane
   on 127.0.0.1:5173 (tab change, reload, place made a restaurant with the box open, last entry deleted, save, cancel, discard; phone width
   dark, desktop light); not in the native apps.
+- **Notes fold under one line, 2026-12-23, committed locally, not pushed** (build 31 would be next). "📝 3 notes ▸" on a person's or place's
+  page, folded at the start with 3 or more (`NotesSection.tsx`; DESIGN.md "Notes on people, places and restaurants"). Tried in the pane on
+  127.0.0.1:5173 (phone width dark, desktop light); no component tests in this repo.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
@@ -203,6 +206,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **59 Folded notes** (after build 31 is pushed): open a person with 3 or more notes. They should be behind one line, "📝 3 notes ▸";
+    a tap opens them, another folds them. With 1 or 2 notes they are open.
   - **58 Unsaved note** (build 30): on a person's page tap "+ Add note", type something, and go to Journal without saving.
     A notice should show the note; "Go to it", then "Continue note" should bring the text back. Also after closing and opening the app.
   - **57 Photo hasn't arrived** (build 30; only if it comes up): if a photo from the other device is still missing after
@@ -390,3 +395,4 @@ _Append only, newest at the bottom, one or two lines each._
   the tag rename and this wait for build 30.
 - 2026-12-23: unsaved new notes ("+ Add note") are kept, built and committed locally (`lib/newNotes.ts`). Waits for build 30 too.
 - 2026-12-23: pushed as build 30 on the user's request (`fc601ac`, deploy run 51495611813 green). Next: check 55 with 56, then ask about the app rebuild.
+- 2026-12-23: notes on a person's or place's page fold under one line, committed locally. The app rebuild waits for the user's photo check (55, 56).

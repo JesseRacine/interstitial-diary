@@ -167,6 +167,8 @@ ordinary entry, so sync, export, delete and Restore are the entry's own. Only pe
   *about* that name, not mentions).
 - **Page:** `NotesSection` at the top of a person's or place's page: newest first, no dates, the fact only (the marker is
   never shown or typed there), **+ Add note**, Edit (the fact; saved as `noteText(key, fact)`) and Delete (soft delete).
+  The heading is a button, "📝 3 notes ▸", that folds and opens the list. With **3 or more notes** the page opens folded (`FOLD_FROM`);
+  not remembered. A note with an unfinished edit shows even when folded, and saving a new note opens the list.
 - **Note form** (📝 Note next to Track; off while photos are attached, the Photo button hides): "Note about" suggests people
   places and restaurants (`noteTargetSuggestions`: by the start of the name or of a shown word, most used first; `@`/`~`/`$`
   typed keeps to that kind), and the box becomes the fact. `resolveNoteTarget`: a known name by name, shown name or token; a new name

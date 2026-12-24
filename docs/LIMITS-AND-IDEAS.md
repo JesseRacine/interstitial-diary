@@ -129,8 +129,6 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   tracked item in search results' highlight and in the week review.
 - Phone writing, if typing mode and the big edit box are not enough one day: step 2, a full-screen writing sheet for
   new entries and edits (the user preferred step 1 first and was happy with it, 2026-11-19).
-- Notes on a person's or place's page look cluttered sitting right above the entry stream (the user, 2026-12-01; visual only, not
-  a data problem). Options: collapse the notes under one line ("📝 3 notes ▸", open by default when there are one or two); two
-  tabs "Entries | Notes (3)"; or a shaded, smaller card. Not started. Also noted the same day: photos on notes (the forms are text
-  only today; see DESIGN.md "Notes on people, places and restaurants").
+- Photos on notes (the user, 2026-12-01): the forms are text only today; see DESIGN.md "Notes on people, places and restaurants".
+  (Noted the same day: notes look cluttered above the entries. Done 2026-12-23: they fold under one line.)
 - Small polish: one ~500 kB JS chunk (Vite warns); code-splitting would shrink the first load.
