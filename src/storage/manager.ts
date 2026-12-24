@@ -221,6 +221,42 @@ async function syncAfterOthers() {
   await syncNow({ force: true })
 }
 
+/** A store that this window has let go of was asked for something: see `whileOurs`. */
+class LetGoError extends Error {
+  constructor() { super('This storage is no longer in use here.') }
+}
+
+/**
+ * The store as one sync pass gets it: the same files, but every request is refused once this window has let go of the store
+ * (Stop, or another storage opened in its place), and an answer that comes back after that is not handed on. So a sync
+ * that is in the middle of its day files or photos ends there, instead of sending the rest (N9). A request already on its
+ * way can't be called back. What a store can't do (photos, removing them, removeAll) stays missing here too.
+ */
+function whileOurs(real: FileStore): FileStore {
+  const check = () => { if (store !== real) throw new LetGoError() }
+  const ask = async <T>(request: () => Promise<T>): Promise<T> => {
+    check()
+    const answer = await request()
+    check()
+    return answer
+  }
+  const guarded: FileStore = {
+    list: () => ask(() => real.list()),
+    read: (p) => ask(() => real.read(p)),
+    write: (p, c) => ask(() => real.write(p, c)),
+    remove: (p) => ask(() => real.remove(p)),
+  }
+  // Looked up at each call, like the four above: the methods of a store may be replaced while it is open (tests do).
+  if (real.readBlob) guarded.readBlob = (p) => ask(() => real.readBlob!(p))
+  if (real.writeBlob) guarded.writeBlob = (p, b) => ask(() => real.writeBlob!(p, b))
+  if (real.hasBlob) guarded.hasBlob = (p) => ask(() => real.hasBlob!(p))
+  if (real.removeBlob) guarded.removeBlob = (p) => ask(() => real.removeBlob!(p))
+  if (real.removeAll) guarded.removeAll = () => ask(() => real.removeAll!())
+  if (real.changes) guarded.changes = real.changes // only asks, and must never throw
+  if (real.clockOff) guarded.clockOff = () => real.clockOff!()
+  return guarded
+}
+
 /**
  * Sync with the storage. Usually a full sync, but when nothing here is waiting and the storage can cheaply say that
  * nothing changed there, it stops after that one question. `force` always does the full sync (the "Save now" button,
@@ -241,6 +277,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
       const current: FileStore | null = store
       const id = state.backendId
       if (!current || !id) break
+      const ours = whileOurs(current) // what the sync itself works with: it refuses as soon as Stop is pressed
       set({ status: 'syncing', activity: wait ? 'Waiting for another window' : 'Starting' })
       let turn: Turn | null = null
       try {
@@ -266,7 +303,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         if (store !== current) { set({ activity: null }); break } // disconnected while waiting
         if (changedMeanwhile) { again = true; continue } // in the other window: see above
         const mark = current.changes ? await current.changes.bookmark() : null // before reading anything, so a change made during this sync still shows up next time
-        await waitForStartOver(id, current) // the note first, then the marker: see eraseStorage
+        await waitForStartOver(id, ours) // the note first, then the marker: see eraseStorage
         await followStartOver(id, current, turn.whole) // before reading the sync state: clearing resets it
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: send nothing more
         const prev = await getMeta<SyncState>(syncKey(id), emptySyncState())
@@ -282,7 +319,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         }
         if (!turn.whole) {
           // What touches more than the text (photos to look for or remove) could undo what the other window is doing now.
-          const r = await syncOnce(dexieLocal, current, prev, needWholeTurn, needWholeTurn)
+          const r = await syncOnce(dexieLocal, ours, prev, needWholeTurn, needWholeTurn)
           await saveText(r.state)
           if (store !== current) { set({ activity: null }); break }
           bookmark = null // the photos of what just arrived are not here yet
@@ -291,9 +328,9 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
           continue
         }
         const confirmed = new Set(await getMeta<string[]>(imagesKey(id), []))
-        const r = await syncAll(dexieLocal, imagesFor(id), current, prev, confirmed, (activity) => set({ activity }), saveText, async () => {
-          await waitForStartOver(id, current)
-          if (resetAction(await readSeen(id), await readMarker(current), true) === 'clear') throw new StartedOverError()
+        const r = await syncAll(dexieLocal, imagesFor(id), ours, prev, confirmed, (activity) => set({ activity }), saveText, async () => {
+          await waitForStartOver(id, ours)
+          if (resetAction(await readSeen(id), await readMarker(ours), true) === 'clear') throw new StartedOverError()
         }, turn.textDone)
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: its result is nobody's
         await setMeta(imagesKey(id), [...r.confirmed])

@@ -15,7 +15,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 33 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 988 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 990 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-24** (both repos, build 32; C1 to C9 are fixed since): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
 - **C9 fixed, 2026-12-24, app repo `510b13e`, pushed, in the build 33 apps.** When closing an export file fails in the Android app, `finish()` in
@@ -349,9 +349,15 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   device is stopped, answers the question, and no longer takes a start-over that broke off right after the emptying for a finished one (seed 1798142133). In the pane on 127.0.0.1:5173, with a throwaway folder inside the browser in
   place of the folder picker: the question came, nothing was sent before the answer, "Clear this device" kept and saved only the new entry. The account half was only tested with a fake sign-in. Not tried with real Dropbox,
   a real folder, on two real devices or in the native apps.
+- **N9 fixed, 2026-12-24, not pushed** (990 tests). Stop pressed while a sync is writing day files or sending photos ends it there: the sync gets the store through `whileOurs`
+  (`storage/manager.ts`), which refuses every request once this window has let go of it (DESIGN.md "Start over", last lines). Nothing of that sync is saved as sent: the entries stay
+  unsent and no photo counts as stored. Two failing-then-passing tests (day files, photos), mutation-checked. `npm run simulate`: 2,000 runs, 1 failed, seed 1798143810, the same
+  message as the known seed 1798137478, and it fails the same way without this change. Not looked at in the pane (nothing on screen changed); not tried with real Dropbox, on a
+  device or in the native apps. What is left: the one file or photo being sent at that moment can still arrive (docs/LIMITS-AND-IDEAS.md). Another storage chosen during a sync
+  still waits for that sync to finish, as before.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **1. Fix what the sync interview found. Start here with N9** (all queued by the user, 2026-12-24; N1 to N8 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
+  **1. Fix what the sync interview found. Start here with item 11, the small messages** (all queued by the user, 2026-12-24; N1 to N9 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
      Failing tests, same ids: [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt) (its top says how to run them; move each into the real test file with its fix). The approaches are Claude's
      recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
      Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
@@ -359,7 +365,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      6. **N4: done, both parts, not pushed** (see Current state).
         - Still open, not looked into: simulation seed 1798137478, `.thumbs/0000000000000002.webp was deleted for good, but is still in storage`. From the steps it looks like two entries had the photo: one was
           erased, and the other lost the photo later. Then the photo may have left the erase list because the other entry still used it (a guess: `erasePhotos` drops such photos from the list). Not caused by N1
-          (build 33's code fails it too); still fails after N3, N4, N5, N7 and N8 (the same message). Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so one that
+          (build 33's code fails it too); still fails after N3, N4, N5, N7, N8 and N9 (the same message). A second seed with the same message: 1798143810 (found with N9, fails without it too). Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so one that
           passes does not mean it is fixed.
         - Proposed, small: `npm run simulate` took 102 seconds with its 8 parts of 250. The same 2,000 runs as 16 parts of 125 took 43 to 58 seconds on this PC (5 runs; 32 threads, 15 GB in WSL). `SIZE` in `scripts/simulate.mjs`.
           Also proposed: a time limit for each part there. A seed that hangs (2026-12-24, a mistake in the simulation) now holds up the whole run for ever and is not named.
@@ -367,12 +373,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      7. **N6: done, not pushed** (see Current state).
      8. **N7: done, not pushed** (see Current state).
      9. **N8: done, not pushed** (see Current state).
-     10. **N9 (start here)** Stop does not end a sync that is already sending. Give the sync a store that refuses once the window has let go of it (`syncNow`).
-        Start with test N9 in the `-tests.txt` (move it to `manager.test.ts`): it holds the first day file's write, presses Stop, and expects no other write after it. `syncNow` (`storage/manager.ts`) only looks at
-        `store !== current` between steps, while `syncOnce` and `pushImages` go on by themselves. Proposed: wrap `current` once per pass so that every call throws when `store !== current`; the `catch` there already
-        treats an error after Stop as nobody's. Keep the optional methods optional in the wrapper (`supportsBlobs`, `changes`, `clockOff`, `removeAll`). A request already on its way can't be called back: say so in DESIGN.md
-        "Start over" (last lines). Check that the sync state is not saved as if all was sent. The same holds for a storage chosen in place of another; another *window* is a known limit (docs/LIMITS-AND-IDEAS.md).
-     11. **Small, together:** a message when saving or deleting an entry fails (`saveNow` in `Capture.tsx`, Delete in `EntryItem.tsx`) and when the unsaved entry can't be kept (`lib/draft.ts`); a line when this device's own
+     10. **N9: done, not pushed** (see Current state).
+     11. **Small, together (start here):** a message when saving or deleting an entry fails (`saveNow` in `Capture.tsx`, Delete in `EntryItem.tsx`) and when the unsaved entry can't be kept (`lib/draft.ts`); a line when this device's own
          Start over broke off.
      12. **Words only:** N10 (the question about another account says that going back does not separate the journals); the Manual: the website and the web app installed from the same browser share one journal, a lost phone,
          the way back from a wrong account, how to put an export back; the Dropbox hint in `DeletedEntriesCard.tsx` (version history, not only "Deleted files").
@@ -657,3 +659,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: N7 fixed (a wrong date for a moment no longer deletes the older versions). 980 tests pass, not pushed. Next: N8.
 - 2026-12-24: N8 fixed (a start-over is asked about for a folder chosen again and for an account used earlier). 988 tests pass, not pushed. Next: N9.
 - 2026-12-24: Session wrapped up (N7 and N8 fixed, 988 tests pass; nothing pushed since build 33, a push would be build 34). Next: N9, its starting point is under Next steps.
+- 2026-12-24: N9 fixed (Stop ends a sync that is already sending). 990 tests pass, not pushed. Next: the small messages (item 11).

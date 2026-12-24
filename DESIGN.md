@@ -593,7 +593,9 @@ opens a storage without a sign-in, also when that one is still in use. A folder 
 question warns against "Clear this device" when it is not the folder used last. For accounts, `replaceSaved` keeps what this device knows about the one it leaves
 apart from the others (`lastSync:`, `reset:` and `resets:` with `<id>#<account>`). Back in that account, the question about a different account comes first, then the one about
 the start-over; "Clear this device" keeps what that account never got, also when the other one has it.
-Stop pressed during a sync ends it before it clears or sends anything more.
+Stop pressed during a sync ends it before it clears or sends anything more: the sync works with the store through `whileOurs` (`manager.ts`), which refuses every
+request once this window has let go of the store, also in the middle of the day files or the photos (N9, 2026-12-24). The one request already on its way can't be called
+back, so that one file or photo may still arrive; nothing of that sync is saved as sent. Another storage chosen while a sync runs waits until that sync is done.
 Limits: an old entry with an unsent change comes back on every device; its photos do not if only the storage had
 the full copies; a device still running an older version uploads its old copy (open the app on every
 device first); "Folder on this computer" can't reach other copies of that folder's files in other sync apps' history.

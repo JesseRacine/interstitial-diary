@@ -2281,6 +2281,60 @@ describe('manager: choosing another storage while a sync is running', () => {
     expect(m.storageState()).toMatchObject({ backendId: null, status: 'off', activity: null, lastSync: null })
     expect(await dbm.getMeta('lastSync:local', null)).toBe(before) // its result is not saved either
   })
+
+  /** Holds the first call of `method` until `release()`, and notes the path of every call that starts after `stop()`. */
+  function holdFirst(store: MemStore, method: 'write' | 'writeBlob') {
+    const real = store[method].bind(store) as (p: string, c: never) => Promise<unknown>
+    let release = () => {}
+    let arrived = () => {}
+    const gate = new Promise<void>((r) => { release = r })
+    const reached = new Promise<void>((r) => { arrived = r })
+    const after: string[] = []
+    let stopped = false
+    store[method] = (async (p: string, c: never) => { if (stopped) after.push(p); arrived(); await gate; return real(p, c) }) as never
+    return { release, reached, after, stop: () => { stopped = true } }
+  }
+  async function connectedCloud() {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'cloud', config: { account: 'A' }, connectedAt: 1 })
+    await load()
+    await m.initStorage()
+    await m.syncNow({ force: true })
+    return h.stores['cloud:A']
+  }
+
+  it('Stop while the day files are being written: no other file is written after it, and nothing counts as sent (N9)', async () => {
+    const store = await connectedCloud()
+    await dbm.db.entries.bulkPut([makeEntry('first day', DAY, 'e1'), makeEntry('second day', DAY + 86_400_000, 'e2')])
+    const hold = holdFirst(store, 'write')
+    const syncing = m.syncNow({ force: true })
+    await hold.reached
+    await m.disconnect()
+    hold.stop()
+    hold.release()
+    await syncing
+    expect(hold.after).toEqual([])
+    expect(m.storageState()).toMatchObject({ backendId: null, status: 'off', activity: null })
+    expect((await dbm.db.entries.toArray()).map((e) => e.dirty)).toEqual([1, 1]) // still to be sent, wherever they go next
+    expect(await revsOf('cloud')).toEqual([])
+  })
+
+  it('Stop while photos are being sent: no other photo is sent after it (N9)', async () => {
+    const store = await connectedCloud()
+    const photos = ['a', 'b', 'c'].map((c) => ({ ...PHOTO, hash: c.repeat(16) }))
+    await dbm.db.entries.put(makeEntry('photos', DAY, 'e1', photos))
+    for (const p of photos) await dbm.db.blobs.put({ hash: p.hash, blob: new Blob([p.hash]), mime: 'image/jpeg', size: 16, onRemote: 0, addedAt: 1 })
+    const hold = holdFirst(store, 'writeBlob')
+    const syncing = m.syncNow({ force: true })
+    await hold.reached
+    await m.disconnect()
+    hold.stop()
+    hold.release()
+    await syncing
+    expect(hold.after).toEqual([])
+    expect((await dbm.db.blobs.toArray()).map((b) => b.onRemote)).toEqual([0, 0, 0]) // none counts as stored
+    expect(m.storageState()).toMatchObject({ backendId: null, status: 'off', activity: null })
+  })
 })
 
 describe('manager: two windows of one device', () => {

@@ -72,6 +72,7 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.
 - Two windows open: choosing a storage, Start over and the photo cleanup wait until the other window has sent its photos. A folder
   that stops answering in one window holds up the other one too, until that window is closed.
+- Stop during a sync ends it at once (N9, 2026-12-24), but the one file or photo that was being sent at that moment can still arrive in the storage.
 - Two windows open: Stop in one does not break off a sync the other is in the middle of (its photos too), and the other one's
   badge changes only at its next sync or when it comes back into view.
 - An entry written while a photo is being sent waits until that photo is done or given up (one sync at a time), or until the app is

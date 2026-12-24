@@ -1,6 +1,6 @@
 # Sync interview: findings (2026-12-24, build 33)
 
-_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 to N8 and N11 are fixed; the rest is not yet. The
+_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 to N9 and N11 are fixed; the rest is not yet. The
 interview before this one: [DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)._
 
 **How it was found:** two agents without the code played users (an unlucky traveler, a careful PC user who erases things) and
@@ -109,6 +109,7 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
 - **Known in part:** LIMITS-AND-IDEAS.md says this for *another* window.
 - **Evidence:** `syncNow` looks only between steps; `syncOnce` and `pushImages` don't. Test N9.
 - **Fix idea, small:** hand the sync a store that refuses every call once this window has let go of it.
+- **Fixed 2026-12-24** with that idea (`whileOurs` in `storage/manager.ts`; DESIGN.md "Start over", last lines). The one request already on its way still arrives. Test N9 passes now; its copies are in `manager.test.ts`.
 
 ### N10. Deletions made in another account travel back to your own
 - **What:** after "Use this account" with someone else's Dropbox, the two journals are one. If they then delete your entries there while this device is connected, and you go back to your
