@@ -87,6 +87,9 @@ const nextStamp = (prev: number) => Math.max(Date.now(), prev + 1)
 const editEntry = (e: Entry, changes: Partial<Pick<Entry, 'text' | 'images'>>): Entry =>
   withDerived({ ...e, ...changes, fileDay: e.prevDay ? undefined : homeDay(e), updatedAt: nextStamp(e.updatedAt), dirty: 1 })
 
+// Everything below that changes an entry reads and writes it in one transaction: a sync (applySynced) that lands in between
+// would have its version overwritten without anyone knowing. (updateEntry relies on saveEdit's transaction.)
+
 /**
  * Text is required; images are optional. `at` (catch-up, see catchUp.ts) writes the entry at an earlier time instead of
  * now; a time in the future (or not a time) saves nothing. Such an entry's `updatedAt` is still now: it was written now.
@@ -102,9 +105,11 @@ export async function addEntry(text: string, images: ImageRef[] = [], at?: numbe
 }
 
 export async function updateEntryText(id: string, text: string): Promise<void> {
-  const e = await db.entries.get(id)
-  if (!e) return
-  await db.entries.put(editEntry(e, { text: text.trim() }))
+  return db.transaction('rw', db.entries, async () => {
+    const e = await db.entries.get(id)
+    if (!e) return
+    await db.entries.put(editEntry(e, { text: text.trim() }))
+  })
 }
 
 /**
@@ -187,16 +192,20 @@ export async function saveEditAsNew(edit: OpenEdit): Promise<Entry | null> {
 
 /** Replace an entry's images (add, remove or reorder). */
 export async function setEntryImages(id: string, images: ImageRef[]): Promise<void> {
-  const e = await db.entries.get(id)
-  if (!e) return
-  await db.entries.put(editEntry(e, { images }))
+  return db.transaction('rw', db.entries, async () => {
+    const e = await db.entries.get(id)
+    if (!e) return
+    await db.entries.put(editEntry(e, { images }))
+  })
 }
 
 /** Soft delete: kept as a tombstone so the deletion can sync to other devices. Its images are kept too. */
 export async function deleteEntry(id: string): Promise<void> {
-  const e = await db.entries.get(id)
-  if (!e) return
-  await db.entries.put({ ...e, deleted: 1, updatedAt: nextStamp(e.updatedAt), dirty: 1 })
+  return db.transaction('rw', db.entries, async () => {
+    const e = await db.entries.get(id)
+    if (!e) return
+    await db.entries.put({ ...e, deleted: 1, updatedAt: nextStamp(e.updatedAt), dirty: 1 })
+  })
 }
 
 /**
@@ -204,10 +213,12 @@ export async function deleteEntry(id: string): Promise<void> {
  * there is nothing to restore (not deleted, or already erased for good).
  */
 export async function restoreEntry(id: string): Promise<boolean> {
-  const e = await db.entries.get(id)
-  if (!e || !e.deleted || e.purged) return false
-  await db.entries.put({ ...e, deleted: 0, updatedAt: nextStamp(e.updatedAt), dirty: 1 })
-  return true
+  return db.transaction('rw', db.entries, async () => {
+    const e = await db.entries.get(id)
+    if (!e || !e.deleted || e.purged) return false
+    await db.entries.put({ ...e, deleted: 0, updatedAt: nextStamp(e.updatedAt), dirty: 1 })
+    return true
+  })
 }
 
 /**
@@ -320,13 +331,15 @@ export async function renameTag(from: string, to: string): Promise<number> {
  * is bumped and they are marked for sync. Returns how many entries changed. `newTitle` must be valid (parseEventTitle).
  */
 export async function renameEvent(entryIds: string[], key: string, newTitle: string): Promise<number> {
-  const rows = (await db.entries.bulkGet(entryIds)).filter((e): e is Entry => !!e && !e.deleted)
-  const updated = rows
-    .map((e) => ({ e, text: renameEventInText(e.text, key, newTitle) }))
-    .filter(({ e, text }) => text !== e.text)
-    .map(({ e, text }) => editEntry(e, { text }))
-  await db.entries.bulkPut(updated)
-  return updated.length
+  return db.transaction('rw', db.entries, async () => {
+    const rows = (await db.entries.bulkGet(entryIds)).filter((e): e is Entry => !!e && !e.deleted)
+    const updated = rows
+      .map((e) => ({ e, text: renameEventInText(e.text, key, newTitle) }))
+      .filter(({ e, text }) => text !== e.text)
+      .map(({ e, text }) => editEntry(e, { text }))
+    await db.entries.bulkPut(updated)
+    return updated.length
+  })
 }
 
 /**
@@ -335,12 +348,14 @@ export async function renameEvent(entryIds: string[], key: string, newTitle: str
  * Returns false (and changes nothing) if the entry is gone or deleted, has no marker, or is already in that state.
  */
 export async function setTracking(id: string, state: TrackingState): Promise<boolean> {
-  const e = await db.entries.get(id)
-  if (!e || e.deleted) return false
-  const text = setTrackingState(e.text, state, dayKey(new Date()))
-  if (text === e.text) return false
-  await db.entries.put(editEntry(e, { text }))
-  return true
+  return db.transaction('rw', db.entries, async () => {
+    const e = await db.entries.get(id)
+    if (!e || e.deleted) return false
+    const text = setTrackingState(e.text, state, dayKey(new Date()))
+    if (text === e.text) return false
+    await db.entries.put(editEntry(e, { text }))
+    return true
+  })
 }
 
 /** Note that an original was just viewed (it is kept longer in the cache). */

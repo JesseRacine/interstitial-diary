@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { type ImageRef, dayKey, entryImages, makeEntry, withDerived } from './entry'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { type Entry, type ImageRef, dayKey, entryImages, makeEntry, withDerived } from './entry'
 import { oldVersion } from './versions'
 
 const IMG_A: ImageRef = { hash: '3f9a2c1b7d04e8aa', ext: 'jpg', w: 640, h: 480 }
@@ -354,6 +354,40 @@ describe('db with images', () => {
     expect(await m.updateEntry('retime-3', 'edited too', [], Number.NaN)).toBe(false)
     const got = (await m.db.entries.get('retime-3'))!
     expect([got.text, got.createdAt, got.updatedAt]).toEqual(['stays', created, created])
+  })
+
+  // A sync that lands between the read and the write must be told that its version was not taken, so the next sync merges it.
+  // If it were taken and then overwritten, its text would be gone and nobody would know.
+  it.each<[string, () => Promise<unknown>, Partial<Entry>?]>([
+    ['deleteEntry', () => m.deleteEntry('race')],
+    ['restoreEntry', () => m.restoreEntry('race'), { deleted: 1 }],
+    ['setEntryImages', () => m.setEntryImages('race', [IMG_B])],
+    ['updateEntryText', () => m.updateEntryText('race', 'edited here')],
+    ['renameEvent', () => m.renameEvent(['race'], 'trip', 'Journey')],
+    ['setTracking', () => m.setTracking('race', 'starred')],
+  ])('%s never overwrites a version that a sync brings in at the same moment', async (_name, act, start) => {
+    const e: Entry = { ...makeEntry('+"Tent" for !"Trip"', Date.UTC(2031, 8, 1, 9), 'race', [IMG_A]), dirty: 0, ...start }
+    await m.db.entries.put(e)
+    const newer: Entry = { ...e, text: 'from the other device', updatedAt: e.updatedAt + 10 }
+
+    // The sync starts right after the first read of the entry, outside whatever transaction that read is in.
+    const { entries } = m.db
+    let synced: Promise<string[]> | undefined
+    const syncNow = () => { synced ??= Dexie.ignoreTransaction(() => m.applySynced([newer], new Map([['race', e.updatedAt]]))) }
+    const { get, bulkGet } = entries
+    const afterRead = <T>(read: PromiseLike<T>) => read.then((r) => { vi.restoreAllMocks(); syncNow(); return r })
+    vi.spyOn(entries, 'get').mockImplementation(((id: string) => afterRead((get as (id: string) => PromiseLike<unknown>).call(entries, id))) as never)
+    vi.spyOn(entries, 'bulkGet').mockImplementation(((ids: string[]) => afterRead(bulkGet.call(entries, ids))) as never)
+    try {
+      await act()
+    } finally {
+      vi.restoreAllMocks()
+    }
+
+    expect(await synced).toEqual(['race'])
+    const now = (await m.db.entries.get('race'))!
+    expect(now.dirty).toBe(1)
+    expect(now.updatedAt).toBeGreaterThan(e.updatedAt)
   })
 
   it('stores thumbnails and originals in their own tables', async () => {
