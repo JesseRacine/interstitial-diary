@@ -12,15 +12,16 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   notes fold under one line; deploy run 51498783280 green, the live script has it). Build 30 (`fc601ac`, 2026-12-23) had
   text before photos (O3), O4 and the start-over marker, tag rename in deleted entries, "Photo hasn't arrived", unsaved new notes;
   (`BUILD_NUMBER` in `src/build.ts`). Build 29 (`b8f6dd7`, 2026-12-23) had O1. Build 28 (`595c252`, 2026-12-23) had R4 to R7. Build 27 (`baa3daa`, 2026-12-23) had F1 to F4 and R1 to R3. Build 26 (`41beb1e`, 2026-12-17) had the Android export save. Build 25
-  (`0ffc376`) had seven review fixes. The native apps are still build 32 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+  (`0ffc376`) had seven review fixes. The native apps are build 33 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 930 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-24** (both repos, build 32; C1 to C9 are fixed since): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
-- **C9 fixed, 2026-12-24, app repo `510b13e`, committed locally, not pushed and not built.** When closing an export file fails in the Android app, `finish()` in
-  `MainActivity.kt` now deletes the half-written file itself (it forgot which file it was before `abort()` could). Only read through: there are no Kotlin
-  tools here and no tests in that repo, so the first build in Actions shows whether it compiles, and the failure itself was never seen on a phone. The
+- **C9 fixed, 2026-12-24, app repo `510b13e`, pushed, in the build 33 apps.** When closing an export file fails in the Android app, `finish()` in
+  `MainActivity.kt` now deletes the half-written file itself (it forgot which file it was before `abort()` could). It compiles in
+  Actions; that repo has no tests, and the failure itself was never seen on a phone. Seen while reading, not fixed: when Android makes the file but it cannot be
+  opened, an empty zip can stay (deleting it could remove an older file the person picked). The
   user's app id edits are still uncommitted and are not in this commit.
 - **C8 fixed, 2026-12-24, pushed in build 33** (930 tests). Deleting, restoring, changing photos or a note, renaming an event and Star / Done / Track again
   each read and write the entry in one transaction (`lib/db.ts`), so a version that a sync brings in at that moment is no longer overwritten unseen: the sync is
@@ -92,7 +93,10 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   - Also seen, not in the list: renaming a tag skipped deleted entries, so restoring one brought the old tag back. **Fixed
     2026-12-23, pushed in build 30** (`renameTag` in `lib/db.ts`; tests, and tried on the Tags page in the pane on
     127.0.0.1:5173). Only on the device where the rename is done (docs/LIMITS-AND-IDEAS.md).
-- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `be3a5c5`): now **build 32** (2026-12-24, app run 51611210038 from web `e393777`, all jobs
+- **Native apps** (repo `interstitial-diary-app`, `origin/main` = `510b13e`): now **build 33** (2026-12-24, app run 51634055145 from web `fae197d`, all jobs
+  green, so the C9 Kotlin compiles; the bundle shows 33). `.exe` 6,297,600 bytes and APK 10,320,575 (same size as build 32, contents differ) copied to `builds\`; the
+  `.exe` started from a scratch copy (own `journal-data`) and closed. Same signing certificate and app id as build 32, so the APK installs over it; **not installed on the
+  Pixel, and the `.exe` not copied to the user's real Windows copy: both are the user's**, and so is one normal export on the phone (C9 touched that code). Before it: build 32 (2026-12-24, app run 51611210038 from web `e393777`, all jobs
   green; the bundle shows 32). `.exe` 6,297,088 bytes and APK 10,320,575 copied to `builds\`; the `.exe` started from a scratch copy (own empty
   `journal-data`) and closed. The APK has the same signature and app id as build 26, so it installs over it; **not installed on the Pixel, and the `.exe`
   not copied to the user's real Windows copy: both are the user's.** Before it: build 26 (app run 50207510918,
@@ -290,7 +294,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **First: the fixes from the code review of 2026-12-24** (queued by the user; where, proof and fix idea of each:
-  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C9 are done; next: push the app repo and rebuild both apps (ask first). One per turn, in this order:
+  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 to C9 are done and in the build 33 apps. One per turn, in this order:
   1. **C1: two windows syncing at once: done 2026-12-24** (Current state above).
   2. **C2: Stop in one window does not stop another: done 2026-12-24** (Current state above).
   3. **C3: a photo pasted or dropped while writing a Note is lost: done 2026-12-24** (Current state above).
@@ -298,9 +302,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   5. **C5 and C6, small screen bugs: done 2026-12-24** (Current state above).
   6. **C7: the same new photo twice in one batch: done 2026-12-24** (Current state above).
   7. **C8: a sync landing at the same instant can be overwritten: done 2026-12-24** (Current state above).
-  8. **C9, app repo: a half-written export stays: done 2026-12-24, not built yet** (Current state above).
+  8. **C9, app repo: a half-written export stays: done 2026-12-24** (Current state above).
 
-  **Pushed as build 33 on 2026-12-24** (C1 to C8). Still to do, ask first: rebuild both apps from it (docs/PUSHING.md), C9 included.
+  **Pushed as build 33 on 2026-12-24** (C1 to C8). Both apps are rebuilt from it, C9 included.
   A window still on build 32 takes no turns, so C1 and C2 count once every window has the new build.
   The minor notes at the end of that doc have no fix decided: ask first.
 
@@ -418,7 +422,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 33 (`fae197d`, 2026-12-24); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 33 (`fae197d`, 2026-12-24); notes commits after it are local. App repo `main` is pushed up to `510b13e`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -562,3 +566,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: C8 fixed (a sync landing while an entry is changed); committed locally, not pushed. Next: C9 in the app repo, or push as build 33.
 - 2026-12-24: pushed as build 33 on the user's request (`fae197d`, C1 to C8, deploy green, live script shows 33). The apps are still build 32. Next: C9, then rebuild the apps (ask first).
 - 2026-12-24: C9 fixed in the app repo (`510b13e`), committed locally, not pushed, not compiled. Next: push it and rebuild both apps from build 33 (ask first).
+- 2026-12-24: app repo pushed (`510b13e`) and both apps built as build 33 on the user's request (run 51634055145), checked and copied to `builds\`. Next: the user installs them and tries one export on the phone.
