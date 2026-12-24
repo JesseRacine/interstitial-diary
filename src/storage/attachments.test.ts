@@ -128,6 +128,41 @@ describe('pushing images to storage', () => {
     expect(d.onRemote.size).toBe(0)
   })
 
+  // O3 in docs/DROPBOX-SYNC-FINDINGS.md. This records a known weakness, not a wish: when it is fixed, turn the middle part around.
+  it('KNOWN PROBLEM (O3): a photo that never finishes before the app is closed holds back all text, in both directions', async () => {
+    const store = memoryStore()
+    const PHOTO_DAY = '2026/2026-11-08.md'
+    const TEXT_DAY = '2026/2026-11-09.md'
+    await device([makeEntry('from the other device', at(2026, 7, 9), 'theirs')]).sync(store)
+    const d = device(
+      [makeEntry('photo', at(2026, 8, 9), 'x', [A]), makeEntry('only text', at(2026, 9, 9), 'y')],
+      { [A.hash]: bytes(10) }, { [A.hash]: bytes(3) },
+    )
+    /** The app is opened, syncs, and is closed after a moment: a sync that is still busy then is dropped, its result never saved. */
+    const open = () => Promise.race([
+      d.sync(store).then(() => 'finished'),
+      new Promise<string>((r) => setTimeout(() => r('closed'), 20)),
+    ])
+
+    const writeBlob = store.writeBlob.bind(store)
+    let started = 0
+    store.writeBlob = () => { started++; return new Promise(() => {}) } // too slow for any of these openings
+    for (let opening = 1; opening <= 4; opening++) {
+      expect(await open()).toBe('closed')
+      expect(started).toBe(opening) // every opening begins with the same photo again
+      expect(store.files.has(PHOTO_DAY)).toBe(false)
+      expect(store.files.has(TEXT_DAY)).toBe(false) // an entry without a photo waits too
+      expect(d.local.entries.has('theirs')).toBe(false) // and so does what the other device wrote
+    }
+    expect(d.local.entries.get('y')?.dirty).toBe(1) // nothing is lost here: it still counts as waiting
+
+    store.writeBlob = writeBlob // the same short opening with a quick photo: everything goes
+    expect(await open()).toBe('finished')
+    expect(store.files.has(PHOTO_DAY)).toBe(true)
+    expect(store.files.has(TEXT_DAY)).toBe(true)
+    expect(d.local.entries.has('theirs')).toBe(true)
+  })
+
   it('an ordinary photo failure is not flagged as stalled and the other files are still tried', async () => {
     const store = memoryStore()
     let writes = 0

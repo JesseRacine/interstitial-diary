@@ -12,7 +12,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 29 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 785 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 786 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -164,12 +164,11 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
-  - **First: O3, queued by the user 2026-12-23, not started: can a slow photo hold back text for days?** Start with a test only:
-    in `storage/attachments.test.ts` (it has the stalled-photo tests), a store whose `writeBlob` never finishes, a sync that is
-    dropped (the app is closed) and begun again a few times, and a check whether the day file was ever written. The order is in
-    `storage/syncAll.ts` (`push` before `syncOnce`). If it is real, **ask the user before changing it**. Idea: text first,
-    then photos. Mind that photos go first on purpose (DESIGN.md "Images in a sync run": originals land before the day files
-    that refer to them), so another device could show an entry whose photo isn't there yet; and `lostDay` pushes again.
+  - **First: O3, a slow photo can hold back text: confirmed by a test 2026-12-23, not fixed; the user decides about the order.**
+    If the app is closed before a photo has finished uploading, no text goes out or comes in, and the next opening starts with
+    the same photo again (`storage/attachments.test.ts`, "KNOWN PROBLEM (O3)"; only with a store in memory). Nothing is lost on
+    the device. Proposed: text first, then photos (`storage/syncAll.ts`), at the price that another device can show an entry
+    before its photo is there. **Don't change the order without the user's yes.** Details: findings doc, O3.
   - **Then O4** (a test): restoring from Dropbox's "Deleted files" after Start over: are the files read in again? Use the
     fake Dropbox or the memory store (findings doc, O4).
   - **O2** is the user's one-minute check on the Pixel (Android Back twice while typing, then the same while editing an
@@ -359,3 +358,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: O1 fixed and committed locally (`b5547d7`): every Dropbox upload carries a checksum. Next: ask about build 29, then O2 to O4.
 - 2026-12-23: pushed as build 29 on the user's request (`b8f6dd7`, deploy run 51488082284 green): O1. Next: O2 to O4; ask about the app rebuild.
 - 2026-12-23: Session wrapped up (builds 28 and 29 live, O1 done). Queued: O3, then O4; the app rebuild after check 55.
+- 2026-12-23: O3 confirmed by a test (no app code changed): a photo that never finishes before the app is closed holds back all
+  text. The user decides about "text first". Check 55 and O2 not tried yet; the user wants to keep developing.
