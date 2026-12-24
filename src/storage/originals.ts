@@ -1,5 +1,6 @@
 import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
 import { hashBytes, imagePath } from '../lib/images'
+import { RequestTimeoutError } from './backends/timeout'
 import type { BlobStore } from './types'
 
 /*
@@ -51,9 +52,25 @@ export function limitMode(backendId: string | null, insideBrowser: boolean, need
 }
 
 /**
+ * The other year folders (not `day`'s own) where a photo's original may be, most likely first. It can be in one that no
+ * entry with the photo is in any more: after an entry moved to another year, only a device that still has the original
+ * can put it in the new folder. So after the years that use the photo come the years next to `day`'s, then every other
+ * year the journal knows (also from deleted entries) and `thisYear`, nearest first.
+ */
+export function otherYears(entries: readonly Entry[], hash: string, day: string, thisYear: number): string[] {
+  const own = Number(day.slice(0, 4))
+  const yearOf = (e: Entry) => Number(homeDay(e).slice(0, 4))
+  const near = (years: number[]) => years.sort((a, b) => Math.abs(a - own) - Math.abs(b - own) || a - b)
+  const using = near(entries.filter((e) => entryImages(e).some((i) => i.hash === hash)).map(yearOf))
+  const rest = near([own - 1, own + 1, thisYear, ...entries.map(yearOf)])
+  return [...new Set([...using, ...rest])].filter((y) => y !== own).map((y) => String(y).padStart(4, '0'))
+}
+
+/**
  * Downloads an original from storage, trying each year folder given (the entry's own year first). The bytes must hash
  * to the file's name, so a file changed or replaced by hand is never taken for the photo. Returns null when no folder
- * has it yet; throws when only mismatching files were found, or a read failed.
+ * has it yet; throws when only mismatching files were found, or a read failed. When storage stops answering it gives up
+ * at once, instead of waiting for every other folder too.
  */
 export async function fetchOriginal(
   store: BlobStore,
@@ -67,6 +84,7 @@ export async function fetchOriginal(
     try {
       blob = await store.readBlob(path)
     } catch (e) {
+      if (e instanceof RequestTimeoutError) throw e
       problem = e instanceof Error ? e : new Error(String(e))
       continue
     }

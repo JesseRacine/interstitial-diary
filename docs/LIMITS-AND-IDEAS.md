@@ -31,9 +31,10 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   plus bad timing: another device syncs or edits it at that moment, or the sync breaks off; or it was deleted, moved on one device
   and restored on two before they sync. All devices go by the newest copy, and the old one goes when that file is next rewritten.
   If the entry is deleted after that, the app shows it as deleted, but its text can still be read in that Markdown file until then.
-- **A photo of an entry moved across New Year can become impossible to open full size** (found by the simulation, 2026-12-24; not
-  fixed): when no device has the full photo any more, it stays in the old year's folder and the viewer looks only in the new
-  one. The photo is still in the storage. Pinned by a failing test in `attachments.test.ts`.
+- **A photo of an entry moved to another year can stay in the old year's folder** (S2, 2026-12-24) when no device has the full photo any
+  more. The viewer finds it there (DESIGN.md "Images in a sync run"), and that device then also puts it in the new year's folder. What is left:
+  it is not found when the old year is not next to the new one, is not this year, and no entry the device knows is in it. And removing
+  photos of deleted entries, or "Delete permanently", does not look in the old folder, so the file stays there (read in the code, not tested).
 - A different Dropbox account is only noticed on a device that used Dropbox before (DESIGN.md "A different account"). A new
   device, or one whose app data was cleared, has nothing to compare with. The question cannot name either account: the
   app only knows their ids.

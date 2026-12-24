@@ -92,7 +92,7 @@ src/
     sync.ts             backend-agnostic sync engine (text: day files + tombstones)
     attachments.ts      image passes: pushImages (originals + thumbnails to storage), pullImages (thumbnails back),
                         imagesWaiting (the badge's "N photos waiting")
-    originals.ts        originals on demand (fetchOriginal, hash-checked), cache eviction choice (chooseEvictions),
+    originals.ts        originals on demand (fetchOriginal, hash-checked; otherYears: where else to look), cache eviction choice (chooseEvictions),
                         cache-limit setting (choices, normalizeLimit) and limitMode
     cleanup.ts          "remove photos of deleted entries": unusedImages / planCleanup / removeUnusedImages
                         (the ONLY deletion of image files; user-confirmed; see DESIGN.md);

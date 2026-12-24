@@ -1444,6 +1444,29 @@ describe('manager: a photo that does not arrive', () => {
   })
 })
 
+describe('manager: opening a photo that was left in another year', () => {
+  it('finds it, and the next sync puts it in the folder of the entry’s own year', async () => {
+    const { memoryStore } = await import('./memory')
+    const { hashBytes } = await import('../lib/images')
+    const bytes = new Uint8Array(10).fill(7)
+    const photo = { hash: await hashBytes(bytes), ext: 'jpg', w: 4, h: 4 }
+    const [old, own] = [2027, 2026].map((y) => `${y}/images/${photo.hash}.jpg`)
+    await load()
+    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
+    await dbm.db.entries.put({ ...makeEntry('moved back over New Year', new Date(2026, 11, 31, 9).getTime(), 'e1', [photo]), dirty: 0 as const })
+    await dbm.db.thumbs.put({ hash: photo.hash, blob: new Blob(['t']), w: 4, h: 4 })
+    const store = (h.stores['local:L'] = memoryStore())
+    store.blobs.set(old, new Blob([bytes]))
+    await m.initStorage()
+    expect(store.blobs.has(own)).toBe(false) // this device has no full photo to send
+
+    expect((await m.loadOriginal(photo, '2026-12-31')).kind).toBe('ok')
+    await m.syncNow({ force: true })
+    expect(store.blobs.has(own)).toBe(true)
+    expect(store.blobs.has(old)).toBe(true) // nothing is moved or deleted
+  })
+})
+
 describe('manager: making room for photos', () => {
   const MB = 1024 * 1024
   const PHOTO = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }

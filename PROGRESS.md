@@ -13,7 +13,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 31 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 865 tests pass and 2 are expected to fail (S1 and S2 below), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 873 tests pass and 1 is expected to fail (S1 below), `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -191,13 +191,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   `.claude/rules/testing.md`). 40 runs in `npm test`, thousands with `npm run simulate`. Broke 13 safeguards on purpose: all caught. It does
   not cover: the screens, unsaved drafts, folders that a sync app delivers late, a switch between storages, the native apps, the real Dropbox.
   It found four problems, **S3 and S4 are fixed, the user decides on the others** (docs/LIMITS-AND-IDEAS.md, each with a test marked `it.fails`):
-  **S1.** devices in different time zones rewrite the same day files for ever; **S2.** a photo moved across New Year can end up in the wrong year's folder;
+  **S1.** devices in different time zones rewrite the same day files for ever; **S2.** a photo moved across New Year can end up in the wrong year's folder: **fixed 2026-12-24, see below**;
   **S3.** a full photo that only an older version uses is dropped without asking the storage first, also when an entry on
   another device still has it: **fixed 2026-12-24, see below**;
   **S4.** the old journal comes back when another device syncs just while Start over is emptying the storage: **fixed 2026-12-24, see below**.
   Last round: 5,000 new seeds, none failed. An odd failure in a big batch can still be the simulation's own account (most were, while
-  it was built); some rounds of 5,000 had one to three. It allows for S1 and S2 on purpose, so **a fix must also take that allowance out** of
-  `simulate.ts`: S1 the heading times in `filesNow`; S2 the loop over `year - 1, year + 1` in check 5.
+  it was built); some rounds of 5,000 had one to three. It allows for S1 on purpose, so **a fix must also take that allowance out** of
+  `simulate.ts`: the heading times in `filesNow`.
 - **S3 fixed, 2026-12-24, committed locally, not pushed** (852 tests). Before a full photo is dropped to make room, the storage is now
   also asked when only an older version uses it; if the file is gone, this device keeps its copy and sends it when that version is
   brought back (`trimOriginals` in `storage/manager.ts`). The allowance is out of `simulate.ts`; seed 19000507 passes. Of 12,000 new runs one failed,
@@ -213,29 +213,29 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   same way (docs/LIMITS-AND-IDEAS.md, a photo file deleted by hand). `npm test` now uses seeds 41 to 80, which cover all rare situations. Tried in the pane on
   127.0.0.1:5173 with a throwaway folder (phone width, dark): the pill, the text in Settings, nothing sent, "Saved" after 10 minutes. Not tried with real Dropbox, two real
   devices or in the native apps. **Every device needs this build before anyone starts over.**
-- **Not pushed yet, 2026-12-24:** everything after `74aee37` (7 commits up to `eb0df77`, the wrap-up notes and the S4 fix). Only the S3 fix (`a70f549`) and the S4 fix
+- **S2 fixed, 2026-12-24, committed locally, not pushed** (873 tests). When a photo is not in its entry's year folder, the viewer now also looks in the
+  other years (`otherYears` in `storage/originals.ts`, `loadOriginal` in `manager.ts`; DESIGN.md "Images in a sync run"); nothing is moved or deleted. When
+  storage stops answering it gives up at once instead of trying every year. The allowance is out of `simulate.ts`: its last check now opens every
+  photo with the app's own `loadOriginal`. Without the fix 10 of 400 runs fail, with it none. Of 2,000 new runs one failed: seed 1798122400, the known one (next step 1).
+  Still open: docs/LIMITS-AND-IDEAS.md. Not tried in the pane, with real Dropbox, on two real devices or in the native apps.
+- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S2, S3 (`a70f549`) and S4 (`9b993e9`) fixes
   change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **Queued by the user, 2026-12-24, in this order:**
-  1. **S2, a photo left in the old year's folder.** After an entry moves across New Year, its full photo cannot be opened once no device has it.
-     Start: `loadOriginal` in `src/storage/manager.ts` and `fetchOriginal` in `src/storage/originals.ts` (it gets the years to look in), and the
-     `it.fails` test "moved to another year" in `attachments.test.ts` (`npx vitest run src/storage/attachments.test.ts`; it passes `['2026']`
-     itself, so it may have to change with the fix). Claude's idea: also look in the other years' folders, which moves and deletes nothing. Then change `it.fails` to `it`,
-     take the allowance out of `simulate.ts` (the loop over `year - 1, year + 1` in check 5), and update docs/LIMITS-AND-IDEAS.md.
-  2. **A full photo lost after its file was deleted from storage by hand.** Cause not known; find it first. Start:
+  1. **A full photo lost after its file was deleted from storage by hand.** Cause not known; find it first. Start:
      `SIM_SEED=1798122400 npx vitest run simulation -t "devices agree"`, follow photo 7 of entry `7AV8`: removed by hand, taken out of the entry on d2, brought back from an
      older version on d1. Do this before anything adds a request to a sync or a random choice to the simulation: then that seed is another run
      (the commit where it fails is `9b993e9`).
-  3. **S1, endless rewriting between time zones.** The `## 09:14` heading is in local time. A design choice (the file format, or not
+  2. **S1, endless rewriting between time zones.** The `## 09:14` heading is in local time. A design choice (the file format, or not
      rewriting a file when only heading times differ): ask the user first. Test: `it.fails` "two devices in different time zones" in `sync.test.ts`;
      the allowance in `simulate.ts` is the heading times in `filesNow`.
-  4. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
+  3. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
      page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
      `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
      `npm test`. Ask the user how many to show and whether events and plain tags count.
 
-  After 1 to 3 also run `npm run simulate`. The S3 and S4 fixes stay unpushed: the user said "Not now" to a push (2026-12-24).
+  After 1 and 2 also run `npm run simulate`. The S2, S3 and S4 fixes stay unpushed: the user said "Not now" to a push (2026-12-24).
 
   Proposed, not picked by the user (ask first):
   1. **Month review**, like the Week review (docs/LIMITS-AND-IDEAS.md).
@@ -243,6 +243,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      the service worker must do).
   3. **Photos on notes** (docs/LIMITS-AND-IDEAS.md): touches sync, so read `.claude/rules/data-safety.md` first.
   4. **A new backup zip**: the newest is build 26 (2026-12-17), five builds behind.
+  5. **Erased photos in an old year's folder** (seen while fixing S2, in the code only): "Delete permanently" and the cleanup of deleted entries' photos
+     look only in the entry's own year, so a photo left in another year's folder stays in storage. It deletes files: ask first, and a failing test first.
 
   Standing:
   - **O2 checked by the user on the website, 2026-12-23** (build 31, incognito, no Dropbox): text typed in a new entry was still
@@ -463,3 +465,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (S3 fixed, simulation corrected; 852 tests pass, 3 expected to fail; nothing pushed, the live site is still build 31). Proposed next: S4.
 - 2026-12-24: S4 fixed (Start over undone by another device's sync), committed locally, not pushed. The user chose the note.
 - 2026-12-24: Session wrapped up (S4 fixed; 865 tests pass, 2 expected to fail; nothing pushed, the live site is still build 31). Queued by the user: S2, then the photo lost after a file was deleted by hand, S1, "Mentioned together with".
+- 2026-12-24: S2 fixed (a photo left in the old year's folder), committed locally, not pushed. Next in the queue: the photo lost after a file was deleted by hand.

@@ -6,7 +6,7 @@ import { RequestTimeoutError } from './backends/timeout'
 import { hashBytes } from '../lib/images'
 import { retimeEntry } from '../lib/retime'
 import { memoryLocal, memoryStore } from './memory'
-import { fetchOriginal } from './originals'
+import { fetchOriginal, otherYears } from './originals'
 import { emptySyncState } from './sync'
 import { syncAll } from './syncAll'
 import type { FileStore, SyncState } from './types'
@@ -70,10 +70,8 @@ describe('pushing images to storage', () => {
     expect(await store.list()).toHaveLength(1) // images never show up in list()
   })
 
-  // KNOWN PROBLEM, not fixed yet (found by the simulation): only a device with the full photo can put it in the new year's
-  // folder, and the viewer looks only there. When it is fixed this test says so: make it an ordinary one, and take the
-  // exception out of the photo check in simulate.ts.
-  it.fails('a photo of an entry moved to another year can be opened when no device has the full photo any more', async () => {
+  // Only a device with the full photo can put it in the new year's folder, so the viewer looks in the other years too.
+  it('a photo of an entry moved to another year can be opened when no device has the full photo any more', async () => {
     const store = memoryStore()
     const taken = bytes(10)
     const ref: ImageRef = { ...A, hash: await hashBytes(await taken.arrayBuffer()) }
@@ -82,9 +80,12 @@ describe('pushing images to storage', () => {
     const d = device([e], originals, { [ref.hash]: bytes(3) })
     await d.sync(store)
     delete originals[ref.hash] // dropped to save space: the storage has it
-    d.local.entries.set('x', retimeEntry(e, new Date(2026, 11, 31, 9).getTime(), e.updatedAt + 1))
+    const moved = retimeEntry(e, new Date(2026, 11, 31, 9).getTime(), e.updatedAt + 1)
+    d.local.entries.set('x', moved)
     await d.sync(store)
-    expect(await fetchOriginal(store, ref, ['2026'])).not.toBeNull() // the year loadOriginal in manager.ts looks in
+    expect(await fetchOriginal(store, ref, ['2026'])).toBeNull()
+    const years = otherYears(await d.local.snapshot(), ref.hash, moved.day, 2026) // where loadOriginal in manager.ts looks next
+    expect(await fetchOriginal(store, ref, years)).toBe(taken)
   })
 
   it('an entry written in another time zone keeps its photo in the year folder of its own day file', async () => {

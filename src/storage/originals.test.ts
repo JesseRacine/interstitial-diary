@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { type Entry, type ImageRef, makeEntry } from '../lib/entry'
 import { hashBytes } from '../lib/images'
+import { RequestTimeoutError } from './backends/timeout'
 import { memoryStore } from './memory'
 import {
   type CachedOriginal, ORIGINALS_CACHE_BYTES, ORIGINALS_LIMIT_CHOICES, chooseEvictions, fetchOriginal, isStored, limitBytes, limitMode,
-  normalizeLimit,
+  normalizeLimit, otherYears,
 } from './originals'
 
 const photo = async (seed: number) => {
@@ -50,6 +51,34 @@ describe('fetchOriginal', () => {
     const store = memoryStore()
     store.readBlob = async () => { throw new Error('offline') }
     await expect(fetchOriginal(store, ref, ['2026'])).rejects.toThrow('offline')
+  })
+
+  it('stops at once when storage no longer answers', async () => {
+    const { ref } = await photo(8)
+    const store = memoryStore()
+    let asked = 0
+    store.readBlob = async () => { asked++; throw new RequestTimeoutError('Dropbox', 1000) }
+    await expect(fetchOriginal(store, ref, ['2026', '2025', '2024'])).rejects.toThrow(RequestTimeoutError)
+    expect(asked).toBe(1)
+  })
+})
+
+describe('otherYears (where else a photo can be)', () => {
+  const on = (year: number, images: ImageRef[] = [], deleted: 0 | 1 = 0): Entry =>
+    ({ ...makeEntry('x', new Date(year, 5, 1, 9).getTime(), `${year}`, images), deleted })
+  const P: ImageRef = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 3 }
+
+  it.each<[string, Entry[], string[]]>([
+    ['the years next to its own, also when no entry is left there', [on(2026, [P])], ['2025', '2027']],
+    ['years that use the photo first', [on(2026, [P]), on(2025), on(2020, [P])], ['2020', '2025', '2027']],
+    ['then every year the journal knows, nearest first', [on(2019), on(2023), on(2026, [P])], ['2025', '2027', '2023', '2019']],
+    ['a year known only from a deleted entry too', [on(2026, [P]), on(2022, [], 1)], ['2025', '2027', '2022']],
+  ])('%s', (_what, entries, expected) => {
+    expect(otherYears(entries, P.hash, '2026-12-31', 2026)).toEqual(expected)
+  })
+
+  it('this year too, for an entry moved far back', () => {
+    expect(otherYears([on(2020, [P])], P.hash, '2020-06-01', 2026)).toEqual(['2019', '2021', '2026'])
   })
 })
 

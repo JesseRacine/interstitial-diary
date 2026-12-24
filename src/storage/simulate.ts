@@ -78,11 +78,18 @@ const backend: StorageBackend = {
   open: async () => ({ ok: true, store: connection!(), label: 'Simulated' }),
 }
 
+const photoHash = (n: number) => n.toString(16).padStart(16, '0')
+
 const apps: App[] = []
 async function appNumber(i: number): Promise<App> {
   while (apps.length <= i) {
     vi.resetModules()
     vi.doMock('./backends', () => ({ BACKENDS: [backend], PLANNED_BACKENDS: [], backendById: (id: string) => (id === backend.id ? backend : undefined) }))
+    // The photos here are named by their number, not by what is in them. Any other content still counts as another photo.
+    vi.doMock('../lib/images', async (original) => ({
+      ...(await original<typeof import('../lib/images')>()),
+      hashBytes: async (bytes: ArrayBuffer) => photoHash(Number(/^photo (\d+)$/.exec(new TextDecoder().decode(bytes))?.[1] ?? 0)),
+    }))
     Dexie.dependencies = { indexedDB: new IDBFactory(), IDBKeyRange } // a database of its own
     // Settings offers 256 MB at least, and any other limit is ignored: one so small that every photo is over it.
     ;(await import('./originals')).ORIGINALS_LIMIT_CHOICES.push({ bytes: NO_SPACE, label: 'test' })
@@ -335,7 +342,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
 
   const attach = async (d: Device): Promise<ImageRef> => {
     const n = ++count
-    const image: ImageRef = { hash: n.toString(16).padStart(16, '0'), ext: 'jpg', w: 4, h: 3 }
+    const image: ImageRef = { hash: photoHash(n), ext: 'jpg', w: 4, h: 3 }
     const blob = new Blob([`photo ${n}`])
     await d.data.db.blobs.put({ hash: image.hash, blob, mime: 'image/jpeg', size: blob.size, onRemote: 0, addedAt: Date.now() })
     await d.data.db.thumbs.put({ hash: image.hash, blob: new Blob([`thumb ${n}`]), w: 4, h: 3 })
@@ -723,21 +730,16 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
   const gone = new Set([...typed].filter(([, id]) => erased.has(id)).map(([word]) => word))
   for (const w of [...words, ...inFiles.map(wordOf)]) expect(gone.has(w), `"${w}" was deleted for good, but can still be read`).toBe(false)
 
-  // 5. Every photo of the journal is in the storage, whole, and every device can show it small.
+  // 5. The new device can open every photo of the journal in full, and every device can show it small.
   for (const e of all.get(fresh)!.filter((r) => !r.deleted)) {
     for (const i of entryImages(e)) {
       if (loosePhotos.has(i.hash)) continue
-      // Known problem (the failing test "moved to another year" in attachments.test.ts): when no device has the full photo any
-      // more, it stays in the folder of the year the entry was in before.
-      const year = Number(homeDay(e).slice(0, 4))
-      let blob = await storage.readBlob(imagePath(homeDay(e), i))
-      for (const y of [year - 1, year + 1]) {
-        if (blob) break
-        blob = await storage.readBlob(imagePath(`${y}-01-01`, i))
-        if (blob) saw('photo left in another year')
-      }
+      await fresh.data.db.blobs.delete(i.hash) // opened for another entry before: this one must find it by itself
+      const opened = await on(fresh, () => fresh.manager.loadOriginal(i, homeDay(e)))
+      let blob = opened.kind === 'ok' ? opened.blob : null
+      if (blob && !(await storage.hasBlob(imagePath(homeDay(e), i)))) saw('photo left in another year')
       for (const d of devices) if (!blob && removedByHand.has(i.hash)) blob = (await d.data.db.blobs.get(i.hash))?.blob ?? null
-      expect(await blob?.text(), `photo ${i.hash} of ${e.id} is not in the storage`).toBe(`photo ${parseInt(i.hash, 16)}`)
+      expect(await blob?.text(), `photo ${i.hash} of ${e.id} cannot be opened (${opened.kind})`).toBe(`photo ${parseInt(i.hash, 16)}`)
       for (const d of [...devices, fresh]) expect(await d.data.db.thumbs.get(i.hash), `${d.name} has no thumbnail of ${i.hash}`).toBeDefined()
       saw('photo checked')
     }

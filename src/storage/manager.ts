@@ -6,7 +6,7 @@ import {
 } from '../lib/db'
 import { choiceDialog, confirmDialog } from '../lib/dialog'
 import { clearDraft, draftPhotoHashes } from '../lib/draft'
-import { type Entry, type ImageRef, entryImages, homeDay } from '../lib/entry'
+import { type Entry, type ImageRef, entryImages } from '../lib/entry'
 import { makeThumbnail } from '../lib/imageClient'
 import { KeySet } from '../lib/keySet'
 import { type MissingSince, latePhotos, noteMissing } from '../lib/latePhotos'
@@ -17,7 +17,7 @@ import { backendById } from './backends'
 import { RequestTimeoutError } from './backends/timeout'
 import { type CleanupLocal, type CleanupPlan, type CleanupResult, type UnusedImage, planCleanup, removeUnusedImages } from './cleanup'
 import { metaPending } from './oauthPending'
-import { fetchOriginal, isStored, limitMode } from './originals'
+import { fetchOriginal, isStored, limitMode, otherYears } from './originals'
 import { resumeFromRedirect } from './resume'
 import {
   NOTE_WAIT, NO_MARKER, type ResetMarker, type SeenMarkers, StartedOverError, StartingOverError, eraseStorage, newResetId, readMarker, readNote,
@@ -542,9 +542,8 @@ export function loadOriginal(ref: Pick<ImageRef, 'hash' | 'ext'>, day: string): 
     try {
       let blob = await fetchOriginal(s, ref, [day.slice(0, 4)])
       if (!blob) {
-        // Also stored in the year folder of any other entry that uses it.
-        const others = await db.entries.filter((e) => !e.deleted && !!e.images?.some((i) => i.hash === ref.hash)).toArray()
-        blob = await fetchOriginal(s, ref, others.map((e) => homeDay(e).slice(0, 4)).filter((y) => y !== day.slice(0, 4)))
+        // Another entry may use it in its own year, or it was left in the old year's folder when the entry was moved.
+        blob = await fetchOriginal(s, ref, otherYears(await entriesWithOldPhotos(), ref.hash, day, new Date().getFullYear()))
       }
       if (!blob) return { kind: 'not-found' }
       const mime = typeForExt(ref.ext)?.mime ?? 'application/octet-stream'

@@ -410,8 +410,10 @@ the photos are still sent, so a day file that keeps failing does not strand them
    without a local thumbnail are looked up.
 
 **Originals are never downloaded by sync.** The photo viewer asks for one when it opens (`loadOriginal` in
-`manager.ts`, `fetchOriginal` in `storage/originals.ts`). It tries the entry's year folder, then other years that use
-it, and only accepts bytes that hash to the file name (a file replaced by hand is never taken for the photo). The
+`manager.ts`, `fetchOriginal` in `storage/originals.ts`). It tries the entry's year folder, then the other years that use
+it, then the years next to it and every other year the journal knows (`otherYears`): when an entry moved to another year and no device had the
+original any more, it is still in the old folder. Nothing is moved or deleted for this; the next sync of the device that opened it writes it to
+the right folder too. It only accepts bytes that hash to the file name (a file replaced by hand is never taken for the photo). The
 download is kept (`onRemote: 1`, so it may be dropped again) and a missing thumbnail is made from it. Local originals
 are a bounded cache: see "Platform plan and data safety".
 
