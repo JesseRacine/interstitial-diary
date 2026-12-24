@@ -486,12 +486,16 @@ async function trimOriginals(backendId: string, keep: ReadonlySet<string> = new 
   const s = store
   if (!s || !supportsBlobs(s) || state.backendId !== backendId || backendById(backendId)?.insideBrowser) return
   let entries: Entry[] | null = null
+  let confirmed: string[] = []
   let gone = false
   try {
     await evictOriginalsToLimit(async (hash, size) => {
       if (store !== s) throw new Error('the storage was changed meanwhile')
-      entries ??= await entriesWithOldPhotos()
-      const there = await isStored(s, entries, hash, size)
+      if (!entries) {
+        entries = await entriesWithOldPhotos()
+        confirmed = await getMeta<string[]>(imagesKey(backendId), [])
+      }
+      const there = await isStored(s, entries, confirmed, hash, size)
       if (!there) gone = true
       return there
     }, new Set([...keep, ...held.keys()]), max)

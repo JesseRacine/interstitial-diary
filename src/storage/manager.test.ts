@@ -1521,6 +1521,25 @@ describe('manager: making room for photos', () => {
     expect(store.blobs.has(PATH)).toBe(true)
   })
 
+  it('keeps the full copy of a photo taken out of its entry here when its file vanished from storage, and sends it when another device brings it back', async () => {
+    const store = await overTheLimit(false)
+    await dbm.setEntryImages('e1', [])
+    await m.initStorage()
+    expect(await original()).toMatchObject({ onRemote: 0 })
+    // The other device still had the photo in an older version, but not the full copy.
+    const e = (await dbm.db.entries.get('e1'))!
+    await dbm.applySynced([{ ...e, images: [PHOTO], updatedAt: e.updatedAt + 1, dirty: 0 }], new Map([['e1', e.updatedAt]]))
+    await m.syncNow({ force: true })
+    expect(store.blobs.has(PATH)).toBe(true)
+  })
+
+  it('drops the full copy of a photo that no entry has any more when storage really has it', async () => {
+    await overTheLimit(true)
+    await dbm.setEntryImages('e1', [])
+    await m.initStorage()
+    expect(await original()).toBeUndefined()
+  })
+
   it('keeps the full copy when storage cannot answer', async () => {
     const store = await overTheLimit(true)
     store.hasBlob = async () => { throw new Error('offline') }

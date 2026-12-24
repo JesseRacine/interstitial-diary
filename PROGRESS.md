@@ -13,7 +13,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 31 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 873 tests pass and 1 is expected to fail (S1 below), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 877 tests pass and 1 is expected to fail (S1 below), `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -216,26 +216,28 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **S2 fixed, 2026-12-24, committed locally, not pushed** (873 tests). When a photo is not in its entry's year folder, the viewer now also looks in the
   other years (`otherYears` in `storage/originals.ts`, `loadOriginal` in `manager.ts`; DESIGN.md "Images in a sync run"); nothing is moved or deleted. When
   storage stops answering it gives up at once instead of trying every year. The allowance is out of `simulate.ts`: its last check now opens every
-  photo with the app's own `loadOriginal`. Without the fix 10 of 400 runs fail, with it none. Of 2,000 new runs one failed: seed 1798122400, the known one (next step 1).
+  photo with the app's own `loadOriginal`. Without the fix 10 of 400 runs fail, with it none. Of 2,000 new runs one failed: seed 1798122400, the known one, fixed right after (below).
   Still open: docs/LIMITS-AND-IDEAS.md. Not tried in the pane, with real Dropbox, on two real devices or in the native apps.
-- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S2, S3 (`a70f549`) and S4 (`9b993e9`) fixes
+- **Lost photo after its file was deleted by hand: fixed 2026-12-24, committed locally, not pushed** (877 tests; seed 1798122400). Cause: a device that had
+  taken the photo out of its entry had nothing left that named it, and then took it as "in storage" without asking, so making room dropped the last full
+  copy; another device then brought the photo back from an older version. Now storage is asked at the paths this device confirmed earlier (`isStored` in
+  `storage/originals.ts`); if the file is gone the copy stays, and is sent when an entry has the photo again. That is one more storage request in a sync, so
+  every seed is now another run; the old run, repeated with that request kept out of the random choices, passes. 2,000 new runs: none failed. Not tried in
+  the pane, with real Dropbox, on two real devices or in the native apps.
+- **Not pushed yet, 2026-12-24:** everything after `74aee37`. Only the S2 (`8f3f0f9`), S3 (`a70f549`), S4 (`9b993e9`) and lost photo fixes
   change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
   **Queued by the user, 2026-12-24, in this order:**
-  1. **A full photo lost after its file was deleted from storage by hand.** Cause not known; find it first. Start:
-     `SIM_SEED=1798122400 npx vitest run simulation -t "devices agree"`, follow photo 7 of entry `7AV8`: removed by hand, taken out of the entry on d2, brought back from an
-     older version on d1. Do this before anything adds a request to a sync or a random choice to the simulation: then that seed is another run
-     (the commit where it fails is `9b993e9`).
-  2. **S1, endless rewriting between time zones.** The `## 09:14` heading is in local time. A design choice (the file format, or not
+  1. **S1, endless rewriting between time zones.** The `## 09:14` heading is in local time. A design choice (the file format, or not
      rewriting a file when only heading times differ): ask the user first. Test: `it.fails` "two devices in different time zones" in `sync.test.ts`;
      the allowance in `simulate.ts` is the heading times in `filesNow`.
-  3. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
+  2. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
      page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
      `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
      `npm test`. Ask the user how many to show and whether events and plain tags count.
 
-  After 1 and 2 also run `npm run simulate`. The S2, S3 and S4 fixes stay unpushed: the user said "Not now" to a push (2026-12-24).
+  After 1 also run `npm run simulate`. The fixes above stay unpushed: the user said "Not now" to a push (2026-12-24).
 
   Proposed, not picked by the user (ask first):
   1. **Month review**, like the Week review (docs/LIMITS-AND-IDEAS.md).
@@ -466,3 +468,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: S4 fixed (Start over undone by another device's sync), committed locally, not pushed. The user chose the note.
 - 2026-12-24: Session wrapped up (S4 fixed; 865 tests pass, 2 expected to fail; nothing pushed, the live site is still build 31). Queued by the user: S2, then the photo lost after a file was deleted by hand, S1, "Mentioned together with".
 - 2026-12-24: S2 fixed (a photo left in the old year's folder), committed locally, not pushed. Next in the queue: the photo lost after a file was deleted by hand.
+- 2026-12-24: the photo lost after its file was deleted by hand: cause found and fixed, committed locally, not pushed. Next in the queue: S1 (ask the user first).

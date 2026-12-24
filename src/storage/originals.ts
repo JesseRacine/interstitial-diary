@@ -102,10 +102,14 @@ export async function fetchOriginal(
 /**
  * Whether storage really has this original right now, asked just before this device's copy is dropped (its file may have
  * been deleted or moved there since it was confirmed). Every year copy a live entry needs must be there with the same
- * size; for a photo only deleted entries name (they can be restored), one copy is enough. A photo no entry names has no
- * path to look at and nothing that could show it, so it counts as stored. Throws when storage can't answer.
+ * size; for a photo only deleted entries name (they can be restored), one copy is enough. So it is for a photo no entry
+ * here names: another device can still bring it back from an older version. `confirmed` (the paths this device found or
+ * wrote in the storage) says where to look then; when it doesn't know, the photo counts as not stored. Throws when
+ * storage can't answer.
  */
-export async function isStored(store: BlobStore, entries: readonly Entry[], hash: string, size: number): Promise<boolean> {
+export async function isStored(
+  store: BlobStore, entries: readonly Entry[], confirmed: readonly string[], hash: string, size: number,
+): Promise<boolean> {
   const live = new Set<string>()
   const gone = new Set<string>()
   for (const e of entries) {
@@ -118,8 +122,9 @@ export async function isStored(store: BlobStore, entries: readonly Entry[], hash
     for (const p of live) if (!(await there(p))) return false
     return true
   }
-  for (const p of gone) if (await there(p)) return true
-  return gone.size === 0
+  const copies = gone.size ? gone : confirmed.filter((p) => p.includes(`/images/${hash}.`))
+  for (const p of copies) if (await there(p)) return true
+  return false
 }
 
 export interface CachedOriginal {

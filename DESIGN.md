@@ -781,7 +781,8 @@ search bar. Results are sorted by relevance when there are keywords, otherwise n
   viewed are dropped from the browser, but only ones the active storage has confirmed (`blobs.onRemote`), only while
   that storage is a separate copy (not "Files inside this browser": `StorageBackend.insideBrowser`), and never the
   photo on screen. Right before each drop the storage is asked whether it still has the file, with the same size
-  (`isStored` in `storage/originals.ts`); if not, the photo stays, loses its mark and is sent again; with no answer,
+  (`isStored` in `storage/originals.ts`; for a photo no entry here has any more, at the paths this device confirmed earlier, because
+  another device can still bring it back from an older version); if not, the photo stays, loses its mark and is sent again; with no answer,
   nothing is dropped. A sync looks at 50 photos at most. Choosing another storage resets every `onRemote`, so nothing is dropped until the new one has the
   files. A dropped original is downloaded again when opened. Thumbnails are never dropped. Export with photos only
   includes originals that are on the device at the time (it says how many are left out).

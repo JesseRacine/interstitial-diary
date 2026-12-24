@@ -95,17 +95,24 @@ describe('isStored (asked right before this device’s copy is dropped)', () => 
     ['a deleted entry’s year does not count while a live one uses it', [on(2025, true), on(2026)], [file(2026)], true],
     ['only deleted entries use it: one copy is enough to restore them', [on(2025, true), on(2026, true)], [file(2026)], true],
     ['only deleted entries use it and no copy is left', [on(2025, true)], [], false],
-    ['no entry names it: nothing could show it', [], [], true],
+    ['no entry names it any more, and a copy it was sent to is there', [], [file(2026)], true],
+    ['no entry names it any more, and every copy it was sent to is gone', [], [], false],
   ])('%s', async (_what, entries, files, expected) => {
     const store = memoryStore()
     for (const f of files) store.blobs.set(f, new Blob([new Uint8Array(10)]))
-    expect(await isStored(store, entries, IMG.hash, 10)).toBe(expected)
+    expect(await isStored(store, entries, [file(2025), file(2026), '.thumbs/aaaaaaaaaaaaaaaa.webp'], IMG.hash, 10)).toBe(expected)
+  })
+
+  it('no entry names it and it is not known where it was sent: not stored', async () => {
+    const store = memoryStore()
+    store.blobs.set('2026/images/bbbbbbbbbbbbbbbb.jpg', new Blob([new Uint8Array(10)]))
+    expect(await isStored(store, [], ['2026/images/bbbbbbbbbbbbbbbb.jpg'], IMG.hash, 10)).toBe(false)
   })
 
   it('a file of another size is not the photo', async () => {
     const store = memoryStore()
     store.blobs.set(file(2026), new Blob([new Uint8Array(3)]))
-    expect(await isStored(store, [on(2026)], IMG.hash, 10)).toBe(false)
+    expect(await isStored(store, [on(2026)], [], IMG.hash, 10)).toBe(false)
   })
 })
 
