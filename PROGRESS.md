@@ -142,6 +142,14 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`account:dropbox`). `isOtherAccount`, `askOtherAccount`, `replaceSaved` in `storage/manager.ts`; DESIGN.md "A different
   account". Tried in the pane on 127.0.0.1:5173 with two fake Dropbox accounts and a made-up sign-in return (after Stop:
   Cancel, Back, yes, the same account again, phone width light, desktop dark); not with real Dropbox accounts or in the native apps.
+- **R6 fixed, 2026-12-23, `1ee58a5`, local, not pushed** (756 tests). Signing in again to the same Dropbox account no longer brings
+  the old journal back after Start over on another device: the old entries here are cleared, and what Dropbox never got is kept
+  and sent. A device that stayed signed in now keeps its unsent entries too. After Stop (or another storage in between) it asks:
+  "Clear this device", "Keep everything" or Cancel. All three are the user's choices (`unsentTo`, `compareAccount`,
+  `startedOverMeanwhile`, `askStartedOver` in `storage/manager.ts`, `choiceDialog` in `lib/dialog.ts`; DESIGN.md "Start over").
+  Found while testing and fixed too: Stop pressed during a sync could still clear the device or send entries. Tried in the pane on
+  127.0.0.1:5173 with a fake Dropbox (after Stop: all three buttons, phone width dark, desktop light); signing in again without
+  Stop only in tests; not with the real Dropbox, two real devices or in the native apps.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
@@ -149,20 +157,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     (2026-12-23, "proceed with more fixes"), so don't offer it again until the user asks or the next push (app repo,
     `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 51 below can be done on the
     website now; in the Android app and the `.exe` only after that rebuild.
-  - **R6 A device that must sign in again undoes Start over** and revives entries whose deletion it never heard of.
-    **Next up, not started.** The user starts it in a new session (2026-12-23). Read R6 in the findings doc, then `adopt` in
-    `src/storage/manager.ts` (every sign-in ends there: it deletes `reset:<id>` and empties `sync:<id>`, so `resetAction` in
-    `storage/startOver.ts` takes the device for a new one) and `followStartOver`. Idea, not tried: keep `reset:<id>` when it is
-    surely the same account as before; a missing or unknown id must stay "newly connected". `isOtherAccount` (R5) answers
-    false for both "same" and "unknown", so it cannot be used for this as it is.
-    **Ask first** (not decided): (1) after a sign-in to the same account, when the journal was started over meanwhile: clear
-    this device's copy like the others, or ask. Clearing also erases what was written here while signed out and never sent,
-    so asking is proposed. (2) Whether that also counts after Stop and connecting the same account again, or whether Stop
-    makes it a new device as today. (3) The entries whose deletion this device never heard of come back because Start over
-    empties the tombstones: clearing solves it, uploading does not. Tests: "manager: start over" in
-    `src/storage/manager.test.ts` ("a device connecting to a storage that was started over keeps its entries" must keep
-    passing) and `startOver.test.ts`.
-  - **R7 A damaged day file is taken for a hand edit** (no damage check). Decide whether a guard is wanted.
+  - **R7 A damaged day file is taken for a hand edit** (no damage check). **Next up, not started.** Ask first whether a guard is wanted.
   - **Investigate:** O1 can Dropbox show a half-written upload (read its docs); O2 Android Back twice while typing
     (the user's one-minute check on the Pixel); O3 a slow photo holding back text for days (a test); O4 restoring
     from Dropbox's "Deleted files" after Start over (a test).
@@ -178,6 +173,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **54 Start over and Stop** (after the next push; **test data only, never the real journal: Start over erases everything in
+    Dropbox**; needs a second Dropbox account and two devices or browsers): sync both, press Stop on B and write an entry there,
+    Start over on A, then connect B again. B should ask; "Clear this device" should leave only the new entry, on both.
   - **53 Another Dropbox account** (after the next push; only if you have a second Dropbox account, on a device with test data):
     Settings > Stop, then connect Dropbox signed in as the other account. The app should ask; press Cancel. The other
     account should have no journal files. Then connect your own account again: no question.
@@ -242,7 +240,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 27 (`baa3daa`, 2026-12-23); R4 (`add3bbc`), R5 (`2d53f5c`) and notes commits are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 27 (`baa3daa`, 2026-12-23); R4 (`add3bbc`), R5 (`2d53f5c`), R6 (`1ee58a5`) and notes commits are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -332,3 +330,6 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: R5 fixed and committed locally (`2d53f5c`): a different Dropbox account is asked about before anything is copied, also
   after Stop (the user's choices). Next in the queue: R6 (signing in again undoes Start over).
 - 2026-12-23: Session wrapped up (R5 done, `2d53f5c`; R4 and R5 not pushed, build 28 would be next). The user starts R6 in a new session.
+- 2026-12-23: Short session, no code changed, nothing pushed. R6 is still next, and its three questions are not answered yet.
+- 2026-12-23: R6 fixed and committed locally (`1ee58a5`): signing in again follows a start-over, unsent entries are kept, and after Stop
+  it asks (the user's choices). Next in the queue: R7 (a damaged day file; ask first).
