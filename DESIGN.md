@@ -208,6 +208,9 @@ compares with the current text), and an entry that has one gets an **Older versi
   the version it replaces goes into the list.
 - Gone after `KEEP_DAYS` (30) from the replacement (`expireVersions`: at start and when the app comes into view), with
   Delete, with "Delete permanently" of the entry (on every device, at its next sync), and with Start over.
+- **One look at a wrong clock deletes none** (N7, 2026-12-24): the first look that finds the time up only notes when that was
+  (`overSince`, on the row); a look at least 24 hours later (`SECOND_LOOK_MS`) deletes. A look that finds the time not up any more
+  forgets the note, and a note from the future starts again. So a version goes at the earliest a day after the app first found its time up.
 - Its photos count as the entry's own wherever photos are cleaned up (`withOldPhotos`). When a copy goes, photos nothing else
   uses leave this device; files in storage are not touched by that.
 - **Time never deletes the only copy of a photo** (N1, 2026-12-24; `onlyCopies` in `db.ts`): only photos of entries are sent, so one

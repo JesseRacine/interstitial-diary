@@ -13,6 +13,11 @@ const row = (id = 'e1') => m.db.entries.get(id)
 const copies = async () => (await m.db.versions.orderBy('replacedAt').toArray()).map((v) => v.text)
 const photos = async () => (await m.db.blobs.toCollection().primaryKeys()).sort()
 
+/** The app opened when the 30 days are over, and again a day later: only the second look deletes. */
+const timePasses = async () => {
+  for (const days of [31, 32]) await m.expireVersions(Date.now() + days * DAY_MS)
+}
+
 /** What a sync does when it brings in another version of the entry. */
 async function arrives(changes: Partial<Entry>, id = 'e1') {
   const now = (await row(id))!
@@ -75,11 +80,29 @@ describe('what deletes old versions', () => {
   it(`time: after ${KEEP_DAYS} days, counted from when it was replaced`, async () => {
     await arrives({ text: 'theirs' })
     const { replacedAt } = (await m.db.versions.toCollection().first())!
-    await m.expireVersions(replacedAt + KEEP_DAYS * DAY_MS - 1)
-    expect(await copies()).toEqual(['three paragraphs'])
-    await m.expireVersions(replacedAt + KEEP_DAYS * DAY_MS)
+    const over = replacedAt + KEEP_DAYS * DAY_MS
+    for (const look of [over - 1, over, over + DAY_MS - 1]) {
+      await m.expireVersions(look)
+      expect(await copies()).toEqual(['three paragraphs'])
+    }
+    await m.expireVersions(over + DAY_MS)
     expect(await copies()).toEqual([])
     expect((await row())!.text).toBe('theirs') // the entry itself is never touched
+  })
+
+  // Days since it was replaced, by this device's clock at each look; the version is gone only after the last one.
+  it.each<[string, number[]]>([
+    ['a date ahead for a moment, twice, does not count towards it', [45, 1, 45.5, 2, 47, 29, 30, 31]],
+    ['nor does a date years ahead put it off', [4000, 31, 32]],
+    ['a date set right after it was behind leaves a day to see it', [400, 400.5, 401]],
+  ])('time, with a wrong clock (N7): %s', async (_what, looks) => {
+    await arrives({ text: 'theirs' })
+    const { replacedAt } = (await m.db.versions.toCollection().first())!
+    for (const days of looks) {
+      expect(await copies()).toEqual(['three paragraphs'])
+      await m.expireVersions(replacedAt + days * DAY_MS)
+    }
+    expect(await copies()).toEqual([])
   })
 
   it('"Delete permanently", here or on another device, but only the copies of that entry', async () => {
@@ -116,9 +139,8 @@ describe('photos of old versions', () => {
     await arrives({ text: 'taken out', images: undefined }) // the copy has A
     await arrives({ text: 'theirs' })
     await arrives({ text: 'taken out' }, 'e2') // no photo lost
-    const later = Date.now() + 31 * DAY_MS
-    await m.expireVersions(later)
-    await m.expireVersions(later)
+    await timePasses()
+    await timePasses()
     expect(await copies()).toEqual(['three paragraphs']) // the others are gone
     expect(await photos()).toEqual([IMG_A.hash, IMG_B.hash])
     const [v] = await m.db.versions.toArray()
@@ -137,7 +159,7 @@ describe('photos of old versions', () => {
     await arrives({ text: 'taken out', images: undefined })
     await change()
     expect(await m.onlyCopies()).toEqual(new Set())
-    await m.expireVersions(Date.now() + 31 * DAY_MS)
+    await timePasses()
     expect(await copies()).toEqual([])
   })
 })

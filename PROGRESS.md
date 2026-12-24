@@ -15,7 +15,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are build 33 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 976 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 980 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-24** (both repos, build 32; C1 to C9 are fixed since): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
 - **C9 fixed, 2026-12-24, app repo `510b13e`, pushed, in the build 33 apps.** When closing an export file fails in the Android app, `finish()` in
@@ -339,9 +339,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   their photos to stay gone after a Start over: 2,000 runs, 0 failed (the known seed 1798137478 still fails). It never puts old files back after a Start over, so it does not notice when this fix is
   taken out; the tests do. In the pane on 127.0.0.1:5173 with "Files inside this browser" (called from the console): the old day file put back brought only the other entry back. Not tried with real
   Dropbox, on two real devices or in the native apps. A Start over from a device with an older build still loses the list in storage, until a device with this build syncs.
+- **N7 fixed, 2026-12-24, not pushed** (980 tests). A date that is wrong for a moment no longer deletes the older versions: `expireVersions` (`lib/db.ts`) notes on the version when it first found
+  the 30 days over (`overSince`) and deletes at a look at least 24 hours later; a look at the right date forgets the note (DESIGN.md "Replaced versions"). The note is on the row, not in `meta` as
+  planned, so it goes with the version. Failing-then-passing tests, mutation-checked; 2,000 simulation runs, 0 failed. Not looked at in the pane (nothing in the UI changed), not tried on a real
+  device or in the native apps. A clock that stays wrong for a day or more still deletes them (docs/LIMITS-AND-IDEAS.md).
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **1. Fix what the sync interview found. Start here with N7** (all queued by the user, 2026-12-24; N1 to N6 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
+  **1. Fix what the sync interview found. Start here with N8** (all queued by the user, 2026-12-24; N1 to N7 and N11 are fixed). Evidence and fix ideas: [docs/SYNC-FINDINGS-2026-12-24.md](docs/SYNC-FINDINGS-2026-12-24.md).
      Failing tests, same ids: [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt) (its top says how to run them; move each into the real test file with its fix). The approaches are Claude's
      recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
      Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
@@ -354,12 +358,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
         - Proposed, small: `npm run simulate` took 102 seconds with its 8 parts of 250. The same 2,000 runs as 16 parts of 125 took 58 seconds on this PC (32 threads, 15 GB in WSL). `SIZE` in `scripts/simulate.mjs`.
         - Proposed, small: let the simulation put an old day file back after a Start over, so that it covers N6 too.
      7. **N6: done, not pushed** (see Current state).
-     8. **N7 (start here)** A wrong date deletes the older versions at once. Delete only what was already too old at an earlier start on another day, or count days on which the app was open. Start: `expireVersions` (`lib/db.ts`).
-        Start with test N7 in the `-tests.txt` (move it to `manager.test.ts`; it opens the app once with the date 45 days ahead and expects the old version to stay). `expireVersions` runs at every start and
-        return to the app (`manager.ts`, `const expire`) and deletes at the first look. Proposed: remember in `meta` on which day a version was first seen too old, delete it only at a look on a later day, and
-        forget that note when a look finds it not too old any more (the clock was set right). Existing tests call `expireVersions` once, 31 days on, and expect it gone (`versions.test.ts`, `manager.test.ts`):
-        they need a second look. Keep `onlyCopies` (N1) as it is. Then update "Replaced versions" in DESIGN.md.
-     9. **N8** The old journal comes back after Start over without a question about it (a folder chosen again; another account in between). Ask whenever this device synced there before and finds a marker it has not seen. Start:
+     8. **N7: done, not pushed** (see Current state).
+     9. **N8 (start here)** The old journal comes back after Start over without a question about it (a folder chosen again; another account in between). Ask whenever this device synced there before and finds a marker it has not seen. Start:
         `finishSignInReturn`, `connect`, `replaceSaved` (`storage/manager.ts`).
      10. **N9** Stop does not end a sync that is already sending. Give the sync a store that refuses once the window has let go of it (`syncNow`).
      11. **Small, together:** a message when saving or deleting an entry fails (`saveNow` in `Capture.tsx`, Delete in `EntryItem.tsx`) and when the unsaved entry can't be kept (`lib/draft.ts`); a line when this device's own
@@ -644,3 +644,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (N4 fixed, both parts, 968 tests pass; nothing pushed since build 33, a push would be build 34). Next: N6, its starting point is under Next steps.
 - 2026-12-24: N6 fixed (Start over keeps the list of what was erased for good). 976 tests pass, not pushed. Next: N7.
 - 2026-12-24: Session wrapped up (N6 fixed, 976 tests pass; nothing pushed since build 33, a push would be build 34). Next: N7, its starting point is under Next steps.
+- 2026-12-24: N7 fixed (a wrong date for a moment no longer deletes the older versions). 980 tests pass, not pushed. Next: N8.

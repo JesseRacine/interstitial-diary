@@ -1,6 +1,6 @@
 # Sync interview: findings (2026-12-24, build 33)
 
-_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 to N6 and N11 are fixed; the rest is not yet. The
+_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1 to N7 and N11 are fixed; the rest is not yet. The
 interview before this one: [DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)._
 
 **How it was found:** two agents without the code played users (an unlucky traveler, a careful PC user who erases things) and
@@ -86,6 +86,7 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
 - **Fix idea:** read the ids from `purged.json` before emptying and write them back after it (ids only, no text). Devices take them over at their next sync.
 
 ### N7. A wrong date deletes the older versions at once
+- **Fixed 2026-12-24** with the first idea: a second look, at least 24 hours later, deletes (DESIGN.md "Replaced versions").
 - **What:** when a device's clock is more than 30 days ahead for a moment, opening the app deletes all its older versions, with photos nothing else uses.
   By the same rule, text kept while the clock was a month or more behind is deleted when the clock is set right (Read).
 - **Evidence:** `expireVersions` in `lib/db.ts`, called at every start and return to the app. Came with "Replaced versions" (build 27). Test N7.

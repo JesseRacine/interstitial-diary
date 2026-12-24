@@ -124,3 +124,5 @@
   each device (`meta`), not in the files. Why: no change to the file format, and the names of private photos are not written anywhere new.
 - 2026-12-24: Start over keeps the ids of entries erased for good, in storage and as empty rows on each device (N6). Queued by the user; Claude's choice while building it: keep the rows on the devices too,
   not only the list in storage. Why: a list lost on the way, or an id that was never sent, is then sent again. Accepted: an erased entry's id and times stay after a Start over, never its text.
+- 2026-12-24: An old version is deleted only when the app finds its time up twice, at least 24 hours apart (N7). Queued by the user; Claude's choice while building it. Why: a clock that is wrong for a moment
+  then deletes nothing. 24 hours instead of "another date", because two looks around midnight are not two days. Rejected: counting the days the app was open (more to keep, and "30 days" would no longer be true).

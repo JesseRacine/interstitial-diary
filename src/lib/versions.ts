@@ -9,12 +9,16 @@ import { type Entry, type ImageRef, entryImages, sameImages } from './entry'
 /** How long an old version is kept, counted from when it was replaced (the user's choice). */
 export const KEEP_DAYS = 30
 
+/** How long after the app first finds an old version's time up it is deleted: one look at a wrong clock must not do it. */
+export const SECOND_LOOK_MS = 86_400_000
+
 export interface OldVersion {
   key: string // entry id and updatedAt: the same version is never kept twice
   entryId: string
   text: string
   images?: ImageRef[]
   replacedAt: number
+  overSince?: number // when the app first found its time up (expireVersions); not set while it is not
   by: 'sync' | 'here' // a version from another device (or a file edited by hand), or an older one brought back here
 }
 

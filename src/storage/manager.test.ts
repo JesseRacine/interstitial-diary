@@ -96,6 +96,11 @@ async function until(check: () => boolean | Promise<boolean>, what: string) {
   throw new Error(`timed out waiting for: ${what}`)
 }
 
+/** The app opened when the 30 days of the old versions are over, and again a day later: only the second look deletes. */
+const oldVersionsExpire = async () => {
+  for (const days of [31, 32]) await dbm.expireVersions(Date.now() + days * 86_400_000)
+}
+
 const saved = () => dbm.getMeta<{ backendId: string; config: unknown; connectedAt?: number } | null>('storage', null)
 const startedSignIn = (backendId = 'cloud') =>
   dbm.setMeta('oauth:pending', { backendId, state: 's', verifier: 'v', redirectUri: APP, startedAt: Date.now() })
@@ -1225,10 +1230,10 @@ describe('manager: delete permanently', () => {
     })
 
     it.each([
-      ['whose old version is gone', async () => { await dbm.expireVersions(Date.now() + 31 * 86_400_000) }],
+      ['whose old version is gone', () => oldVersionsExpire()],
       ['whose old version is from before this was remembered', async () => {
         await dbm.db.meta.where('key').startsWith('had:').delete()
-        await dbm.expireVersions(Date.now() + 31 * 86_400_000)
+        await oldVersionsExpire()
       }],
     ])('by another device, %s: goes when the entry is erased here', async (_, expire) => {
       const store = await connectedWith([makeEntry('private', DAY, 'e1', [PHOTO]), makeEntry('mine', DAY + 1, 'e2', [B])])
@@ -1937,11 +1942,34 @@ describe('manager: a photo that was never sent, taken out of its entry on anothe
     store.writeBlob = writeBlob
     await m.syncNow({ force: true })
     expect(store.blobs.has(PATH)).toBe(false) // no entry has it any more, so it is not sent
-    await dbm.expireVersions(Date.now() + 31 * 86_400_000)
+    await oldVersionsExpire()
     expect(await dbm.db.blobs.count()).toBe(1)
     expect(await dbm.bringBack((await dbm.db.versions.toCollection().first())!.key)).toBe(true)
     await m.syncNow({ force: true })
     expect(store.blobs.has(PATH)).toBe(true)
+  })
+})
+
+describe('manager: old versions and a wrong clock (N7)', () => {
+  it('opening the app once with the date a month and a half ahead deletes none', async () => {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
+    await dbm.db.entries.put(makeEntry('my text', DAY, 'e1'))
+    await load()
+    await m.initStorage()
+    await m.syncNow({ force: true })
+    h.stores['local:L'].files.set('2026/2026-11-08.md', { content: `# x\n\n## 09:00 <!-- id:e1 created:${DAY} updated:${Date.now() + 1000} -->\ntheirs\n`, rev: 'laptop' })
+    await m.syncNow({ force: true })
+    expect(await dbm.db.versions.count()).toBe(1)
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 45 * 86_400_000 })
+    try {
+      await load()
+      await m.initStorage()
+      await new Promise((r) => setTimeout(r, 50)) // the look at old versions is not waited for
+      expect((await dbm.db.versions.toArray()).map((v) => v.text)).toEqual(['my text'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

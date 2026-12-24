@@ -9,7 +9,7 @@ import { type EditBase, type OpenEdit, editPhotoHashes, keepErased } from './ope
 import { scrubEntry } from './purge'
 import { isAllowedTime, retimeEntry, retimedCreatedAt } from './retime'
 import { type TrackingState, setTrackingState } from './tracking'
-import { type OldVersion, expiredBefore, oldVersion, withOldPhotos, worthKeeping } from './versions'
+import { type OldVersion, SECOND_LOOK_MS, expiredBefore, oldVersion, withOldPhotos, worthKeeping } from './versions'
 
 export interface Meta {
   key: string
@@ -330,10 +330,21 @@ export async function onlyCopies(): Promise<Set<string>> {
   })
 }
 
-/** Delete the old versions whose time is up (KEEP_DAYS), but never one with the only copy of a photo: the person decides. */
+/**
+ * Delete the old versions whose time is up (KEEP_DAYS), but never one with the only copy of a photo: the person decides.
+ * The clock can be wrong for a moment, so the first look that finds the time up only notes it (`overSince`), and a look a day
+ * or more later deletes. A look that finds the time not up, or a note from the future, shows that the clock was wrong then.
+ */
 export async function expireVersions(now = Date.now()): Promise<void> {
   await db.transaction('rw', db.entries, db.versions, db.blobs, db.thumbs, db.meta, async () => {
-    const expired = await db.versions.where('replacedAt').belowOrEqual(expiredBefore(now)).toArray()
+    const limit = expiredBefore(now)
+    const expired: OldVersion[] = []
+    for (const v of await db.versions.toArray()) {
+      if (v.replacedAt > limit) {
+        if (v.overSince !== undefined) await db.versions.update(v.key, { overSince: undefined })
+      } else if (v.overSince === undefined || v.overSince > now) await db.versions.update(v.key, { overSince: now })
+      else if (now - v.overSince >= SECOND_LOOK_MS) expired.push(v)
+    }
     if (!expired.length) return
     const stay = await onlyCopies()
     await dropVersions(expired.filter((v) => !stay.has(v.key)))
