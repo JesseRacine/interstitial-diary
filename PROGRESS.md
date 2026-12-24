@@ -6,10 +6,10 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 
 ## Current state
 
-- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 29** (pushed 2026-12-23 as `b8f6dd7`:
-  O1, a checksum on every Dropbox upload; deploy run 51488082284 green, the live script has the checksum code;
-  `BUILD_NUMBER` in `src/build.ts`). Build 28 (`595c252`, 2026-12-23) had R4 to R7. Build 27 (`baa3daa`, 2026-12-23) had F1 to F4 and R1 to R3. Build 26 (`41beb1e`, 2026-12-17) had the Android export save. Build 25
-  (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 29 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 30** (pushed 2026-12-23 as `fc601ac`:
+  text before photos (O3), O4 and the start-over marker, tag rename in deleted entries, "Photo hasn't arrived", unsaved new notes;
+  deploy run 51495611813 green, the live script has the new texts; `BUILD_NUMBER` in `src/build.ts`). Build 29 (`b8f6dd7`, 2026-12-23) had O1. Build 28 (`595c252`, 2026-12-23) had R4 to R7. Build 27 (`baa3daa`, 2026-12-23) had F1 to F4 and R1 to R3. Build 26 (`41beb1e`, 2026-12-17) had the Android export save. Build 25
+  (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 30 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 808 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
@@ -46,7 +46,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
       the old Android app must have synced or exported. Small things in the same repo, offered once and not taken up:
       the README still says "nothing in AppData". (The British spelling in `MainActivity.kt` was fixed in `be3a5c5`.)
   - Also seen, not in the list: renaming a tag skipped deleted entries, so restoring one brought the old tag back. **Fixed
-    2026-12-23, committed locally, not pushed** (`renameTag` in `lib/db.ts`; tests, and tried on the Tags page in the pane on
+    2026-12-23, pushed in build 30** (`renameTag` in `lib/db.ts`; tests, and tried on the Tags page in the pane on
     127.0.0.1:5173). Only on the device where the rename is done (docs/LIMITS-AND-IDEAS.md).
 - **Native apps** (repo `interstitial-diary-app`, `origin/main` = `be3a5c5`): now **build 26** (app run 50207510918,
   2026-12-17, all jobs green, so the new Kotlin and Rust compile; the bundle shows Build 26 and has `InterstitialSaver`).
@@ -163,7 +163,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   there stays, and it is sent again at the next sync (`contentHash`, `upload` in `backends/dropbox-store.ts`; DESIGN.md
   "Dropbox notes"). The hash was checked against openssl; the refusal only with the fake Dropbox. Not tried: real Dropbox
   accepting the hash (check 55), the native apps.
-- **O3 fixed, 2026-12-23, committed locally, not pushed** (788 tests; build 30 would be next). A sync now sends the text first, then the photos
+- **O3 fixed, 2026-12-23, pushed in build 30** (788 tests). A sync now sends the text first, then the photos
   (the user's choice), so a slow photo no longer holds back text; what the text sync did is saved before the photos start
   (`syncAll.ts`, `onText` in `manager.ts`; DESIGN.md "Images in a sync run"). Tried in the pane on 127.0.0.1:5173 with the fake
   Dropbox and a photo upload that hangs: the text was there, the pill said "Saving…", then the photo followed. Not tried: closing the
@@ -171,14 +171,14 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **O4 tested, 2026-12-23, committed locally** (792 tests, no app code changed). Files restored in Dropbox after Start over are read in again, photos
   too, and entries written since stay; one rare problem found (see Next steps). With the real Dropbox module on the fake Dropbox;
   not on dropbox.com. Details: findings doc, O4.
-- **O4 leftover fixed, 2026-12-23, committed locally, not pushed.** An old start-over marker put back in Dropbox no longer clears the devices
+- **O4 leftover fixed, 2026-12-23, pushed in build 30.** An old start-over marker put back in Dropbox no longer clears the devices
   (`seenAfter`, `eraseStorage` in `storage/startOver.ts`, `readSeen` / `saveSeen` in `manager.ts`; DESIGN.md "Start over"). Tested with the
   real Dropbox module on the fake Dropbox; nothing to see in the pane; not on dropbox.com, two real devices or in the native apps.
-- **Message for photos that never arrive, 2026-12-23, committed locally, not pushed.** After 3 days "Not synced yet" becomes "Photo hasn't
+- **Message for photos that never arrive, 2026-12-23, pushed in build 30.** After 3 days "Not synced yet" becomes "Photo hasn't
   arrived"; tapping it and Settings say what to do (`lib/latePhotos.ts`, `showMissing` in `manager.ts`; DESIGN.md "Images in a sync run").
   Tried in the pane on 127.0.0.1:5173 with a throwaway folder and the date set back by hand (phone width dark, desktop light); not with two
   real devices, real Dropbox or in the native apps.
-- **Unsaved new notes kept, 2026-12-23, committed locally, not pushed.** What is typed in "+ Add note" survives leaving the page and a
+- **Unsaved new notes kept, 2026-12-23, pushed in build 30.** What is typed in "+ Add note" survives leaving the page and a
   restart: "Continue note" on the page and a notice above the search (`lib/newNotes.ts`; DESIGN.md "Unfinished edits"). Tried in the pane
   on 127.0.0.1:5173 (tab change, reload, place made a restaurant with the box open, last entry deleted, save, cancel, discard; phone width
   dark, desktop light); not in the native apps.
@@ -189,8 +189,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   - **O2** is the user's one-minute check on the Pixel (Android Back twice while typing, then the same while editing an
     entry; is the text still there?).
   - **App rebuild, after check 55 passes** (Claude's advice, so the apps don't get the checksum before the real Dropbox has
-    accepted it; ask first): the native apps are still build 26 and have none of the fixes of builds 27 to 29. App repo,
-    `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md. Checks 44 to 55 can be done on the website now.
+    accepted it; ask first): the native apps are still build 26 and have none of the fixes of builds 27 to 30. App repo,
+    `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md. Checks 44 to 58 can be done on the website now.
   - Smaller things seen are listed in the findings doc ("Smaller, also seen").
 
   Then the older list:
@@ -203,11 +203,11 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
-  - **58 Unsaved note** (after build 30 is pushed): on a person's page tap "+ Add note", type something, and go to Journal without saving.
+  - **58 Unsaved note** (build 30): on a person's page tap "+ Add note", type something, and go to Journal without saving.
     A notice should show the note; "Go to it", then "Continue note" should bring the text back. Also after closing and opening the app.
-  - **57 Photo hasn't arrived** (after build 30 is pushed; only if it comes up): if a photo from the other device is still missing after
+  - **57 Photo hasn't arrived** (build 30; only if it comes up): if a photo from the other device is still missing after
     3 days, its box should say "Photo hasn't arrived", and tapping it should say what to do.
-  - **56 Text before photos** (after build 30 is pushed; with Dropbox): on the phone save an entry with a big photo and close the app right
+  - **56 Text before photos** (build 30; with Dropbox): on the phone save an entry with a big photo and close the app right
     away, while it says "Saving…". The other device should show the text, with "Not synced yet" for the photo. Open the phone app
     again and wait for "Saved": the photo should follow.
   - **55 Saving still works** (build 29; with Dropbox): save an entry with a photo. The pill should go to "Saved",
@@ -279,7 +279,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 29 (`b8f6dd7`, 2026-12-23); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 30 (`fc601ac`, 2026-12-23); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -389,3 +389,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: "Photo hasn't arrived" after 3 days built and committed locally (`lib/latePhotos.ts`). Not pushed: O3, O4, the start-over fix,
   the tag rename and this wait for build 30.
 - 2026-12-23: unsaved new notes ("+ Add note") are kept, built and committed locally (`lib/newNotes.ts`). Waits for build 30 too.
+- 2026-12-23: pushed as build 30 on the user's request (`fc601ac`, deploy run 51495611813 green). Next: check 55 with 56, then ask about the app rebuild.
