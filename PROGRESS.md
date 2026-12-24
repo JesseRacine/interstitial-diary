@@ -12,7 +12,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 725 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 736 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -136,6 +136,12 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   than the version it replaces" was there already (`nextStamp`). Tried in the pane on 127.0.0.1:5173 with the fake Dropbox
   (ahead, set right, behind, Hide, phone width light, desktop dark); not with the real Dropbox, whose `server_modified` in the
   upload answer is from its docs and untested here, nor in the native apps.
+- **R5 fixed, 2026-12-23, `2d53f5c`, local, not pushed** (736 tests). Signing in with a different Dropbox account than this
+  device used before now asks first ("Use this account" / Cancel); nothing reaches the new account before a yes, and the old
+  storage goes on meanwhile. The user chose "stop and ask" and "also after Stop": the last account's id stays on the device
+  (`account:dropbox`). `isOtherAccount`, `askOtherAccount`, `replaceSaved` in `storage/manager.ts`; DESIGN.md "A different
+  account". Tried in the pane on 127.0.0.1:5173 with two fake Dropbox accounts and a made-up sign-in return (after Stop:
+  Cancel, Back, yes, the same account again, phone width light, desktop dark); not with real Dropbox accounts or in the native apps.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
@@ -143,17 +149,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     (2026-12-23, "proceed with more fixes"), so don't offer it again until the user asks or the next push (app repo,
     `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 51 below can be done on the
     website now; in the Android app and the `.exe` only after that rebuild.
-  - **R5 A different Dropbox account is not noticed: next up, not started.** The user starts it in a new session (2026-12-23).
-    Signing in with another account uploads the whole journal there and merges it with what is there. Start: read R5 in the
-    findings doc, then `finishSignInReturn` and `adopt` in `src/storage/manager.ts` (every sign-in, also "Sign in again",
-    ends there), `resumeSetup` in `backends/dropbox.ts` (saves `accountId`; '' when Dropbox sent none) and `storage/resume.ts`.
-    At that moment the old config is still in `meta` under `storage`, so the two ids can be compared before `adopt` writes
-    anything. **Disconnect deletes that config**, so an account chosen after Disconnect cannot be compared unless the last id is
-    kept somewhere: part of the question. **Ask first** (not decided): what to do when the account differs (proposed: stop
-    before anything syncs and ask, "Use this account" or go back to the old storage), and whether it should also notice after
-    Disconnect. An unknown id on either side must not block a sign-in. Tests: `src/storage/manager.test.ts` (its fake "cloud"
-    module keeps an `account` and signs in by redirect) and `backends/dropbox.test.ts`.
   - **R6 A device that must sign in again undoes Start over** and revives entries whose deletion it never heard of.
+    **Next up, not started.** Start: R6 in the findings doc, then `adopt` in `src/storage/manager.ts` (it deletes `reset:<id>`)
+    and `storage/startOver.ts`. Since R5 the app can tell "the same account again" from "another account" (`isOtherAccount`).
   - **R7 A damaged day file is taken for a hand edit** (no damage check). Decide whether a guard is wanted.
   - **Investigate:** O1 can Dropbox show a half-written upload (read its docs); O2 Android Back twice while typing
     (the user's one-minute check on the Pixel); O3 a slow photo holding back text for days (a test); O4 restoring
@@ -170,6 +168,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **53 Another Dropbox account** (after the next push; only if you have a second Dropbox account, on a device with test data):
+    Settings > Stop, then connect Dropbox signed in as the other account. The app should ask; press Cancel. The other
+    account should have no journal files. Then connect your own account again: no question.
   - **52 Wrong clock** (after the next push; with Dropbox, on one device): turn off automatic time and set the clock 1 hour
     ahead, save a test entry and wait for "Saved". A notice should say "about 60 minutes ahead". Set the
     time back to automatic and save another: it should go. Delete the test entries.
@@ -231,7 +232,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 27 (`baa3daa`, 2026-12-23); R4 (`add3bbc`) and notes commits are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 27 (`baa3daa`, 2026-12-23); R4 (`add3bbc`), R5 (`2d53f5c`) and notes commits are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -318,3 +319,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: R4 done and committed locally (`add3bbc`): the wrong-clock limit is written down, and a notice warns about it with
   Dropbox (the user's choice). Next in the queue: R5 (a different Dropbox account; ask first).
 - 2026-12-23: Session wrapped up (R4 done, `add3bbc`; not pushed, build 28 would be next). The user starts R5 in a new session.
+- 2026-12-23: R5 fixed and committed locally (`2d53f5c`): a different Dropbox account is asked about before anything is copied, also
+  after Stop (the user's choices). Next in the queue: R6 (signing in again undoes Start over).
