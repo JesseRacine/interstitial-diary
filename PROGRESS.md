@@ -383,7 +383,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      9. **N8: done, not pushed** (see Current state).
      10. **N9: done, not pushed** (see Current state).
      11. **Small, together: done, not pushed** (see Current state).
-     12. **Words only (start here):** N10 (the question about another account says that going back does not separate the journals); the Manual: the website and the web app installed from the same browser share one journal, a lost phone,
+     12. **Words only (start here).** Where: the question in `askOtherAccount` (`storage/manager.ts`); the Manual is `components/ManualCard.tsx` (the line "The app, the website and the installed
+         web app each keep their own copy" is the one to correct); the hint is in `components/DeletedEntriesCard.tsx` ("dropbox.com > Deleted files"). No logic changes, so no new tests: run `npm test`, look at
+         the changed texts in the pane (docs/TESTING-IN-PANE.md), and show the user the new wordings before committing. What to say: N10 (the question about another account says that going back does not separate the journals); the Manual: the website and the web app installed from the same browser share one journal, a lost phone,
          the way back from a wrong account, how to put an export back; the Dropbox hint in `DeletedEntriesCard.tsx` (version history, not only "Deleted files").
      **Not queued, on purpose** (now in docs/LIMITS-AND-IDEAS.md): code against N10, a clock that is set right before the first upload, a date change that loses against a text edit. Too rare for what they would add to the sync.
 
@@ -501,7 +503,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 33 (`fae197d`, 2026-12-24); notes commits after it are local. App repo `main` is pushed up to `510b13e`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 33 (`fae197d`, 2026-12-24); 25 commits after it are local (N1 to N9, N11, the small messages and notes): a push would be build 34, ask first and raise `BUILD_NUMBER`. App repo `main` is pushed up to `510b13e`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -668,3 +670,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (N7 and N8 fixed, 988 tests pass; nothing pushed since build 33, a push would be build 34). Next: N9, its starting point is under Next steps.
 - 2026-12-24: N9 fixed (Stop ends a sync that is already sending). 990 tests pass, not pushed. Next: the small messages (item 11).
 - 2026-12-24: the small messages done (a failed save or delete, an unsaved entry that can't be kept, a Start over that broke off). 997 tests pass, not pushed. Next: item 12, words only.
+- 2026-12-24: Session wrapped up (N9 and the small messages done, 997 tests pass; nothing pushed since build 33, a push would be build 34). Next: item 12 (words only), its starting point is under Next steps.
