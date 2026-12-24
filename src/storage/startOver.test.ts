@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { memoryStore } from './memory'
-import { NO_MARKER, RESET_PATH, eraseStorage, newResetId, readMarker, resetAction, seenValue } from './startOver'
+import { NO_MARKER, RESET_PATH, eraseStorage, newResetId, readMarker, resetAction, seenAfter } from './startOver'
 import type { FileStore } from './types'
 
 const M = { id: 'm2', at: 5 }
@@ -17,20 +17,23 @@ describe('resetAction', () => {
   })
 
   it('a new marker clears a device that had seen none or an older one', () => {
-    expect(resetAction(NO_MARKER, M, true)).toBe('clear')
-    expect(resetAction('m1', M, true)).toBe('clear')
-    expect(resetAction(NO_MARKER, M, false)).toBe('clear')
+    expect(resetAction([NO_MARKER], M, true)).toBe('clear')
+    expect(resetAction(['m1'], M, true)).toBe('clear')
+    expect(resetAction([NO_MARKER], M, false)).toBe('clear')
   })
 
   it('the same marker, or no marker, changes nothing', () => {
-    expect(resetAction('m2', M, true)).toBe('none')
-    expect(resetAction(NO_MARKER, null, true)).toBe('none')
-    expect(resetAction('m1', null, true)).toBe('none') // marker removed by hand: never a reason to erase
+    expect(resetAction(['m2'], M, true)).toBe('none')
+    expect(resetAction([NO_MARKER], null, true)).toBe('none')
+    expect(resetAction(['m1'], null, true)).toBe('none') // marker removed by hand: never a reason to erase
   })
 
-  it('remembers the marker id, or "none"', () => {
-    expect(seenValue(M)).toBe('m2')
-    expect(seenValue(null)).toBe(NO_MARKER)
+  it('remembers every marker it acted on, and the earlier ones a marker names; an old one that comes back changes nothing', () => {
+    expect(seenAfter(undefined, null)).toEqual([NO_MARKER])
+    expect(seenAfter(['m1'], M)).toEqual(['m1', 'm2'])
+    expect(seenAfter(['none', 'm1'], { ...M, before: ['m0', 'm1'] })).toEqual(['none', 'm1', 'm2', 'm0'])
+    expect(resetAction(['m1', 'm2'], { id: 'm1', at: 1 }, true)).toBe('none')
+    expect(resetAction(['m1', 'm2'], { id: 'm3', at: 1 }, true)).toBe('clear')
   })
 
   it('makes a different id each time', () => {
@@ -44,6 +47,8 @@ describe('readMarker', () => {
     expect(await readMarker(memoryStore({ [RESET_PATH]: JSON.stringify(M) }))).toEqual(M)
     expect(await readMarker(memoryStore({ [RESET_PATH]: 'not json' }))).toBeNull()
     expect(await readMarker(memoryStore({ [RESET_PATH]: '{"id":""}' }))).toBeNull()
+    expect(await readMarker(memoryStore({ [RESET_PATH]: '{"id":"m2","at":5,"before":["m1",7,""]}' }))).toEqual({ ...M, before: ['m1'] })
+    expect(await readMarker(memoryStore({ [RESET_PATH]: '{"id":"m2","at":5,"before":"m1"}' }))).toEqual(M)
   })
 })
 
@@ -59,6 +64,12 @@ describe('eraseStorage', () => {
     expect([...store.files.keys()].sort()).toEqual([RESET_PATH, 'notes.md'])
     expect(store.blobs.size).toBe(0)
     expect(await readMarker(store)).toEqual(marker)
+  })
+
+  it('names the earlier start-overs in the new marker: the one in storage, those it named, and those this device knows', async () => {
+    const store = memoryStore({ [RESET_PATH]: JSON.stringify({ ...M, before: ['m1'] }) })
+    expect(await eraseStorage(store, 'm3', 42, [NO_MARKER, 'm0', 'm2'])).toEqual({ id: 'm3', at: 42, before: ['m2', 'm1', 'm0'] })
+    expect((await readMarker(store))?.before).toEqual(['m2', 'm1', 'm0'])
   })
 
   it('refuses, changing nothing, when the storage can\'t be emptied', async () => {

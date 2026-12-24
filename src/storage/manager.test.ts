@@ -508,8 +508,8 @@ describe('manager: files brought back from Dropbox after a start-over (O4)', () 
   }
 
   /** Start over, write an entry on a day that also has an old file, then put old files back in Dropbox and sync. */
-  async function startOverAndBringBack(startedOverBefore: boolean, wanted: (path: string) => boolean) {
-    const { fake, before } = await syncedDevice(startedOverBefore)
+  async function startOverAndBringBack(wanted: (path: string) => boolean) {
+    const { fake, before } = await syncedDevice()
     await m.startOver()
     await m.syncNow()
     expect(await live()).toEqual([])
@@ -528,19 +528,34 @@ describe('manager: files brought back from Dropbox after a start-over (O4)', () 
     ['everything', () => true, true],
     ['only the year folder (the hidden .thumbs forgotten)', (path: string) => path.startsWith('/2026/'), false],
   ])('are read in again on the device that started over: %s', async (_what, wanted, thumb) => {
-    const fake = await startOverAndBringBack(false, wanted)
+    const fake = await startOverAndBringBack(wanted)
     await expectAllBack(['old next day', 'old with photo', 'written since'], thumb)
     for (const text of ['old with photo', 'written since']) expect(fake.text('/2026/2026-11-08.md')).toContain(text)
     await m.syncNow({ force: true }) // and it stays that way
     expect(await live()).toEqual(['old next day', 'old with photo', 'written since'])
   })
 
-  // Records a known weakness, not a wish: when it is fixed, 'written since' must be there too, and no notice.
-  it('KNOWN PROBLEM (O4): the marker of an earlier start-over, brought back too, counts as a new one and clears the device', async () => {
-    const fake = await startOverAndBringBack(true, () => true)
-    expect(m.storageState().startedOverAt).toBe(1)
-    expect(await live()).toEqual(['old next day', 'old with photo'])
-    expect(fake.text('/2026/2026-11-08.md')).not.toContain('written since') // its file was rolled back, and nobody has it any more
+  it.each([
+    ['the device that started over both times', false],
+    ['a device that joined after the second one, and learned of the first from its marker', true],
+  ])('the marker of an earlier start-over, brought back too, clears nothing: %s', async (_who, joinedLater) => {
+    const { fake, before } = await syncedDevice(true)
+    await m.startOver()
+    if (joinedLater) {
+      await dbm.db.meta.bulkDelete(['reset:cloud', 'sync:cloud'])
+      await m.syncNow({ force: true })
+    }
+    await dbm.addEntry('written since', [], DAY + 60_000)
+    await m.syncNow({ force: true })
+    for (const [path, bytes] of before) await fake.put(path, bytes) // the whole folder as it was before the second start-over
+    await m.syncNow({ force: true })
+    expect(m.storageState().startedOverAt).toBeNull()
+    await expectAllBack(['old next day', 'old with photo', 'written since'])
+    expect(fake.text('/2026/2026-11-08.md')).toContain('written since')
+
+    await fake.put(MARKER, JSON.stringify({ id: 'm9', at: 9 })) // a third start-over is still followed
+    await m.syncNow({ force: true })
+    expect(m.storageState().startedOverAt).toBe(9)
   })
 
   it('are read in again on another device, also when it had not heard of the start-over yet', async () => {

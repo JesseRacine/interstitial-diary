@@ -18,7 +18,7 @@ import { type CleanupLocal, type CleanupPlan, type CleanupResult, type UnusedIma
 import { metaPending } from './oauthPending'
 import { fetchOriginal, isStored, limitMode } from './originals'
 import { resumeFromRedirect } from './resume'
-import { type ResetMarker, eraseStorage, newResetId, readMarker, resetAction, resetKey, seenValue } from './startOver'
+import { NO_MARKER, type ResetMarker, type SeenMarkers, eraseStorage, newResetId, readMarker, resetAction, resetKey, seenAfter } from './startOver'
 import { type ProblemKind, problemKind } from './statusText'
 import { emptySyncState } from './sync'
 import { syncAll } from './syncAll'
@@ -120,6 +120,7 @@ const syncKey = (id: string) => `sync:${id}`
 const imagesKey = (id: string) => `images:${id}` // image paths confirmed to exist in that storage
 const lastSyncKey = (id: string) => `lastSync:${id}` // when a sync with that storage last worked, for after a restart
 const accountKey = (id: string) => `account:${id}` // the account last used there, kept after Stop or a change of storage
+const seenKey = (id: string) => `resets:${id}` // every start-over marker acted on there; counts only together with `reset:<id>`
 const eraseKey = (id: string) => `erase:${id}` // photos of entries erased for good, still to be removed there and here
 
 const imagesFor = (id: string): ImageLocal => ({
@@ -249,13 +250,25 @@ async function unsentTo(id: string): Promise<(e: Entry) => boolean> {
   return (e) => !!e.dirty || (elsewhere && e.updatedAt > last)
 }
 
+/** The start-over markers this device has acted on in this storage. Builds up to 29 kept only the last one (`reset:<id>`). */
+async function readSeen(id: string): Promise<SeenMarkers> {
+  const last = await getMeta<string | undefined>(resetKey(id), undefined)
+  return last === undefined ? undefined : [...(await getMeta<string[]>(seenKey(id), [])), last]
+}
+
+/** `reset:<id>` stays plain text: a tab still running an older build reads it, and would clear the device if it did not match. */
+async function saveSeen(id: string, seen: string[], marker: ResetMarker | null) {
+  await setMeta(seenKey(id), seen)
+  await setMeta(resetKey(id), marker?.id ?? NO_MARKER)
+}
+
 /**
  * If another device started the journal over since this device last synced with this storage, clear this device's
  * copy first (so the next sync doesn't upload it all again), except what the storage never got: this device has the only
  * copy of that. See storage/startOver.ts for the rules.
  */
 async function followStartOver(id: string, s: FileStore) {
-  const seen = await getMeta<string | undefined>(resetKey(id), undefined)
+  const seen = await readSeen(id)
   const marker = await readMarker(s)
   const action = resetAction(seen, marker, await syncedBefore(id))
   const unsent = await unsentTo(id)
@@ -265,7 +278,7 @@ async function followStartOver(id: string, s: FileStore) {
     missingImages.replace([])
     set({ startedOverAt: marker!.at, lastReport: null, imagesFailed: 0, imageError: null })
   }
-  if (action !== 'none') await setMeta(resetKey(id), seenValue(marker))
+  if (action !== 'none') await saveSeen(id, seenAfter(seen, marker), marker)
 }
 
 /**
@@ -280,8 +293,9 @@ export async function startOver(): Promise<void> {
   await exclusive(async () => {
     const id = state.backendId
     if (id && store) {
-      const marker = await eraseStorage(store, newResetId())
-      await setMeta(resetKey(id), marker.id)
+      const seen = await readSeen(id)
+      const marker = await eraseStorage(store, newResetId(), Date.now(), seen)
+      await saveSeen(id, seenAfter(seen, marker), marker)
     }
     await eraseLocalJournal()
     clearDraft()
@@ -545,8 +559,8 @@ const accountOf = (s: { backendId: string; config: unknown }): string | null =>
 
 /**
  * Save another storage (or none) in place of the current one. The account of the one that goes is kept (only its id), so
- * a later sign-in is known to be the same account or a different one. The start-over marker it has seen (`reset:<id>`)
- * stays only with a known account: it says nothing about another one.
+ * a later sign-in is known to be the same account or a different one. The start-over markers it has seen (`reset:<id>`)
+ * stay only with a known account: they say nothing about another one.
  */
 async function replaceSaved(next: SavedStorage | null) {
   await db.transaction('rw', db.meta, db.entries, async () => {
@@ -582,7 +596,7 @@ async function compareAccount(backendId: string, config: unknown): Promise<'same
  */
 async function startedOverMeanwhile(backendId: string, s: FileStore): Promise<ResetMarker | null> {
   if ((await getMeta<SavedStorage | null>('storage', null))?.backendId === backendId) return null
-  const seen = await getMeta<string | undefined>(resetKey(backendId), undefined)
+  const seen = await readSeen(backendId)
   if (seen === undefined) return null
   const marker = await readMarker(s)
   if (resetAction(seen, marker, true) !== 'clear') return null
@@ -605,7 +619,7 @@ async function adopt(backendId: string, config: unknown, s: FileStore, label: st
     await replaceSaved({ backendId, config, connectedAt: at })
     await setMeta(syncKey(backendId), emptySyncState()) // new location: compare everything afresh
     await forgetStoredPhotos(backendId) // ...and it doesn't have the photos yet
-    const known = sameAccount && (await getMeta<string | undefined>(resetKey(backendId), undefined)) !== undefined
+    const known = sameAccount && (await readSeen(backendId)) !== undefined
     if (!known) await db.meta.bulkDelete([lastSyncKey(backendId), resetKey(backendId)])
     const lastSync = await getMeta<number | null>(lastSyncKey(backendId), null)
     store = s

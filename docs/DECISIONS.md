@@ -89,3 +89,6 @@
   slow connection a photo that never finished held back all text, in both directions. Accepted: another device can show an
   entry before its photo is there. Claude's choices while building it: what the text sync did is saved before the photos start, and
   photos are still sent when the text sync fails (except after a timeout).
+- 2026-12-23: A start-over marker that was handled before is ignored when it comes back (files restored in Dropbox). Chosen by the
+  user. Claude's choice while building it: every new marker also names the earlier ones, for devices that joined later. Rejected:
+  comparing the markers' times, because device clocks can be wrong.

@@ -188,10 +188,10 @@ back (tested). **Decide:** whether any guard is wanted (for example, never accep
     Entries written since stay, also when an older version of that day's file is put back.
   - **Only the year folder restored, not the hidden `.thumbs`:** the text is back, but photos show "Not synced yet" until each is opened
     (the full photo is there). Restoring `.thumbs` too avoids it.
-  - **KNOWN PROBLEM, not fixed:** if Start over was used twice and `.meta/reset.json` is put back to the version of the first time (for
-    instance by rolling back the whole folder), every device takes the old marker for a new start-over and clears itself. What is in the
-    files comes back, but an entry written since whose file was rolled back too is gone. Rare. Fix idea: each device remembers all
-    the marker ids it has acted on and ignores those.
+  - **Found and fixed 2026-12-23:** if Start over was used twice and `.meta/reset.json` was put back to the version of the first time (for
+    instance by rolling back the whole folder), every device took the old marker for a new start-over and cleared itself, and an entry
+    written since whose file was rolled back too was gone. Now old markers are recognized (DESIGN.md "Start over"). Left: a start-over
+    from before build 30 is only known to devices that still have it as their last one.
 
 ## Disproved
 

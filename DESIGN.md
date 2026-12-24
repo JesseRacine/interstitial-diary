@@ -487,9 +487,9 @@ browser's data (OPFS): then a stored file is not a separate copy, so the app kee
 **Start over** (Settings, added 2026-11-12; `storage/startOver.ts`, `startOver()` in `manager.ts`): erases the whole
 journal on this device and in the connected storage, after the user types START OVER (a text-only backup is offered
 first). Every device would otherwise upload its copy again, so the storage gets a marker, `.meta/reset.json`
-(`{ id, at }`, not a diary file: `list()` never returns it and the sync engine ignores it). Each device remembers per
-module the marker id it has acted on (meta `reset:<id>`, or `none`). At the start of each sync: a marker it hasn't seen
-while it remembered another one (or `none`) → it clears its own copy (`eraseLocalJournal`: entries, photos, `sync:*`,
+(`{ id, at, before? }`, not a diary file: `list()` never returns it and the sync engine ignores it). Each device remembers per
+module the marker ids it has acted on (meta `reset:<id>`: the last one, or `none`; `resets:<id>`: all of them). At the start of each sync: a marker it hasn't seen
+while it remembered others (or `none`) → it clears its own copy (`eraseLocalJournal`: entries, photos, `sync:*`,
 `images:*`; settings stay), **except live entries this storage never got** (see below), and shows "Journal started over"; nothing remembered yet → if it **had synced with this
 storage before** (its `sync:<id>` lists files: it ran an older version) and there is a marker, it clears too; if it
 just connected (sync state empty), it only remembers the marker, so connecting a device still merges its entries.
@@ -497,6 +497,9 @@ just connected (sync state empty), it only remembers the marker, so connecting a
 uploaded its old copy again.) Order on the starting
 device: `removeAll()`, then the marker, then the local erase, so a failure part-way never leaves a marker without the
 storage emptied, and a failure before that changes nothing locally.
+**An old marker that comes back** (2026-12-23; files restored in Dropbox) is not a new start-over: a device ignores every id it
+has acted on, and each marker names the earlier ones in `before`, for devices that joined later. `reset:<id>` stays plain text
+because a tab still running build 29 or older reads it.
 **What a clearing device keeps** (2026-12-23; `unsentTo` in `manager.ts`): entries still waiting to be sent (`dirty`), new or
 changed, with their photos and old versions; they are sent in the same sync. If another storage was used since the last sync
 with this one, also everything changed after that sync; if no sync with this storage ever finished, everything. Unsent
