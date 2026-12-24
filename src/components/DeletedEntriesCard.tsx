@@ -49,7 +49,7 @@ export function DeletedEntriesCard() {
   const warning = (
     <>
       <strong>This can’t be undone.</strong> The text and photos are erased{storage ? <> here and, at their next sync, on your other devices</> : ' from this device'}.
-      {s.backendId === 'dropbox' ? ' Dropbox may keep older versions of its files for about 30 days (dropbox.com > Deleted files).' : ''}
+      {s.backendId === 'dropbox' ? ' Dropbox itself keeps the old text for about 30 days or longer, depending on your plan, in the version history of that day’s file, and the photos under Deleted files (both on dropbox.com).' : ''}
       {elsewhere && ` ${elsewhere}`}
       {storage ? ' Open the app once on your other devices first, so they have this version.' : ''}
     </>

@@ -963,7 +963,8 @@ async function askOtherAccount(r: SignedIn) {
   const yes = await confirmDialog(
     `This is a different ${name} account than the one this device used before.\n\n`
     + 'If you go on, your whole journal is copied to this account and merged with any journal already in it. '
-    + 'The files in the other account stay as they are.\n\n'
+    + 'From then on the two are one journal. Going back to the other account later does not separate them again: '
+    + 'it takes this account’s entries along, and what was deleted here is deleted there too.\n\n'
     + `Nothing has been copied yet. If you meant the other account, press Cancel, switch accounts on ${name}’s website, and sign in here again.`,
     { confirmLabel: 'Use this account', danger: true },
   )

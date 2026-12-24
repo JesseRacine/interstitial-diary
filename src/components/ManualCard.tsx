@@ -176,8 +176,9 @@ export function ManualCard() {
             <li>They are the same journal in their own window, and they update themselves: a new version shows when you open the app, with no reload.</li>
             <li>The Windows app keeps its journal in a <code>journal-data</code> folder beside the program. A copy of the program in another
               folder starts with its own empty journal. You can drop photos onto its window.</li>
-            <li>The app, the website and the installed web app each keep their own copy in the device. To share one journal between devices,
-              use Dropbox under Where entries are saved.</li>
+            <li>The Windows app, the Android app and each browser keep their own copy on the device. The website and the web app you
+              installed from that same browser are one journal: two windows on the same copy. To share one journal between devices, or
+              between these copies, use Dropbox under Where entries are saved.</li>
             <li>Settings &gt; About shows the build number.</li>
           </ul>
 
@@ -196,13 +197,26 @@ export function ManualCard() {
             <li>When saving fails, the status at the top says why (“No connection”, “Dropbox is full”) and how many changes are still
               waiting; they stay on this device and are sent when it works again. On a phone the same warning shows above the text while you type.</li>
             <li>If you sign in to a different Dropbox account than before, the app asks first. <strong>Use this account</strong> copies your
-              whole journal there and merges it with what is in it; <strong>Cancel</strong> changes nothing.</li>
+              whole journal there and merges it with what is in it; <strong>Cancel</strong> changes nothing. After <strong>Use this
+              account</strong> the two are one journal, and signing in to your own account again does not separate them: the other
+              account&apos;s entries come along, and what was deleted there is deleted in yours too (restore it under Settings &gt; Deleted entries).</li>
+            <li><strong>If you used the wrong account by mistake:</strong> press <strong>Stop</strong> on this device right away, then
+              <strong> Export</strong>. On this device delete the entries that are not yours. In the other account, delete your entries
+              in the app there; if that account had no journal before, remove the app&apos;s folder on dropbox.com instead. Then sign in to
+              your own account.</li>
             <li><strong>This device hasn’t synced since …</strong> appears when syncing has not worked for a day or more. Entries may be out
               of date here then, so sync first if you can before you change old ones.</li>
             <li><strong>This device’s clock is about … ahead</strong> (or behind) appears with Dropbox when the device&apos;s clock is 5 minutes or
               more off. When two devices change the same entry, the later time wins, so set the clock right (best: automatic).</li>
             <li><strong>Export</strong> downloads everything as a .zip: a backup you can keep. Saving to Dropbox or a folder is not a backup on its own
               (a mistake or a deletion is copied along), so the app reminds you to export every 14 days. Settings &gt; Data safety turns that off.</li>
+            <li><strong>Putting an export back:</strong> there is no Import button. Unzip the file; on a computer, choose its
+              <code> InterstitialDiary</code> folder under Where entries are saved &gt; Folder on this computer. The app reads the entries
+              in and adds them to what the device has. An entry you changed or deleted after the export stays as it is now.</li>
+            <li><strong>A lost or stolen phone</strong> still has your journal in it, and the app has no lock of its own: the phone&apos;s
+              screen lock is what protects it. Delete permanently and Start over reach that phone only if the app is opened on it
+              while it is still connected. To stop it from reading or changing the journal in Dropbox, remove the app in your Dropbox
+              account&apos;s settings (connected apps); that does not erase the copy on the phone.</li>
             <li><strong>Start over</strong> erases the whole journal, here and in the storage; your other devices clear themselves
               the next time they sync, also after signing in again. Entries a device had not sent yet are kept and sent. What you deleted
               permanently before stays gone, also when old files are put back later. A device where you
