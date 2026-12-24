@@ -215,6 +215,14 @@ is running (usually that catches up), but not when the sync failed or access is 
 with the next sync that works. **Try again** / **Sign in again** / **Allow access**, and **Hide** (until the app restarts or
 has synced). Not with "Files inside this browser": no other device writes there. Settings shows "last synced" next to a problem.
 
+**"This device's clock is about 3 hours ahead"** (`src/lib/clockCheck.ts`, `ClockNotice.tsx`; 2026-12-23): a notice above the
+journal when the clock is 5 minutes or more off, because the newest edit wins by the device's clock. A storage that has a
+clock of its own says how far off this device is (`FileStore.clockOff`, optional; only Dropbox): each day file it writes comes
+back with Dropbox's time (`server_modified`), which must lie between sending and the answer, so a slow upload is never taken
+for a wrong clock. A file sent with the contents Dropbox already has is not written again and comes back with its old time, so
+an answer with a `rev` seen before is ignored. The notice goes with the first save after the clock was set right, or with
+**Hide** (until the app restarts). It only warns: stamps and the merge are not touched.
+
 **The status pill when a sync fails** (`src/storage/statusText.ts`; 2026-12-23): it says why in a few words and keeps
 counting what waits: "No connection · 3 changes waiting", "Dropbox is full", "Dropbox isn't answering" (a request timed
 out), else "Problem saving". The reason is worked out when the sync fails (`problemKind`: the browser says it is offline

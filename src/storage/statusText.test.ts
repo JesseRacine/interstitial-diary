@@ -6,7 +6,7 @@ import { problemKind, problemText, statusText, typingTrouble } from './statusTex
 
 const state = (patch: Partial<StorageState>): StorageState => ({
   backendId: 'dropbox', label: 'Dropbox', status: 'ok', message: null, problem: null, lastSync: null, lastReport: null, pending: 0,
-  imagesWaiting: 0, imagesFailed: 0, imageError: null, restored: true, signInError: null, startedOverAt: null, activity: null,
+  imagesWaiting: 0, imagesFailed: 0, imageError: null, restored: true, signInError: null, startedOverAt: null, activity: null, clockOff: null,
   ...patch,
 })
 

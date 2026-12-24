@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BackupReminder } from './components/BackupReminder'
 import { BehindNotice } from './components/BehindNotice'
+import { ClockNotice } from './components/ClockNotice'
 import { CalendarView } from './components/CalendarView'
 import { Capture } from './components/Capture'
 import { DialogHost } from './components/DialogHost'
@@ -253,6 +254,7 @@ export default function App() {
 
       <BackupReminder entries={entries} onBackUp={() => { setView('settings'); setQuery('') }} />
       <BehindNotice />
+      <ClockNotice />
       <UnfinishedEdits onGoTo={goToEntry} />
 
       <SearchBar query={query} setQuery={changeQuery} inputRef={searchRef} tagStats={tagStats}

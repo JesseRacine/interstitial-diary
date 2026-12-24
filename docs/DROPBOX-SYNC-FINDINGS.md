@@ -114,6 +114,9 @@ _Line numbers below are from build 26; where to look now is in PROGRESS.md under
 - **Fixed, 2026-12-23** (a reminder every 14 days with every storage, the user's choice): No backup reminder while Dropbox is chosen (`lib/dataSafety.ts`), though the Manual says Dropbox alone is no backup.
 
 ### R4. A wrong clock picks the winner
+- **Done 2026-12-23** (the user chose: the written limit plus a warning; DESIGN.md "This device's clock", the limit in
+  LIMITS-AND-IDEAS.md). Who wins is unchanged. The text below is how it was at build 27.
+
 Stamps are `Date.now()` (world time, so zones and summer time are harmless). A fast clock beats a later edit made on
 a device that had not received its version; a fast-clock deletion can too. With stamps far in the future, two devices
 editing the same entry can produce equal stamps, and `sync.ts` 92-102 then takes the text already in storage for a

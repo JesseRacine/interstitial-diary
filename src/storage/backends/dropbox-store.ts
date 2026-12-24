@@ -9,7 +9,8 @@ import { bodyBytes, fetchWithTimeout } from './timeout'
  * Facts from docs.dropboxapi.com (read 2026-11-12): RPC calls take a JSON body; upload/download take their arguments
  * in the Dropbox-API-Arg header (non-ASCII as \uXXXX); endpoint errors are 409 with an `error_summary` to match by
  * prefix; 401 `expired_access_token` means get a new token; 429 says how long to wait in Retry-After; one upload is at
- * most 150 MiB. Paths are case-insensitive.
+ * most 150 MiB. Paths are case-insensitive. Uploading a file with identical contents writes nothing (read 2026-12-23), so
+ * the answer then has the `server_modified` of the earlier write.
  */
 
 const RPC = 'https://api.dropboxapi.com/2/'
@@ -61,6 +62,7 @@ interface FileMeta {
   path_display?: string
   size?: number
   rev?: string
+  server_modified?: string // Dropbox's own time of the last write, in whole seconds
   content_hash?: string | null
 }
 
@@ -71,6 +73,8 @@ export interface DropboxStoreOptions {
   token: TokenSource
   fetch?: typeof fetch
   sleep?: (ms: number) => Promise<void>
+  /** This device's clock (tests). */
+  now?: () => number
   /** How many times one call waits and tries again after 429/503 (default 4). */
   retries?: number
 }
@@ -88,6 +92,20 @@ export function dropboxStore(opts: DropboxStoreOptions): RemovableBlobStore {
   const fetchFn = fetchWithTimeout(opts.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a)), NAME, requestTimeoutMs)
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   const retries = opts.retries ?? 4
+  const now = opts.now ?? Date.now
+
+  let clockOff: number | null = null
+  const seenRevs = new Map<string, string>() // path -> Dropbox's rev as last listed or written: the same one means nothing was written
+
+  /** Compare the clocks after a write that was sent at `sent`: Dropbox wrote the file some time between then and now. */
+  function checkClock(path: string, m: FileMeta, sent: number) {
+    const got = now()
+    const at = Date.parse(m.server_modified ?? '')
+    if (!m.rev || seenRevs.get(path) === m.rev || Number.isNaN(at)) return
+    seenRevs.set(path, m.rev)
+    // The time is cut to whole seconds, so less than a second "ahead" is nothing.
+    clockOff = sent - at >= 1000 ? sent - at : at > got ? got - at : 0
+  }
 
   /** One call, with a new token once after a 401 and waits after 429/503. Returns the final response. */
   async function send(url: string, init: (token: string) => RequestInit): Promise<Response> {
@@ -205,6 +223,7 @@ export function dropboxStore(opts: DropboxStoreOptions): RemovableBlobStore {
 
   return {
     changes,
+    clockOff: () => clockOff,
     // Lists the root, then only the year folders and .meta, one level each: image folders are never walked.
     async list() {
       const out: StoredFile[] = []
@@ -213,7 +232,9 @@ export function dropboxStore(opts: DropboxStoreOptions): RemovableBlobStore {
         if (f['.tag'] !== 'folder' || !(/^\d{4}$/.test(f.name) || f.name === '.meta')) continue
         for (const m of await listFolder(f.path_lower ?? dbxPath(f.name))) {
           const path = `${f.name}/${m.name}`
-          if (m['.tag'] === 'file' && isDiaryFile(path)) out.push({ path, rev: revOf(m) })
+          if (m['.tag'] !== 'file' || !isDiaryFile(path)) continue
+          out.push({ path, rev: revOf(m) })
+          if (m.rev) seenRevs.set(path, m.rev)
         }
       }
       return out
@@ -223,8 +244,10 @@ export function dropboxStore(opts: DropboxStoreOptions): RemovableBlobStore {
       return res ? res.text() : null
     },
     async write(path, text) {
-      const m = await upload(path, new TextEncoder().encode(text), 'overwrite')
-      return revOf(m!)
+      const sent = now()
+      const m = (await upload(path, new TextEncoder().encode(text), 'overwrite'))!
+      checkClock(path, m, sent)
+      return revOf(m)
     },
     async remove(path) {
       await del(path)

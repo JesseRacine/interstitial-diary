@@ -700,6 +700,26 @@ describe('manager: connect and reconnect', () => {
   })
 })
 
+describe('manager: a clock that is wrong', () => {
+  it('is shown after a sync, kept while nothing is sent, and forgotten with the storage', async () => {
+    await load()
+    const { storageState, connect, disconnect, syncNow } = m
+    await connect('local')
+    expect(storageState().clockOff).toBeNull() // this storage cannot tell
+    let off: number | null = 3 * 3_600_000
+    h.stores['local:L'].clockOff = () => off
+    await syncNow({ force: true })
+    expect(storageState().clockOff).toBe(off)
+    off = 0
+    await syncNow({ force: true })
+    expect(storageState().clockOff).toBe(0)
+    off = 3 * 3_600_000
+    await syncNow({ force: true })
+    await disconnect()
+    expect(storageState().clockOff).toBeNull()
+  })
+})
+
 describe('manager: making room for photos', () => {
   const MB = 1024 * 1024
   const PHOTO = { hash: 'aaaaaaaaaaaaaaaa', ext: 'jpg', w: 4, h: 4 }

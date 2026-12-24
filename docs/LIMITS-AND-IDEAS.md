@@ -13,6 +13,13 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   (DESIGN.md "Unfinished edits"), but it takes "Continue editing" to go on.
 - Replaced versions (DESIGN.md) are only on the device whose text was replaced. If that device's data was cleared, or it never
   opens the app again, nobody has the old text. Replaced notes on people and places are listed in Settings only.
+- **A wrong clock can pick the winner.** When two devices change the same entry before they sync, the newest edit wins by the
+  clock of the device it was made on. A device whose clock is ahead can win with an older edit or deletion; one that is
+  behind can lose with a newer one. (Time zones and summer time do not matter, and an edit made after seeing the other version
+  always wins.) The replaced text is kept for 30 days on the device where it was replaced, and a deleted entry can be restored.
+  Two different edits with exactly the same stamp (only likely with stamps in the future): the one that synced first stays.
+  With Dropbox the app warns about a clock that is 5 minutes or more off (DESIGN.md "This device's clock"), but only after a
+  day file was sent, and not after a restart until the next one. With a folder nothing can tell.
 - A new note typed on a person's or place's page (+ Add note) is lost when that page leaves the screen before Save.
 - The unsaved new entry with two windows open: each window has its own, and the last one changed is the one kept for the next
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.

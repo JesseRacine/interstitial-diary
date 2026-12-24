@@ -104,6 +104,42 @@ describe('syncOnce', () => {
     expect(b.local.entries.get('c1')!.day).toBe('2026-11-07')
   })
 
+  // A wrong clock (docs/LIMITS-AND-IDEAS.md): the newest stamp wins, whatever the true order was. These pin what holds then.
+  it('a clock that is ahead: its older edit wins on both devices, and the next edit made on top of it wins again', async () => {
+    const store = memoryStore()
+    const a = device([makeEntry('first', at(8, 9), 'x')])
+    const b = device()
+    await a.sync(store)
+    await b.sync(store)
+    b.edit('x', 'older edit, fast clock', S(1_000_000))
+    a.edit('x', 'newer edit, right clock', S(10))
+    await a.sync(store)
+    await b.sync(store)
+    await a.sync(store)
+    expect([a.live(), b.live()]).toEqual([['older edit, fast clock'], ['older edit, fast clock']])
+    a.edit('x', 'edited after seeing it', a.local.entries.get('x')!.updatedAt + 1) // nextStamp in lib/db.ts, clock far behind the stamp
+    await a.sync(store)
+    await b.sync(store)
+    expect(b.live()).toEqual(['edited after seeing it'])
+  })
+
+  it('two different edits with the same stamp: both devices end up with the one that synced first', async () => {
+    const store = memoryStore()
+    const a = device([makeEntry('first', at(8, 9), 'x')])
+    const b = device()
+    await a.sync(store)
+    await b.sync(store)
+    const far = Date.now() + 1000 * 86_400_000
+    a.edit('x', 'edit on a', far)
+    b.edit('x', 'edit on b', far)
+    await a.sync(store)
+    await b.sync(store)
+    await a.sync(store)
+    expect([a.live(), b.live()]).toEqual([['edit on a'], ['edit on a']])
+    expect((await b.sync(store)).written).toBe(0) // settled: no going back and forth
+    expect((await a.sync(store)).written).toBe(0)
+  })
+
   it('edits and deletions propagate; an emptied day file is removed', async () => {
     const store = memoryStore()
     const a = device()

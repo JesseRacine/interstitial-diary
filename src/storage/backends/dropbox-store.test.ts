@@ -289,6 +289,77 @@ describe('dropboxStore: tokens, limits and errors', () => {
   })
 })
 
+describe('dropboxStore: is this device’s clock right?', () => {
+  const HOUR = 3_600_000
+  const TRUE_TIME = Date.UTC(2026, 11, 23, 12)
+  const DAY_FILE = '2026/2026-12-23.md'
+
+  /** Dropbox with the true time and a device whose clock is `off` ms away from it. `pass` lets time go by for both. */
+  function clocks(off: number) {
+    let time = TRUE_TIME
+    const fake = fakeDropbox({ now: () => time })
+    const store = dropboxStore({ token: async () => fake.token, fetch: fake.fetch, now: () => time + off })
+    return { fake, store, pass: (ms: number) => { time += ms } }
+  }
+
+  it.each([['ahead', 3 * HOUR], ['behind', -3 * HOUR], ['right', 0]])('an upload shows a clock that is %s', async (_what, off) => {
+    const { store } = clocks(off)
+    expect(store.clockOff!()).toBeNull() // nothing uploaded yet: not known
+    await store.write(DAY_FILE, 'one')
+    expect(store.clockOff!()).toBe(off)
+  })
+
+  it('a slow upload is not a wrong clock, whether the way there or the answer was slow', async () => {
+    let time = TRUE_TIME
+    let there = HOUR
+    let back = 0
+    const fake = fakeDropbox({ now: () => time })
+    const slow = (async (...a: Parameters<typeof fetch>) => {
+      time += there
+      const res = await fake.fetch(...a)
+      time += back
+      return res
+    }) as typeof fetch
+    const store = dropboxStore({ token: async () => fake.token, fetch: slow, now: () => time })
+    await store.write(DAY_FILE, 'one')
+    expect(store.clockOff!()).toBe(0)
+    there = 0
+    back = HOUR
+    await store.write(DAY_FILE, 'two')
+    expect(store.clockOff!()).toBe(0)
+  })
+
+  it('a file sent again unchanged tells nothing: Dropbox writes nothing and answers with the old time', async () => {
+    const { fake, store, pass } = clocks(0)
+    await fake.put(`/${DAY_FILE}`, 'one')
+    pass(48 * HOUR)
+    await store.list()
+    await store.write(DAY_FILE, 'one')
+    expect(store.clockOff!()).toBeNull()
+    await store.write(DAY_FILE, 'two')
+    pass(48 * HOUR)
+    await store.write(DAY_FILE, 'two') // also when this device wrote it, without a new listing
+    expect(store.clockOff!()).toBe(0)
+  })
+
+  it('the next upload after the clock was set right says so', async () => {
+    let off = 3 * HOUR
+    const fake = fakeDropbox({ now: () => TRUE_TIME })
+    const store = dropboxStore({ token: async () => fake.token, fetch: fake.fetch, now: () => TRUE_TIME + off })
+    await store.write(DAY_FILE, 'one')
+    off = 0
+    await store.write(DAY_FILE, 'two')
+    expect(store.clockOff!()).toBe(0)
+  })
+
+  it('an answer without a usable time saves the file as usual and tells nothing', async () => {
+    const answer = { '.tag': 'file', name: 'x', rev: '01', content_hash: 'h', server_modified: 'soon' }
+    const store = dropboxStore({ token: async () => 't', fetch: (async () => new Response(JSON.stringify(answer))) as typeof fetch })
+    expect(await store.write(DAY_FILE, 'one')).toBe('h')
+    expect(store.clockOff!()).toBeNull()
+  })
+})
+
 describe('two devices syncing through the fake Dropbox (sync engine + photos)', () => {
   const at = (d: number, h: number, m = 0) => new Date(2026, 10, d, h, m).getTime()
 

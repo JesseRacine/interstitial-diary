@@ -2,7 +2,7 @@
  * A small in-memory imitation of the parts of Dropbox's HTTP API that dropbox-store.ts uses, behind a `fetch`.
  * For tests only. It follows what Dropbox's docs say (409 + error_summary to match by prefix, delete_v2 using
  * `path_lookup/not_found`, case-insensitive paths, content_hash, has_more paging, 401 expired_access_token, 429 with
- * Retry-After) and is deliberately strict where the real API is: the root must be "" and other paths must start with "/".
+ * Retry-After, an upload with identical contents writes nothing) and is deliberately strict where the real API is: the root must be "" and other paths must start with "/".
  */
 
 interface FakeFile {
@@ -10,6 +10,7 @@ interface FakeFile {
   bytes: Uint8Array
   hash: string
   rev: number
+  modified: number // Dropbox's own time of the last write (ms)
 }
 
 const textJson = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -28,8 +29,9 @@ export interface FakeCall {
   arg: Record<string, unknown>
 }
 
-export function fakeDropbox(opts: { pageSize?: number } = {}) {
+export function fakeDropbox(opts: { pageSize?: number; now?: () => number } = {}) {
   const pageSize = opts.pageSize ?? 2
+  const now = opts.now ?? Date.now // Dropbox's clock
   const files = new Map<string, FakeFile>() // key: lower-cased path
   let validToken = 'token-1'
   let revCounter = 0
@@ -42,7 +44,8 @@ export function fakeDropbox(opts: { pageSize?: number } = {}) {
 
   const meta = (f: FakeFile) => {
     const name = f.display.slice(f.display.lastIndexOf('/') + 1)
-    return { '.tag': 'file', name, path_display: f.display, path_lower: f.display.toLowerCase(), size: f.bytes.length, rev: `0${f.rev}`, content_hash: f.hash }
+    return { '.tag': 'file', name, path_display: f.display, path_lower: f.display.toLowerCase(), size: f.bytes.length, rev: `0${f.rev}`, content_hash: f.hash,
+      server_modified: new Date(f.modified).toISOString().replace(/\.\d+Z$/, 'Z') }
   }
 
   /** Immediate children of a folder ("" is the root): files and the folders implied by deeper files. */
@@ -121,9 +124,11 @@ export function fakeDropbox(opts: { pageSize?: number } = {}) {
       case 'files/upload': {
         if (arg.autorename !== false) return textJson(400, { error_summary: 'test expects autorename: false' })
         const existing = files.get(key)
+        const hash = await sha256Hex(body)
+        if (existing?.hash === hash) return textJson(200, meta(existing)) // the same contents: no new version, the old time
         if (existing && arg.mode === 'add') return err409('path/conflict/file')
         if (arg.mode !== 'add' && arg.mode !== 'overwrite') return textJson(400, { error_summary: 'unexpected mode' })
-        const f: FakeFile = { display: existing?.display ?? path, bytes: body, hash: await sha256Hex(body), rev: ++revCounter }
+        const f: FakeFile = { display: existing?.display ?? path, bytes: body, hash, rev: ++revCounter, modified: now() }
         files.set(key, f)
         changeLog.push(f.display)
         return textJson(200, meta(f))
@@ -167,7 +172,7 @@ export function fakeDropbox(opts: { pageSize?: number } = {}) {
     /** Put a file directly into the fake (as if another app wrote it). */
     async put(path: string, data: string | Uint8Array) {
       const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data
-      files.set(path.toLowerCase(), { display: path, bytes, hash: await sha256Hex(bytes), rev: ++revCounter })
+      files.set(path.toLowerCase(), { display: path, bytes, hash: await sha256Hex(bytes), rev: ++revCounter, modified: now() })
       changeLog.push(path)
     },
     /** From now on every bookmark taken earlier is refused with `reset` (the app must fall back to a full look). */

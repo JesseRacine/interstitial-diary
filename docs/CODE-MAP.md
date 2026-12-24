@@ -133,6 +133,7 @@ src/
     useBrowserOnlyMode.ts  hook: is the data only in this browser (null until the saved storage is read: `restored`)
     DataSafetyCard.tsx  Settings: persistent-storage state, last backup, backup-reminder switch
     BehindNotice.tsx    "This device hasn't synced since ..." above the search bar (rule and text: lib/behind.ts)
+    ClockNotice.tsx     "This device's clock is about ... ahead" above the search bar (rule and text: lib/clockCheck.ts)
     BackupReminder.tsx  the notice above the search bar (Back up now / Later / Stop reminding me)
     PhotoStorageCard.tsx  Settings: photo space used, original-cache limit, "Photos of deleted entries" cleanup
     ExportCard.tsx      export: text zip, or "Include photos"

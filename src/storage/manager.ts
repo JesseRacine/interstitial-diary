@@ -72,6 +72,7 @@ export interface StorageState {
   signInError: string | null // a sign-in on another site (Dropbox) that could not be finished; the old storage stays
   startedOverAt: number | null // another device started the journal over (when), so this device cleared its copy
   activity: string | null // what a running sync is doing right now ("Sending photo file 1 of 3 (4.2 MB)"); null when none runs
+  clockOff: number | null // how far this device's clock is ahead of the storage's (ms), when that is known (see FileStore.clockOff)
 }
 
 /** Photos the badge reports as waiting: still to save from here, plus ones that failed to download. */
@@ -79,7 +80,7 @@ export const imagesPending = (s: StorageState) => s.imagesWaiting + s.imagesFail
 
 let state: StorageState = {
   backendId: null, label: null, status: 'off', message: null, problem: null, lastSync: null, lastReport: null, pending: 0,
-  imagesWaiting: 0, imagesFailed: 0, imageError: null, restored: false, signInError: null, startedOverAt: null, activity: null,
+  imagesWaiting: 0, imagesFailed: 0, imageError: null, restored: false, signInError: null, startedOverAt: null, activity: null, clockOff: null,
 }
 const listeners = new Set<() => void>()
 function set(patch: Partial<StorageState>) {
@@ -195,7 +196,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         await setMeta(lastSyncKey(id), at)
         bookmark = mark
         set({
-          status: 'ok', message: null, activity: null, lastSync: at, lastReport: r.report,
+          status: 'ok', message: null, activity: null, lastSync: at, lastReport: r.report, clockOff: current.clockOff?.() ?? null,
           imagesFailed: r.pulled?.failed ?? 0, // failed writes stay unsaved, so imagesWaiting already counts them
           imageError: r.images?.errors[0] ?? r.pulled?.errors[0] ?? r.erased.errors[0] ?? null,
         })
@@ -531,7 +532,7 @@ async function adopt(backendId: string, config: unknown, s: FileStore, label: st
     missingImages.replace([]) // that answer was about the old storage
     set({
       backendId, label, status: 'ok', message: null, lastSync: null, lastReport: null, imagesFailed: 0, imageError: null,
-      signInError: null,
+      signInError: null, clockOff: null,
     })
   })
   await syncNow()
@@ -581,7 +582,7 @@ async function pickUpOtherTab() {
     if (!saved?.connectedAt || saved.connectedAt === connectedAt) return
     while (running) await running
     missingImages.replace([])
-    set({ lastSync: null, lastReport: null, imagesFailed: 0, imageError: null, signInError: null })
+    set({ lastSync: null, lastReport: null, imagesFailed: 0, imageError: null, signInError: null, clockOff: null })
     await openSaved(saved, false)
   } catch (e) {
     console.warn('Could not check for storage chosen in another tab:', e)
@@ -608,5 +609,5 @@ export async function disconnect() {
   clearTimeout(timer)
   missingImages.replace([])
   await db.meta.delete('storage')
-  set({ backendId: null, label: null, status: 'off', message: null, lastSync: null, lastReport: null, imagesFailed: 0, imageError: null })
+  set({ backendId: null, label: null, status: 'off', message: null, lastSync: null, lastReport: null, imagesFailed: 0, imageError: null, clockOff: null })
 }

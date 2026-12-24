@@ -64,3 +64,7 @@
   replacements are ordinary edits made on another device.
 - 2026-12-23: A notice says when a device has not synced for a day or more. Asked for by the user. Claude's choices while
   building it: one day (an open app syncs every few minutes), a Hide button, and it only warns (editing is not blocked).
+- 2026-12-23: A wrong clock is written down as a limit, and the app warns about it with Dropbox (it compares the clocks when a
+  day file is sent). Chosen by the user. Why: it fixes the cause, and the replaced text is kept for 30 days anyway. Rejected:
+  only the written limit, and distrusting stamps far in the future (a device that is behind would distrust good versions, and
+  devices could disagree about the winner). Claude's choice while building it: 5 minutes, so small drift does not nag.

@@ -43,6 +43,11 @@ _Moved out of `CLAUDE.md` on 2026-11-30. Open it before checking a change in the
   with `setMeta('storage', { backendId: 'folder', config: <that handle>, connectedAt: 1 })`, then `removeEntry` it from the
   root and reload: every sync ends in "Problem saving". Create the directory again and the same handle works. To look long
   out of date, set `lastSync:folder` in `meta`. Afterwards `disconnect()`, delete the `*:folder` keys and the directory.
+- **Dropbox without Dropbox** (used 2026-12-23; `127.0.0.1:5173` only): import `/src/storage/backends/fake-dropbox.ts`, replace
+  `window.fetch` so that `*.dropboxapi.com` goes to `fakeDropbox({ now }).fetch` and `oauth2/token` returns
+  `{ access_token: fake.token, expires_in: 3600 }`, save `setMeta('storage', { backendId: 'dropbox', config: { refreshToken:
+  'fake', accountId: '' }, connectedAt: 2 })` and dispatch `visibilitychange` on `document`. A `now` that is off shows the clock
+  notice. **`disconnect()` before any reload**: the replaced `fetch` is gone then, and the fake sign-in would go to the real Dropbox.
 - **A version from another device**: call `applySynced([newer entry], new Map([[id, the current updatedAt]]))` from `lib/db.ts`.
 - Cleaning up: for a plain journal, `indexedDB.deleteDatabase('interstitial-diary')` then reload worked on 2026-11-30. If the
   pane refuses it: `disconnect()` the module, delete the OPFS entries (`navigator.storage.getDirectory()`), and delete only the

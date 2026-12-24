@@ -192,6 +192,8 @@ export function ManualCard() {
               waiting; they stay on this device and are sent when it works again. On a phone the same warning shows above the text while you type.</li>
             <li><strong>This device hasn’t synced since …</strong> appears when syncing has not worked for a day or more. Entries may be out
               of date here then, so sync first if you can before you change old ones.</li>
+            <li><strong>This device’s clock is about … ahead</strong> (or behind) appears with Dropbox when the device&apos;s clock is 5 minutes or
+              more off. When two devices change the same entry, the later time wins, so set the clock right (best: automatic).</li>
             <li><strong>Export</strong> downloads everything as a .zip: a backup you can keep. Saving to Dropbox or a folder is not a backup on its own
               (a mistake or a deletion is copied along), so the app reminds you to export every 14 days. Settings &gt; Data safety turns that off.</li>
             <li><strong>Start over</strong> erases the whole journal, here and in the storage; your other devices clear themselves

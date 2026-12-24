@@ -43,6 +43,12 @@ export interface FileStore {
    * ever save work, never decide what the work does: when unsure, both answers lean toward doing the full sync.
    */
   changes?: ChangeCheck
+  /**
+   * How far this device's clock is ahead of the storage's own (ms, negative = behind), as last seen when a file was
+   * written; null when not known. Must never report a slow request as a wrong clock. Only used to warn (lib/clockCheck.ts):
+   * it never changes a stamp or who wins. Optional: a folder has no clock of its own.
+   */
+  clockOff?(): number | null
 }
 
 export interface ChangeCheck {
