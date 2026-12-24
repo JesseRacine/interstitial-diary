@@ -152,13 +152,18 @@ export default function App() {
     setView('journal')
   }
   /** Where an entry can be edited: the journal, or for a note the page of its person or place. */
-  const goToEntry = (e: Entry) => {
+  const openNotes = (key: string) => {
     setQuery('')
     setBackQuery(null)
-    const note = noteOf(e.text)
-    if (!note) return openDay(e.day, e.id)
-    setTagPage(note.key)
+    setTagPage(key)
     setView('tags')
+  }
+  const goToEntry = (e: Entry) => {
+    const note = noteOf(e.text)
+    if (note) return openNotes(note.key)
+    setQuery('')
+    setBackQuery(null)
+    openDay(e.day, e.id)
   }
   // "Write for this day": the entry box switches to that past day (Capture reads it; `n` makes a repeat fire again).
   const [writeFor, setWriteFor] = useState<{ day: string; n: number } | null>(null)
@@ -255,7 +260,7 @@ export default function App() {
       <BackupReminder entries={entries} onBackUp={() => { setView('settings'); setQuery('') }} />
       <BehindNotice />
       <ClockNotice />
-      <UnfinishedEdits onGoTo={goToEntry} />
+      <UnfinishedEdits onGoTo={goToEntry} onOpenNotes={openNotes} />
 
       <SearchBar query={query} setQuery={changeQuery} inputRef={searchRef} tagStats={tagStats}
         saved={saved} recent={recent} onCommit={commitSearch} />
@@ -269,7 +274,7 @@ export default function App() {
             <JournalView entries={journal} layout={layout} setLayout={setLayout} jump={jump} bottomTick={bottomTick}
               showGaps={showGaps} onTag={searchTag} backQuery={backQuery} onBack={backToResults} onOpenImage={openPhoto} onWriteFor={requestWriteFor} />
             <Capture photos={draftPhotos} tagStats={tagStats} entries={journal} lastEvent={lastEvent} inputRef={captureRef} writeFor={writeFor} onWriteForHandled={() => setWriteFor(null)}
-              onOpenNotes={(key) => { setTagPage(key); setView('tags'); setQuery(''); setBackQuery(null) }} initialText={prefill} onPrefilled={() => setPrefill('')}
+              onOpenNotes={openNotes} initialText={prefill} onPrefilled={() => setPrefill('')}
               onSaved={() => setBottomTick((t) => t + 1)} />
           </>
         ) : view === 'calendar' ? (

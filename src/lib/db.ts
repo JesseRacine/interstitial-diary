@@ -3,6 +3,7 @@ import { type CachedOriginal, ORIGINALS_CACHE_BYTES, chooseEvictions, limitBytes
 import { draftPhotoHashes } from './draft'
 import { type Entry, type ImageRef, dayKey, extractTags, homeDay, makeEntry, replaceTag, sameImages, withDerived } from './entry'
 import { renameEventInText } from './events'
+import { renameInNewNotes } from './newNotes'
 import { noteOf, noteText } from './notes'
 import type { EditBase, OpenEdit } from './openEdits'
 import { scrubEntry } from './purge'
@@ -293,10 +294,10 @@ export async function purgeLocal(ids: string[], requireSynced: boolean): Promise
  * Rename (or merge into an existing) tag across all entries. Returns how many entries changed, not counting deleted ones.
  * A deleted entry gets the new name too, so restoring it does not bring the old one back. But that is not an edit: its
  * `updatedAt` is when it was deleted, and a later one would beat an edit made after that on another device. Only this
- * device's copy changes; nothing but the deletion itself is in the storage.
+ * device's copy changes; nothing but the deletion itself is in the storage. A new note that was not saved yet goes along.
  */
 export async function renameTag(from: string, to: string): Promise<number> {
-  return db.transaction('rw', db.entries, async () => {
+  const changed = await db.transaction('rw', db.entries, async () => {
     const affected = await db.entries.where('tags').equals(from).toArray()
     await db.entries.bulkPut(affected.map((e) => {
       const text = replaceTag(e.text, from, to)
@@ -304,6 +305,8 @@ export async function renameTag(from: string, to: string): Promise<number> {
     }))
     return affected.filter((e) => !e.deleted).length
   })
+  renameInNewNotes(from, to)
+  return changed
 }
 
 /**

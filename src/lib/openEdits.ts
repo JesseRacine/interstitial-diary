@@ -7,6 +7,7 @@ import { type Entry, type ImageRef, sameImages } from './entry'
  *
  * Pressing Edit again goes on with the kept edit, from the version it started from (`base`), so saveEdit still notices a
  * version that arrived since. Edits whose box is not on screen are "waiting": UnfinishedEdits.tsx lists them.
+ * A new note that was not saved yet is kept here too, under an id of its own (newNotes.ts).
  */
 
 /** The version of the entry that an edit started from. */
@@ -93,6 +94,9 @@ export function subscribe(listener: () => void): () => void {
 
 export const readEdit = (id: string): OpenEdit | null => current().get(id) ?? null
 export const hasEdit = (id: string): boolean => current().has(id)
+
+/** Every edit, also one whose box is on screen. */
+export const allEdits = (): OpenEdit[] => [...current().values()]
 
 /** The edits whose box is not on screen. The same array until one of them changes. */
 export function waitingEdits(): OpenEdit[] {

@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { GONE, addEntry, deleteEntry, saveNote } from '../lib/db'
 import { confirmDialog } from '../lib/dialog'
 import { useCoarsePointer } from '../lib/hooks'
+import { dropNewNote, keepNewNote, newNoteId, readNewNote } from '../lib/newNotes'
 import { type Note, noteOf, noteText } from '../lib/notes'
 import { dropEdit, hasEdit, keepEdit, markOpen, readEdit, subscribe } from '../lib/openEdits'
 import { displayName } from '../lib/tagKinds'
@@ -12,7 +13,7 @@ import { EntryText } from './text'
 /**
  * The Notes at the top of a person's or place's page (see lib/notes.ts): facts that do not belong to a day, newest first,
  * with no date. Each note is an ordinary entry written `=@sam_jones fact`; this section only ever shows and edits the fact,
- * and writes the marker itself. Add note, Edit and Delete are ordinary entry changes, so they sync like any other.
+ * and writes the marker itself. What is typed in a new note is kept until it is saved or canceled (lib/newNotes.ts). Add note, Edit and Delete are ordinary entry changes, so they sync like any other.
  */
 export function NotesSection({ tag, notes, onTag, onOpenImage }: {
   tag: string // stored key, `@sam_jones` or `~blue_door`
@@ -22,17 +23,23 @@ export function NotesSection({ tag, notes, onTag, onOpenImage }: {
 }) {
   const [adding, setAdding] = useState(false)
   const name = displayName(tag)
+  const unfinished = useSyncExternalStore(subscribe, () => hasEdit(newNoteId(tag)))
+  useEffect(() => (adding ? markOpen(newNoteId(tag)) : undefined), [adding, tag])
+  const endAdding = () => {
+    dropNewNote(tag)
+    setAdding(false)
+  }
 
   return (
     <section className="notes" aria-label={`Notes about ${name}`}>
       <div className="notes-head">
         <h3>Notes</h3>
-        {!adding && <button type="button" onClick={() => setAdding(true)}>+ Add note</button>}
+        {!adding && <button type="button" onClick={() => setAdding(true)}>{unfinished ? 'Continue note' : '+ Add note'}</button>}
       </div>
       {adding && (
-        <NoteEditor initial="" label={`New note about ${name}`} saveLabel="Save note"
-          onSave={async (text) => { await addEntry(noteText(tag, text)); setAdding(false); return null }}
-          onCancel={() => setAdding(false)} />
+        <NoteEditor initial={readNewNote(tag)} onText={(text) => keepNewNote(tag, text)} label={`New note about ${name}`} saveLabel="Save note"
+          onSave={async (text) => { await addEntry(noteText(tag, text)); endAdding(); return null }}
+          onCancel={endAdding} />
       )}
       {notes.length === 0 && !adding ? (
         <p className="muted notes-empty">No notes yet. A note is a fact about {name} that does not belong to a day.</p>

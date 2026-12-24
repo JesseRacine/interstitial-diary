@@ -3,6 +3,7 @@ import { db, saveEditAsNew } from '../lib/db'
 import { confirmDialog } from '../lib/dialog'
 import { type Entry, shortDayLabel } from '../lib/entry'
 import { useLive } from '../lib/hooks'
+import { isNewNote } from '../lib/newNotes'
 import { noteOf } from '../lib/notes'
 import { oneAtATime } from '../lib/oneAtATime'
 import { type OpenEdit, dropEdit, subscribe, waitingEdits } from '../lib/openEdits'
@@ -16,9 +17,9 @@ const snippet = (text: string) => {
 
 /**
  * Edits that were left unfinished (lib/openEdits.ts): where to go on with each. When the entry was deleted meanwhile, its
- * text is offered back as a new entry. One whose entry was erased for good is forgotten: that text should be gone.
+ * text is offered back as a new entry. A new note that was not saved yet (lib/newNotes.ts) is listed too. One whose entry was erased for good is forgotten: that text should be gone.
  */
-export function UnfinishedEdits({ onGoTo }: { onGoTo: (e: Entry) => void }) {
+export function UnfinishedEdits({ onGoTo, onOpenNotes }: { onGoTo: (e: Entry) => void; onOpenNotes: (key: string) => void }) {
   const waiting = useSyncExternalStore(subscribe, waitingEdits)
   const [once] = useState(oneAtATime)
   const ids = waiting.map((e) => e.base.id)
@@ -36,7 +37,7 @@ export function UnfinishedEdits({ onGoTo }: { onGoTo: (e: Entry) => void }) {
   }, [waiting, rows])
 
   const discard = async (edit: OpenEdit) => {
-    if (await confirmDialog('Discard this unfinished edit?', { confirmLabel: 'Discard', danger: true })) dropEdit(edit.base.id)
+    if (await confirmDialog(`Discard this unfinished ${isNewNote(edit) ? 'note' : 'edit'}?`, { confirmLabel: 'Discard', danger: true })) dropEdit(edit.base.id)
   }
   const saveAsNew = (edit: OpenEdit) => once(async () => {
     if (await saveEditAsNew(edit)) dropEdit(edit.base.id)
@@ -50,6 +51,17 @@ export function UnfinishedEdits({ onGoTo }: { onGoTo: (e: Entry) => void }) {
         const row = rows.get(edit.base.id)
         const note = noteOf(edit.text)
         const discardButton = <button type="button" className="ghost" onClick={() => void discard(edit)}>Discard</button>
+        if (note && isNewNote(edit)) {
+          return (
+            <div key={edit.base.id} className="notice row" role="note">
+              <span className="grow">Unfinished note, {tagLabel(note.key)}: “{snippet(note.note)}”</span>
+              <span className="actions">
+                <button type="button" onClick={() => onOpenNotes(note.key)}>Go to it</button>
+                {discardButton}
+              </span>
+            </div>
+          )
+        }
         if (!row || row.deleted) {
           return (
             <div key={edit.base.id} className="notice warn" role="alert">

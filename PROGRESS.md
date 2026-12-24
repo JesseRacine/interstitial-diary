@@ -12,7 +12,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 to 29 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 802 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 808 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -102,7 +102,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   it" / "Discard"; if the entry was deleted meanwhile, its text can be saved as a new entry (`lib/openEdits.ts`,
   `UnfinishedEdits.tsx`; DESIGN.md "Unfinished edits"). Tried in the pane on 127.0.0.1:5173 (Settings, reload, a newer version
   or a deletion written into the database by hand, a photo still being prepared, a note, phone width); not with two real
-  devices or in the native apps. Left: a new note typed with "+ Add note" is not kept (docs/LIMITS-AND-IDEAS.md).
+  devices or in the native apps. What it left out, a new note typed with "+ Add note", was done later the same day (below).
 - **R2, first half, 2026-12-23, ``c0951b6``, pushed in build 27** (672 tests). When a sync replaces an entry's text
   or photos, the old version is kept on that device for 30 days: Settings > Replaced versions, and "Older version" on the
   entry (`lib/versions.ts`, `applySynced` in `lib/db.ts`, `OldVersions.tsx`; DESIGN.md "Replaced versions"). The database
@@ -178,6 +178,10 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   arrived"; tapping it and Settings say what to do (`lib/latePhotos.ts`, `showMissing` in `manager.ts`; DESIGN.md "Images in a sync run").
   Tried in the pane on 127.0.0.1:5173 with a throwaway folder and the date set back by hand (phone width dark, desktop light); not with two
   real devices, real Dropbox or in the native apps.
+- **Unsaved new notes kept, 2026-12-23, committed locally, not pushed.** What is typed in "+ Add note" survives leaving the page and a
+  restart: "Continue note" on the page and a notice above the search (`lib/newNotes.ts`; DESIGN.md "Unfinished edits"). Tried in the pane
+  on 127.0.0.1:5173 (tab change, reload, place made a restaurant with the box open, last entry deleted, save, cancel, discard; phone width
+  dark, desktop light); not in the native apps.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
@@ -199,6 +203,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **58 Unsaved note** (after build 30 is pushed): on a person's page tap "+ Add note", type something, and go to Journal without saving.
+    A notice should show the note; "Go to it", then "Continue note" should bring the text back. Also after closing and opening the app.
   - **57 Photo hasn't arrived** (after build 30 is pushed; only if it comes up): if a photo from the other device is still missing after
     3 days, its box should say "Photo hasn't arrived", and tapping it should say what to do.
   - **56 Text before photos** (after build 30 is pushed; with Dropbox): on the phone save an entry with a big photo and close the app right
@@ -382,3 +388,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: tag rename fixed and committed locally: it reaches deleted entries too, without touching their deletion time.
 - 2026-12-23: "Photo hasn't arrived" after 3 days built and committed locally (`lib/latePhotos.ts`). Not pushed: O3, O4, the start-over fix,
   the tag rename and this wait for build 30.
+- 2026-12-23: unsaved new notes ("+ Add note") are kept, built and committed locally (`lib/newNotes.ts`). Waits for build 30 too.

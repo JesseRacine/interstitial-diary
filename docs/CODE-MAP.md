@@ -42,6 +42,7 @@ src/
                         photoUsage, localImageSizes, removeLocalImagesUnlessUsed
     draft.ts            the unsaved new entry: kept in memory and localStorage (readDraft, writeDraft, clearDraft, draftPhotoHashes)
     versions.ts         replaced versions of entries, kept 30 days (KEEP_DAYS, withOldPhotos; saved and brought back in db.ts)
+    newNotes.ts         a new note not saved yet (+ Add note), kept with the unfinished edits (keepNewNote, renameInNewNotes)
     openEdits.ts        unfinished edits of existing entries and notes, kept the same way (keepEdit, readEdit, dropEdit, waitingEdits)
     catchUp.ts          catch-up entries (catch-up-plan.md): noonOf, nextCatchUpTime (default time for a past day), dayGaps
     markdown.ts         day file <-> entries (the on-disk format, see DESIGN.md)

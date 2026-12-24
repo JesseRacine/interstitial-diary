@@ -27,7 +27,7 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   "Start over"). A photo in it comes back only if this device still had the full copy.
 - After Start over, files can be restored on dropbox.com and are read in again. Restore `.thumbs` as well as the year folders, or photos
   show "Not synced yet" until opened (docs/DROPBOX-SYNC-FINDINGS.md, O4).
-- A new note typed on a person's or place's page (+ Add note) is lost when that page leaves the screen before Save.
+- An unsaved new note (+ Add note) does not follow a rename made on another device: saved afterwards, it is about the old name.
 - The unsaved new entry with two windows open: each window has its own, and the last one changed is the one kept for the next
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.
 - An entry written while a photo is being sent waits until that photo is done or given up (one sync at a time), or until the app is

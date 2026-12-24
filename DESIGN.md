@@ -244,7 +244,10 @@ scrolling away) and a restart. It never syncs. Save, Cancel, Esc, "Keep the newe
 - Entry erased for good, here or on another device: the edit is forgotten too, because it holds the same text.
 - Its photos count as in use (`draftPhotoHashes`); one still being prepared when the box went is added (`addLatePhotos`).
   Start over forgets the edits on the device that starts over; a device that follows keeps them.
-- Not covered: the box of a note that was never saved (**+ Add note**).
+- A **new note** typed on a person's or place's page (**+ Add note**) is kept the same way (`src/lib/newNotes.ts`): one per page, under
+  the id `new-note:<tag>` instead of an entry's. The button then says **Continue note**, and the notice says "Unfinished note". A rename,
+  merge or "Make this a restaurant" on this device takes it along (a merge puts it below one that is already there). When no entry
+  mentions the person any more, the page still shows the note so it can be saved.
 
 **Catch-up entries** (`addEntry(text, images, at?)` in `db.ts`, `src/lib/catchUp.ts`, the "Writing for" switch in
 `Capture.tsx`; plan: catch-up-plan.md): an entry written for a past day is an ordinary entry whose `createdAt` is the

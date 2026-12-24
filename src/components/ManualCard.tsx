@@ -117,7 +117,7 @@ export function ManualCard() {
               names one person, place or restaurant when you tap Note, it is filled in for you. Notes are text only.</li>
             <li>A note does not show in the journal, the calendar, the week review or Photos. It shows at the top of the person’s or
               place’s page (Tags tab), newest first, where <strong>+ Add note</strong>, <strong>Edit</strong> and
-              <strong> Delete</strong> are too. Search finds notes as well; they are marked 📝 Note.</li>
+              <strong> Delete</strong> are too. A note you leave unfinished there is kept on this device: tap <strong>Continue note</strong>. Search finds notes as well; they are marked 📝 Note.</li>
             <li>In the file a note is an ordinary entry that starts with <code>=@sam_jones</code>, <code>=~blue_door</code> or <code>=$blue_door</code>; typing
               that at the start of an entry makes a note too. Renaming the person, place or restaurant updates its notes.</li>
           </ul>

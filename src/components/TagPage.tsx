@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { type Entry, MONTH_NAMES, dayKey, shortDayLabel } from '../lib/entry'
 import { displayName, tagKindOf, tagToken } from '../lib/tagKinds'
 import { type SearchIndex, type TagStat, runSearch } from '../search/engine'
 import { parseQuery } from '../search/query'
+import { newNoteId } from '../lib/newNotes'
 import { type Note, canHaveNotes } from '../lib/notes'
+import { hasEdit, subscribe } from '../lib/openEdits'
 import { EntryItem } from './EntryItem'
 import { NotesSection } from './NotesSection'
 import { Histogram } from './Results'
@@ -31,6 +33,7 @@ export function TagPage({ tag, stat, entries, notes, index, backLabel, onBack, o
   onMoveKind?: { label: string; run: () => void } // a place's or restaurant's page only: "Make this a restaurant" / "a place" (TagsView asks first)
 }) {
   const kind = tagKindOf(tag)
+  const unsavedNote = useSyncExternalStore(subscribe, () => hasEdit(newNoteId(tag))) // reachable even when no entry has the tag any more
   const [month, setMonth] = useState<string | null>(null)
   const [limit, setLimit] = useState(PAGE)
   const hits = useMemo(() => runSearch(parseQuery(tagToken(tag)), entries, index, 'newest'), [tag, entries, index])
@@ -40,15 +43,17 @@ export function TagPage({ tag, stat, entries, notes, index, backLabel, onBack, o
     <section className="tag-page" data-kind={kind.id}>
       <button type="button" className="ghost back" onClick={onBack}>← {backLabel}</button>
       <h2><span aria-hidden="true">{kind.icon}</span> {displayName(tag)}</h2>
+      {stat && (
+        <p className="summary">
+          {stat.count} {stat.count === 1 ? 'entry' : 'entries'}
+          {stat.count > 0 && <> · first {shortDayLabel(dayKey(stat.first))} · last {shortDayLabel(dayKey(stat.last))}</>}
+          {notes.length > 0 && <> · {notes.length} {notes.length === 1 ? 'note' : 'notes'}</>}
+          <span className="muted"> · written as {tagToken(tag)}</span>
+        </p>
+      )}
+      {(stat || unsavedNote) && canHaveNotes(tag) && <NotesSection tag={tag} notes={notes} onTag={onSearch} onOpenImage={(id, i) => onOpenImage({ id }, i)} />}
       {stat ? (
         <>
-          <p className="summary">
-            {stat.count} {stat.count === 1 ? 'entry' : 'entries'}
-            {stat.count > 0 && <> · first {shortDayLabel(dayKey(stat.first))} · last {shortDayLabel(dayKey(stat.last))}</>}
-            {notes.length > 0 && <> · {notes.length} {notes.length === 1 ? 'note' : 'notes'}</>}
-            <span className="muted"> · written as {tagToken(tag)}</span>
-          </p>
-          {canHaveNotes(tag) && <NotesSection tag={tag} notes={notes} onTag={onSearch} onOpenImage={(id, i) => onOpenImage({ id }, i)} />}
           <div className="tag-page-actions">
             <button type="button" onClick={() => onSearch(tag)}>Search these entries</button>
             {onMoveKind && <button type="button" onClick={onMoveKind.run}>Make this a {onMoveKind.label}</button>}
