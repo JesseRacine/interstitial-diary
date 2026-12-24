@@ -95,8 +95,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     127.0.0.1:5173). Only on the device where the rename is done (docs/LIMITS-AND-IDEAS.md).
 - **Native apps** (repo `interstitial-diary-app`, `origin/main` = `510b13e`): now **build 33** (2026-12-24, app run 51634055145 from web `fae197d`, all jobs
   green, so the C9 Kotlin compiles; the bundle shows 33). `.exe` 6,297,600 bytes and APK 10,320,575 (same size as build 32, contents differ) copied to `builds\`; the
-  `.exe` started from a scratch copy (own `journal-data`) and closed. Same signing certificate and app id as build 32, so the APK installs over it; **not installed on the
-  Pixel, and the `.exe` not copied to the user's real Windows copy: both are the user's**, and so is one normal export on the phone (C9 touched that code). Before it: build 32 (2026-12-24, app run 51611210038 from web `e393777`, all jobs
+  `.exe` started from a scratch copy (own `journal-data`) and closed. Same signing certificate and app id as build 32, so the APK installs over it; **installed on the
+  Pixel 9a** with `adb install -r` on the user's request (2026-12-24 12:36, Success, first install date kept, so data kept; it had build 26 before). Still the
+  user's: open it there, one normal export on the phone (C9 touched that code), and copying the `.exe` to their real Windows copy. Before it: build 32 (2026-12-24, app run 51611210038 from web `e393777`, all jobs
   green; the bundle shows 32). `.exe` 6,297,088 bytes and APK 10,320,575 copied to `builds\`; the `.exe` started from a scratch copy (own empty
   `journal-data`) and closed. The APK has the same signature and app id as build 26, so it installs over it; **not installed on the Pixel, and the `.exe`
   not copied to the user's real Windows copy: both are the user's.** Before it: build 26 (app run 50207510918,
@@ -567,3 +568,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: pushed as build 33 on the user's request (`fae197d`, C1 to C8, deploy green, live script shows 33). The apps are still build 32. Next: C9, then rebuild the apps (ask first).
 - 2026-12-24: C9 fixed in the app repo (`510b13e`), committed locally, not pushed, not compiled. Next: push it and rebuild both apps from build 33 (ask first).
 - 2026-12-24: app repo pushed (`510b13e`) and both apps built as build 33 on the user's request (run 51634055145), checked and copied to `builds\`. Next: the user installs them and tries one export on the phone.
+- 2026-12-24: build 33 installed on the Pixel 9a on the user's request (over build 26, data kept); not opened yet. Next: the user opens it and tries one export.
