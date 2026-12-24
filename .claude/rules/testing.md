@@ -12,5 +12,9 @@ paths:
   `cleanup.test.ts` do; database code uses `fake-indexeddb` (`lib/db.test.ts`).
 - `manager.ts` is a singleton wired to the browser. `storage/manager.test.ts` tests it with a fresh copy per test
   (`vi.resetModules()`, fake-indexeddb, a fake page, mocked modules): copy that approach, and keep real logic in tested modules.
+- `storage/simulate.ts` plays several devices at random (wrong clocks, time zones, failing connections, typing during a sync) on the
+  real manager and database, and checks that nothing is lost. `npm test` does 40 runs. A failure names its seed: repeat it step by
+  step with `SIM_SEED=123 npx vitest run simulation`. First find out whether the app or the simulation's own account is wrong. A new
+  thing the person can do to entries or photos belongs in its `act`.
 - Tests run with `TZ=UTC`. Keep the suite lean: prefer table rows to many one-line tests; never trim the ones guarding entries and photos.
 - For anything that deletes or merges data, mutation-check the key test (see `data-safety.md`).

@@ -186,6 +186,15 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 - **Notes fold under one line, 2026-12-23, pushed in build 31.** "📝 3 notes ▸" on a person's or place's
   page, folded at the start with 3 or more (`NotesSection.tsx`; DESIGN.md "Notes on people, places and restaurants"). Tried in the pane on
   127.0.0.1:5173 (phone width dark, desktop light); no component tests in this repo.
+- **Sync simulation, 2026-12-24, not pushed** (tests only, no app code changed; asked for by the user, idea from LogNotes). Up to 4 devices at random on
+  the real manager and database, checked against a separate account of what was typed (`storage/simulate.ts`, rules in
+  `.claude/rules/testing.md`). 40 runs in `npm test`, thousands with `npm run simulate`. Broke 13 safeguards on purpose: all caught. It does
+  not cover: the screens, unsaved drafts, folders that a sync app delivers late, a switch between storages, the native apps, the real Dropbox.
+  It found four problems, **none fixed, the user decides** (docs/LIMITS-AND-IDEAS.md, each with a test marked `it.fails`):
+  **S1.** devices in different time zones rewrite the same day files for ever; **S2.** a photo moved across New Year can end up in the wrong year's folder;
+  **S3.** a full photo that only an older version uses is dropped without asking the storage first, also when an entry on
+  another device still has it (rare, but it loses the photo; a one-line fix, tried in a copy, solves it);
+  **S4.** the old journal comes back when another device syncs just while Start over is emptying the storage.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask). The Dropbox findings
   queue is done. All new items are **proposed**: Claude suggested them, the user has not picked one yet, so ask first:
   1. **"Mentioned together with"** (Claude's pick: it only reads entries, no sync or file format change): a person's or place's
@@ -410,3 +419,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: pushed as build 31 on the user's request (`e31bf27`, deploy run 51498783280 green). Next: the user's photo check (55, 56), then the app rebuild.
 - 2026-12-23: the user checked O2, 58 and 59 on the website in incognito: all fine. They skip the Dropbox checks; the app rebuild is on hold.
 - 2026-12-23: Session wrapped up (builds 30 and 31 live, 808 tests pass). Queued as proposals, the user picks: mentioned together with, month review, share a photo in, photos on notes, a new backup zip.
+- 2026-12-24: sync simulation built (`npm run simulate`), after LogNotes' example. It found S1 to S4, not fixed. Next: ask the user about S1.

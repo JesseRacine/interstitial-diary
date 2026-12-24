@@ -17,12 +17,31 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
   clock of the device it was made on. A device whose clock is ahead can win with an older edit or deletion; one that is
   behind can lose with a newer one. (Time zones and summer time do not matter, and an edit made after seeing the other version
   always wins.) The replaced text is kept for 30 days on the device where it was replaced, and a deleted entry can be restored.
-  Two different edits with exactly the same stamp (only likely with stamps in the future): the one that synced first stays.
+  Two different edits with exactly the same stamp (only likely with stamps in the future): the one that synced first stays. If
+  the entry was deleted around then too, it can come back (found by the simulation, 2026-12-24).
   With Dropbox the app warns about a clock that is 5 minutes or more off (DESIGN.md "This device's clock"), but only after a
   day file was sent, and not after a restart until the next one. With a folder nothing can tell.
+- **Two devices in different time zones keep rewriting the same day file** (found by the simulation, 2026-12-24; not fixed): each
+  writes the `## 09:14` headings in its own local time, so every sync of one undoes the other's. No text is lost, but it never stops,
+  and it costs requests. Only days that one of them writes to or reads. Pinned by a failing test in `sync.test.ts`.
+- **A full photo that only an older version uses is dropped without asking the storage** (found by the simulation, 2026-12-24; not
+  fixed): `trimOriginals` in `manager.ts` looks at the entries without their older versions. It only matters when the space
+  for photos is used up and that photo's file is gone from the storage too. An entry on another device can still use it. Pinned by a failing test in `manager.test.ts`.
+- **An old copy of an entry can stay behind in another day's file** (found by the simulation, 2026-12-24). It takes a move to another day
+  plus bad timing: another device syncs or edits it at that moment, or the sync breaks off; or it was deleted, moved on one device
+  and restored on two before they sync. All devices go by the newest copy, and the old one goes when that file is next rewritten.
+  If the entry is deleted after that, the app shows it as deleted, but its text can still be read in that Markdown file until then.
+- **A photo of an entry moved across New Year can become impossible to open full size** (found by the simulation, 2026-12-24; not
+  fixed): when no device has the full photo any more, it stays in the old year's folder and the viewer looks only in the new
+  one. The photo is still in the storage. Pinned by a failing test in `attachments.test.ts`.
 - A different Dropbox account is only noticed on a device that used Dropbox before (DESIGN.md "A different account"). A new
   device, or one whose app data was cleared, has nothing to compare with. The question cannot name either account: the
   app only knows their ids.
+- **The old journal can come back when another device syncs at the very moment of Start over** (found by the simulation, 2026-12-24;
+  not fixed): the storage is emptied first and the marker is written last, so a device that syncs in between sends its old copy
+  again, and every device reads it in. Starting over again helps. Pinned by a failing test in `manager.test.ts`.
+- When Start over breaks off halfway, the list of what was deleted permanently can be gone from the storage. An older copy of a
+  device's app data, put back, can then show such an entry under Recently deleted again (found by the simulation, 2026-12-24).
 - After Start over on another device, an old entry that was changed here and not sent comes back on every device (DESIGN.md
   "Start over"). A photo in it comes back only if this device still had the full copy.
 - After Start over, files can be restored on dropbox.com and are read in again. Restore `.thumbs` as well as the year folders, or photos

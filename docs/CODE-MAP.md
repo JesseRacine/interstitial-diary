@@ -105,6 +105,8 @@ src/
     statusText.ts       the status pill's words: why a sync failed (problemKind), what waits, and the warning in the
                         phone's typing bar (typingTrouble)
     memory.ts           in-memory FileStore/LocalStore for tests (and a template for new modules)
+    simulate.ts         test-only: several devices at random on the real manager and database (simulation.test.ts runs 40 seeds;
+                        scripts/simulate.mjs = `npm run simulate`, thousands of seeds in parallel)
     fs-access.d.ts      File System Access API typings
     backends/           one file per storage module (folder.ts, browser.ts, dropbox.ts; fs-store.ts = shared directory
                         store; oauth.ts = sign-in for cloud modules (PKCE code flow); dropbox-store.ts = Dropbox

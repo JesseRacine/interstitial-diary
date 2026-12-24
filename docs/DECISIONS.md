@@ -98,3 +98,5 @@
 - 2026-12-23: The checks with the real Dropbox (55, 56 and the older ones) are skipped. The user's choice. Why: they are afraid of losing
   their own files. (The app only has access to its own app folder, but the journal in it is real.) So the upload checksum and "text
   first" stay untested on the real Dropbox, and the native apps stay at build 26 until the user asks for a rebuild.
+- 2026-12-24: Sync is also tested by a random simulation of several devices, as in LogNotes. The user's request. Only the method was taken over, not the
+  checks: LogNotes keeps both versions of a text, here the newest wins and the replaced one is kept for 30 days on one device.

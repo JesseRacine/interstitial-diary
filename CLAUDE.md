@@ -19,6 +19,7 @@ Stack: Vite + React 19 + TypeScript, Dexie (IndexedDB), MiniSearch, `react-virtu
 Node, npm and git exist **only in WSL**; ask before installing anything on Windows. Run from PowerShell through an interactive shell:
 `wsl -d Ubuntu -- bash -ic "cd ~/projects/interstitial-diary && npm test"`
 - Test: `npm test` (one file: `npx vitest run src/storage/cleanup.test.ts`); type check: `npx tsc -b`
+- Sync simulation, many random runs (about a minute; after changes to sync or photos): `npm run simulate`
 - Lint: `npm run lint </dev/null` (4 old warnings, 0 errors: add no new warnings); build: `npm run build`
 - Dev server: `preview_start` name `interstitial-dev` (5173); production build `interstitial-preview` (4173)
 - Before every commit run tests, `npx tsc -b` and lint. A `.githooks/pre-commit` spelling check is on (`git config core.hooksPath .githooks`).

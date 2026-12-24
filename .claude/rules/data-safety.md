@@ -14,6 +14,8 @@ Sync and merge code can lose people's journal entries. A data-loss bug already h
 1. **Any change here needs a test that fails before and passes after.** Run `npm test` before every commit. For anything that
    deletes or merges data, mutation-check the key test: temporarily break the safeguard, confirm tests fail, restore it (and grep
    that no marker is left behind).
+   After a change to sync, merge, `db.ts` or photo code, also run `npm run simulate` (2,000 new random runs, about a minute;
+   `-- 20000` for a big change).
 2. **Photos too** (`storage/attachments.ts`, `syncAll.ts`, `originals.ts`, `cleanup.ts`, the blob helpers in `lib/db.ts`):
    - Local originals are only dropped when `onRemote: 1` (storage confirmed every copy), never with an `insideBrowser` module,
      never the photo on screen, and only after storage was asked once more (isStored); no answer means no drop. Other than

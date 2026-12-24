@@ -633,6 +633,24 @@ describe('manager: started over while this device was signed out, stopped or off
     expect(await dbm.getMeta('reset:cloud', null)).toBe('m1')
   })
 
+  // Known problem, not fixed (docs/LIMITS-AND-IDEAS.md): the marker is written after the storage is emptied, so a sync in between
+  // sends the old journal again. When this is fixed, change `it.fails` to `it`.
+  it.fails('stays started over when this device syncs just between the emptying and the marker', async () => {
+    const { eraseStorage } = await import('./startOver')
+    await synced()
+    const store = cloud()
+    const removeAll = async () => {
+      await store.removeAll!()
+      await m.syncNow({ force: true })
+    }
+    await eraseStorage({ ...store, removeAll }, 'm1')
+    await m.syncNow({ force: true })
+    expect(m.storageState()).toMatchObject({ status: 'ok' })
+    expect(await dbm.getMeta('reset:cloud', null)).toBe('m1') // it did follow
+    expect(await texts()).toEqual([])
+    expect(inFiles()).not.toContain('old one')
+  })
+
   it('also when the first sync after signing in fails, and on a device that did not keep the time of its last sync', async () => {
     await synced()
     await dbm.db.meta.delete('lastSync:cloud') // builds up to 26
@@ -1312,6 +1330,16 @@ describe('manager: making room for photos', () => {
   it('keeps the full copy when the file in storage has another size (damaged or replaced)', async () => {
     const store = await overTheLimit(false)
     store.blobs.set(PATH, new Blob(['cut off']))
+    await m.initStorage()
+    expect(await original()).toBeDefined()
+  })
+
+  // KNOWN PROBLEM, not fixed yet (found by the simulation): `trimOriginals` does not look at older versions. When it is fixed
+  // this test says so: make it an ordinary one, and take the exception out of 'bring back' in simulate.ts.
+  it.fails('keeps the full copy of a photo that only an older version uses when its file vanished from storage', async () => {
+    await overTheLimit(false)
+    await dbm.db.entries.put({ ...makeEntry('without it', DAY, 'e1'), dirty: 0 as const })
+    await dbm.db.versions.put({ key: 'e1:1', entryId: 'e1', text: 'photo', images: [PHOTO], replacedAt: Date.now(), by: 'sync' })
     await m.initStorage()
     expect(await original()).toBeDefined()
   })

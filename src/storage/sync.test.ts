@@ -704,6 +704,27 @@ describe('syncOnce', () => {
     })
   })
 
+  // KNOWN PROBLEM, not fixed yet (found by the simulation): each device writes the headings in its own local time. When it is
+  // fixed this test says so: make it an ordinary one, and take the exception out of `filesNow` in simulate.ts.
+  it.fails('two devices in different time zones stop rewriting the same day file', async () => {
+    const home = process.env.TZ
+    try {
+      const store = memoryStore()
+      const a = device([makeEntry('one', at(8, 9), 'a1')])
+      const b = device()
+      let written = 0
+      for (let i = 0; i < 4; i++) {
+        process.env.TZ = 'UTC'
+        written = (await a.sync(store)).written
+        process.env.TZ = 'Asia/Tokyo'
+        written += (await b.sync(store)).written
+      }
+      expect(written).toBe(0)
+    } finally {
+      process.env.TZ = home
+    }
+  })
+
   it('a failed write leaves changes pending for the next attempt', async () => {
     const store = memoryStore()
     const a = device([makeEntry('one', at(8, 9), 'a1')])

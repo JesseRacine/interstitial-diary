@@ -4,6 +4,7 @@ import type { ImageLocal } from './attachments'
 import { imagesWaiting, pushImages } from './attachments'
 import { RequestTimeoutError } from './backends/timeout'
 import { hashBytes } from '../lib/images'
+import { retimeEntry } from '../lib/retime'
 import { memoryLocal, memoryStore } from './memory'
 import { fetchOriginal } from './originals'
 import { emptySyncState } from './sync'
@@ -67,6 +68,23 @@ describe('pushing images to storage', () => {
     expect(d.onRemote.has(A.hash)).toBe(true)
     expect(await store.readBlob('2026/images/aaaaaaaaaaaaaaaa.jpg')).toBe((await d.images.original(A.hash)))
     expect(await store.list()).toHaveLength(1) // images never show up in list()
+  })
+
+  // KNOWN PROBLEM, not fixed yet (found by the simulation): only a device with the full photo can put it in the new year's
+  // folder, and the viewer looks only there. When it is fixed this test says so: make it an ordinary one, and take the
+  // exception out of the photo check in simulate.ts.
+  it.fails('a photo of an entry moved to another year can be opened when no device has the full photo any more', async () => {
+    const store = memoryStore()
+    const taken = bytes(10)
+    const ref: ImageRef = { ...A, hash: await hashBytes(await taken.arrayBuffer()) }
+    const originals: Record<string, Blob> = { [ref.hash]: taken }
+    const e = makeEntry('photo', new Date(2027, 0, 1, 9).getTime(), 'x', [ref])
+    const d = device([e], originals, { [ref.hash]: bytes(3) })
+    await d.sync(store)
+    delete originals[ref.hash] // dropped to save space: the storage has it
+    d.local.entries.set('x', retimeEntry(e, new Date(2026, 11, 31, 9).getTime(), e.updatedAt + 1))
+    await d.sync(store)
+    expect(await fetchOriginal(store, ref, ['2026'])).not.toBeNull() // the year loadOriginal in manager.ts looks in
   })
 
   it('an entry written in another time zone keeps its photo in the year folder of its own day file', async () => {
