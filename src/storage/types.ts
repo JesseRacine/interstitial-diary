@@ -124,6 +124,8 @@ export interface LocalStore {
    * Returns the ids it skipped.
    */
   apply(updates: Entry[], base: Map<string, number>): Promise<string[]>
+  /** These entries, each with the photos of its old versions on this device added (lib/versions.ts). */
+  withOldPhotos(entries: Entry[]): Promise<Entry[]>
 }
 
 export interface SyncState {

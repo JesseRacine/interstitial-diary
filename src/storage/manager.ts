@@ -1,7 +1,7 @@
 import { liveQuery } from 'dexie'
 import { useSyncExternalStore } from 'react'
 import {
-  applySynced, db, entriesWithOldPhotos, eraseLocalJournal, evictOriginalsToLimit, expireVersions, getMeta, localImageSizes, purgeLocal,
+  addOldPhotos, applySynced, db, entriesWithOldPhotos, eraseLocalJournal, evictOriginalsToLimit, expireVersions, getMeta, localImageSizes, purgeLocal,
   removeLocalImagesUnlessUsed, saveFetchedOriginal, setMeta, touchOriginal,
 } from '../lib/db'
 import { choiceDialog, confirmDialog } from '../lib/dialog'
@@ -33,6 +33,7 @@ import { type FileStore, type LocalStore, type SyncReport, type SyncState, suppo
 export const dexieLocal: LocalStore = {
   snapshot: () => db.entries.toArray(),
   apply: applySynced,
+  withOldPhotos: addOldPhotos,
 }
 
 /** The image side of the Dexie database, for the image passes (`forgetStored` and `erase` depend on the storage: see imagesFor). */

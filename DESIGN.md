@@ -416,7 +416,8 @@ someone who left a storage for good must still be able to erase here.
 Other devices read `purged.json` at their next sync and scrub their copy (a tombstone alone leaves a deleted entry's
 text on the device that holds it). Their photos go too (2026-12-23, `storage/cleanup.ts`):
 - photos of an entry on the list are not sent any more (`pushImages` reads `purged.json` when it has something to send);
-- before the scrubbed entry is saved, its photos are written down in the same list. After the text sync they are removed from
+- before the scrubbed entry is saved, its photos are written down in the same list, also those that only an old version of it on this
+  device had (N4, 2026-12-24; `LocalStore.withOldPhotos`). After the text sync they are removed from
   storage and then from the device (`erasePhotos`). What fails stays on the list for the next sync;
 - a photo that any live or restorable entry uses stays; one on the unsaved new entry waits until that is saved or dropped.
 

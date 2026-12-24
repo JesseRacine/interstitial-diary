@@ -1077,6 +1077,35 @@ describe('manager: delete permanently', () => {
     expect(await dbm.db.thumbs.count()).toBe(0)
   })
 
+  it('erased on another device: a photo that only an old version here had goes too, but not one another entry uses (N4)', async () => {
+    const B = { ...PHOTO, hash: 'bbbbbbbbbbbbbbbb' }
+    const FILE = '2026/2026-11-08.md'
+    const store = await connectedWith([makeEntry('private', DAY, 'e1', [PHOTO, B])])
+    for (const { hash } of [PHOTO, B]) {
+      await dbm.db.blobs.put({ hash, blob: new Blob(['a']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 1 })
+      await dbm.db.thumbs.put({ hash, blob: new Blob(['t']), w: 4, h: 4 })
+    }
+    await m.syncNow({ force: true })
+    expect(store.blobs.size).toBe(4)
+    // The other device takes both photos out of e1, and writes an entry of its own with one of them.
+    const line = (id: string, at: number, text: string) => `## 09:00 <!-- id:${id} created:${at} updated:${Date.now() + 1000} -->\n${text}\n`
+    const e2 = line('e2', DAY + 1, `mine\n\n![4x4](images/${B.hash}.jpg)`)
+    store.files.set(FILE, { content: `# Sunday, 8 November 2026\n\n${line('e1', DAY, 'harmless')}\n${e2}`, rev: 'other-device' })
+    await m.syncNow({ force: true })
+    expect((await row('e1'))!.images ?? []).toEqual([])
+    expect((await row('e2'))!.images!.map((i) => i.hash)).toEqual([B.hash])
+    expect((await dbm.db.versions.toArray()).map((v) => v.text)).toEqual(['private'])
+    // Then it erases e1 for good.
+    store.files.set(FILE, { content: `# Sunday, 8 November 2026\n\n${e2}`, rev: 'other-device-2' })
+    store.files.set('.meta/purged.json', { content: '["e1"]', rev: 'other-device' })
+    await m.syncNow({ force: true })
+    expect(await row('e1')).toMatchObject({ text: '', purged: 1 })
+    expect(await dbm.db.versions.count()).toBe(0)
+    expect([...store.blobs.keys()].sort()).toEqual([`.thumbs/${B.hash}.webp`, `2026/images/${B.hash}.jpg`])
+    expect(await dbm.db.blobs.toCollection().primaryKeys()).toEqual([B.hash])
+    expect(await dbm.db.thumbs.toCollection().primaryKeys()).toEqual([B.hash])
+  })
+
   describe('erased on another device while this one has writing that was never sent (N2)', () => {
     const FILE = '2026/2026-11-08.md'
     const PATH = '2026/images/aaaaaaaaaaaaaaaa.jpg'

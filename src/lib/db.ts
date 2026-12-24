@@ -323,6 +323,12 @@ export async function bringBack(key: string): Promise<boolean> {
 export const entriesWithOldPhotos = (): Promise<Entry[]> =>
   db.transaction('r', db.entries, db.versions, async () => withOldPhotos(await db.entries.toArray(), await db.versions.toArray()))
 
+/** The same for these entries only, as they are given (not read again). */
+export async function addOldPhotos(entries: Entry[]): Promise<Entry[]> {
+  if (!entries.length) return entries
+  return withOldPhotos(entries, await db.versions.where('entryId').anyOf(entries.map((e) => e.id)).toArray())
+}
+
 /**
  * Erase these deleted entries' text, old versions and photos on this device for good (see purge.ts). Only entries that are
  * deleted and not yet erased. With `requireSynced` (a storage is connected) also only ones whose deletion has already

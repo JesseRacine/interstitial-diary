@@ -1,6 +1,6 @@
 # Sync interview: findings (2026-12-24, build 33)
 
-_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1, N2, N3, N5 and N11 are fixed; the rest is not yet. The
+_Read this when working on an item N1 to N11 of the queue in [../PROGRESS.md](../PROGRESS.md), which also says which approach to take. N1, N2, N3, N5, N11 and part 1 of N4 are fixed; the rest is not yet. The
 interview before this one: [DROPBOX-SYNC-FINDINGS.md](DROPBOX-SYNC-FINDINGS.md)._
 
 **How it was found:** two agents without the code played users (an unlucky traveler, a careful PC user who erases things) and
@@ -54,6 +54,7 @@ them). At build 33 all 15 with an N fail; the controls (the same without the tro
   they are gone, as other devices already do. Then an erase always finishes by itself. Smaller: only correct the message.
 
 ### N4. A photo taken out of an entry before it is erased stays in storage
+- **Part 1 fixed 2026-12-24** (the "small" idea below: a device that hears of the erase and has an old version with the photo removes it from storage too). Part 2 (test N4b) is still open.
 - **What:** the person first removes a private photo from the entry, later erases the entry for good. The photo's file and thumbnail stay in Dropbox with no end date, and
   the app shows it nowhere. A copy can stay in the app's data on the PC. Even a device that still has the photo under "Older version" only
   deletes its own copy, although at that moment it knows which file to remove.
