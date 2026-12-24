@@ -24,8 +24,9 @@ import {
   removeNote, resetAction, resetKey, seenAfter,
 } from './startOver'
 import { type ProblemKind, problemKind } from './statusText'
-import { emptySyncState } from './sync'
+import { emptySyncState, syncOnce } from './sync'
 import { syncAll } from './syncAll'
+import { type Turn, othersDone, takeTurn } from './turns'
 import { type FileStore, type LocalStore, type SyncReport, type SyncState, supportsBlobs } from './types'
 
 /** The real LocalStore: the Dexie database. */
@@ -177,16 +178,35 @@ export function canSkipFullSync(s: StorageState, hasBookmark: boolean, missing: 
   return hasBookmark && s.pending === 0 && imagesPending(s) === 0 && missing === 0
 }
 
+/** While another window is busy with photos, this one found more to do than plain text: it needs a whole turn. */
+class NeedsWholeTurn extends Error {}
+const needWholeTurn = async () => { throw new NeedsWholeTurn() }
+
+let waitingForOthers = false
+/** Only the text was synced, because another window was busy with photos: do the rest as soon as that one is done. */
+async function syncAfterOthers() {
+  if (waitingForOthers) return
+  waitingForOthers = true
+  try {
+    await othersDone()
+  } finally {
+    waitingForOthers = false
+  }
+  await syncNow({ force: true })
+}
+
 /**
  * Sync with the storage. Usually a full sync, but when nothing here is waiting and the storage can cheaply say that
  * nothing changed there, it stops after that one question. `force` always does the full sync (the "Save now" button,
- * the 5-minute timer, jobs that must work from the latest files).
+ * the 5-minute timer, jobs that must work from the latest files). While another window of this device is busy with photos,
+ * only the text is synced, and the photos follow when that one is done (turns.ts).
  */
 export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
   if (!store || !state.backendId) return Promise.resolve()
   if (opts.force) forceNext = true
   if (running) { again = true; return running }
   running = (async () => {
+    let wait = false // for the other window's photos too
     do {
       again = false
       const force = forceNext
@@ -195,7 +215,8 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
       const current: FileStore | null = store
       const id = state.backendId
       if (!current || !id) break
-      set({ status: 'syncing', activity: 'Starting' })
+      set({ status: 'syncing', activity: wait ? 'Waiting for another window' : 'Starting' })
+      let turn: Turn | null = null
       try {
         if (!force && bookmark && current.changes && canSkipFullSync(state, true, missingImages.size)) {
           set({ activity: null })
@@ -206,14 +227,16 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
             continue
           }
         }
+        turn = await takeTurn(wait)
+        wait = false
+        if (store !== current) { set({ activity: null }); break } // disconnected while waiting
         const mark = current.changes ? await current.changes.bookmark() : null // before reading anything, so a change made during this sync still shows up next time
         await waitForStartOver(id, current) // the note first, then the marker: see eraseStorage
-        await followStartOver(id, current) // before reading the sync state: clearing resets it
+        await followStartOver(id, current, turn.whole) // before reading the sync state: clearing resets it
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: send nothing more
         const prev = await getMeta<SyncState>(syncKey(id), emptySyncState())
-        const confirmed = new Set(await getMeta<string[]>(imagesKey(id), []))
         let at = 0
-        const r = await syncAll(dexieLocal, imagesFor(id), current, prev, confirmed, (activity) => set({ activity }), async (synced) => {
+        const saveText = async (synced: SyncState) => {
           if (store !== current) return // disconnected meanwhile
           // Saved before the photos are sent: that can take minutes, and the app may be closed before it is done. The time is
           // the text's too: what is written during the photos is later than this sync (see `unsentTo`).
@@ -221,10 +244,22 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
           await setMeta(syncKey(id), synced)
           await setMeta(lastSyncKey(id), at)
           if (store === current) set({ lastSync: at })
-        }, async () => {
+        }
+        if (!turn.whole) {
+          // What touches more than the text (photos to look for or remove) could undo what the other window is doing now.
+          const r = await syncOnce(dexieLocal, current, prev, needWholeTurn, needWholeTurn)
+          await saveText(r.state)
+          if (store !== current) { set({ activity: null }); break }
+          bookmark = null // the photos of what just arrived are not here yet
+          set({ status: 'ok', message: null, activity: null, lastSync: at, lastReport: r.report, clockOff: current.clockOff?.() ?? null })
+          void syncAfterOthers()
+          continue
+        }
+        const confirmed = new Set(await getMeta<string[]>(imagesKey(id), []))
+        const r = await syncAll(dexieLocal, imagesFor(id), current, prev, confirmed, (activity) => set({ activity }), saveText, async () => {
           await waitForStartOver(id, current)
           if (resetAction(await readSeen(id), await readMarker(current), true) === 'clear') throw new StartedOverError()
-        })
+        }, turn.textDone)
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: its result is nobody's
         await setMeta(imagesKey(id), [...r.confirmed])
         bookmark = mark
@@ -240,6 +275,7 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         if (store !== current) { set({ activity: null }); break } // disconnected meanwhile: not this storage's error
         bookmark = null // after a failure the next check is a full one
         if (e instanceof StartedOverError) { again = true; continue }
+        if (e instanceof NeedsWholeTurn) { again = wait = true; continue }
         if (e instanceof StartingOverError) {
           set({ status: 'waiting', message: e.message, activity: null })
           schedule(20_000) // usually done in seconds
@@ -250,6 +286,8 @@ export function syncNow(opts: { force?: boolean } = {}): Promise<void> {
         if (lost) store = null
         else if (e instanceof RequestTimeoutError) schedule(20_000) // a stalled connection: try again soon, not in 5 minutes
         break
+      } finally {
+        await turn?.end()
       }
     } while (again)
   })().finally(() => { running = null })
@@ -302,7 +340,10 @@ async function saveSeen(id: string, seen: string[], marker: ResetMarker | null) 
   await setMeta(resetKey(id), marker?.id ?? NO_MARKER)
 }
 
-/** Held while this device starts over, so its other windows can tell a note of now from one left behind. */
+/**
+ * Held while this device starts over, so its other windows can tell a note of now from one left behind. They wait for their
+ * turn meanwhile (turns.ts); this is for a window that still runs build 32 or older, which knows nothing of turns.
+ */
 const ERASING = 'interstitial-diary:start-over'
 const erasingNow = async () => !!(await navigator.locks?.query())?.held?.some((l) => l.name === ERASING)
 const whileErasing = (job: () => Promise<void>): Promise<void> => (navigator.locks ? navigator.locks.request(ERASING, job) : job())
@@ -329,15 +370,16 @@ async function waitForStartOver(id: string, s: FileStore) {
 /**
  * If another device started the journal over since this device last synced with this storage, clear this device's
  * copy first (so the next sync doesn't upload it all again), except what the storage never got: this device has the only
- * copy of that. See storage/startOver.ts for the rules.
+ * copy of that. See storage/startOver.ts for the rules. Clearing needs a `whole` turn: another window may be sending photos.
  */
-async function followStartOver(id: string, s: FileStore) {
+async function followStartOver(id: string, s: FileStore, whole: boolean) {
   const seen = await readSeen(id)
   const marker = await readMarker(s)
   const action = resetAction(seen, marker, await syncedBefore(id))
   const unsent = await unsentTo(id)
   if (store !== s) return // Stop was pressed meanwhile: the entries stay on this device
   if (action === 'clear') {
+    if (!whole) throw new NeedsWholeTurn()
     await eraseLocalJournal({ photos: draftPhotoHashes(), entry: unsent }) // what is being written here is new too
     clearMissing()
     set({ startedOverAt: marker!.at, lastReport: null, imagesFailed: 0, imageError: null })
@@ -377,12 +419,20 @@ export function dismissStartedOver() {
 }
 
 /**
- * Run a job while no sync can run (a sync asked for meanwhile waits, and `running` is the job). Used by the photo
- * cleanup, which edits the per-storage list of confirmed image paths that a sync also reads and writes.
+ * Run a job while no sync can run, in this window or another one of this device (a sync asked for meanwhile waits, and
+ * `running` is the job). Used by the photo cleanup, which edits the per-storage list of confirmed image paths that a sync
+ * also reads and writes.
  */
 async function exclusive<T>(job: () => Promise<T>): Promise<T> {
   while (running) await running
-  const p = job()
+  const p = (async () => {
+    const turn = await takeTurn(true)
+    try {
+      return await job()
+    } finally {
+      await turn.end()
+    }
+  })()
   const mine: Promise<void> = p.then(() => {}, () => {}).finally(() => { if (running === mine) running = null })
   running = mine
   return p

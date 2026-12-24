@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeEntry } from '../lib/entry'
 import type { memoryStore } from './memory'
+import { locksOfOneDevice } from './testLocks'
 import type { StorageBackend } from './types'
 
 /*
@@ -78,6 +79,7 @@ async function load(href = APP) {
   vi.stubGlobal('document', doc)
   vi.stubGlobal('location', new URL(href))
   vi.stubGlobal('history', { state: null, replaceState: (_s: unknown, _t: string, u: string) => { replaced.push(String(u)) } })
+  vi.stubGlobal('navigator', { locks: locksOfOneDevice() }) // a closed tab has let go of its locks
   page = { doc, replaced }
   dbm?.db.close() // the previous "app start" lets go of the database, like a closed tab
   vi.resetModules()
@@ -793,14 +795,19 @@ describe('manager: started over while this device was signed out, stopped or off
     await second.initStorage()
     const { removeAll } = cloud()
     let during = ''
+    let other = Promise.resolve()
     cloud().removeAll = async () => {
       await removeAll()
-      await second.syncNow({ force: true })
+      other = second.syncNow({ force: true })
+      await new Promise((r) => setTimeout(r, 50))
       during = `${second.storageState().status} ${inFiles()}`
     }
     await first.startOver()
+    await other
+    expect(during).toBe('syncing ') // it waits for its turn
+    expect(second.storageState().status).toBe('ok')
     secondDb.db.close()
-    expect(during).toBe('waiting ')
+    expect(await texts()).toEqual([])
     expect(inFiles()).not.toContain('old one')
   })
 
@@ -1626,5 +1633,143 @@ describe('manager: choosing another storage while a sync is running', () => {
     await syncing
     expect(m.storageState()).toMatchObject({ backendId: null, status: 'off', activity: null, lastSync: null })
     expect(await dbm.getMeta('lastSync:local', null)).toBe(before) // its result is not saved either
+  })
+})
+
+describe('manager: two windows of one device', () => {
+  const FILE = '2026/2026-11-08.md'
+  type Window = { m: typeof m; dbm: typeof dbm }
+  let first: Window
+  let second: Window
+
+  /** A browser tab and the installed app, say: one database, one saved sync state, each with its own copy of the code. */
+  async function twoWindows() {
+    await load()
+    await dbm.setMeta('storage', { backendId: 'local', config: { name: 'L' }, connectedAt: 1 })
+    await load()
+    await m.initStorage()
+    first = { m, dbm }
+    vi.resetModules()
+    second = { dbm: await import('../lib/db'), m: await import('./manager') }
+    await second.m.initStorage()
+  }
+  afterEach(() => second.dbm.db.close())
+
+  const disk = () => h.stores['local:L']
+  const aMoment = () => new Promise((r) => setTimeout(r, 50)) // lets a window get as far as it can while the other is held
+
+  /** Makes the next call of this store function wait until `release()`; `reached` resolves once it is waiting there. */
+  function hold(name: 'write' | 'writeBlob') {
+    const store = disk() as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
+    const real = store[name]
+    let release = () => {}
+    let arrived = () => {}
+    const gate = new Promise<void>((r) => { release = r })
+    const reached = new Promise<void>((r) => { arrived = r })
+    store[name] = async (...a) => { store[name] = real; arrived(); await gate; return real(...a) }
+    return { release, reached }
+  }
+
+  it('an entry saved while the other window writes the same day reaches the storage', async () => {
+    await twoWindows()
+    await second.dbm.db.entries.put(makeEntry('from before', DAY, 'e1'))
+    const held = hold('write')
+    const syncing = second.m.syncNow({ force: true })
+    await held.reached // it read the entries, and is about to write the day file
+    await first.dbm.db.entries.put(makeEntry('written meanwhile', DAY + 1, 'e2'))
+    const other = first.m.syncNow({ force: true })
+    await aMoment()
+    held.release()
+    await Promise.all([syncing, other])
+    for (let i = 0; i < 3; i++) for (const w of [first, second]) await w.m.syncNow({ force: true })
+    expect(await first.dbm.db.entries.get('e2')).toMatchObject({ dirty: 0 })
+    expect(disk().files.get(FILE)!.content).toContain('from before')
+    expect(disk().files.get(FILE)!.content).toContain('written meanwhile')
+  })
+
+  const photo = (c: string) => ({ hash: c.repeat(16), ext: 'jpg', w: 4, h: 4 })
+  const stored = (c: string) => disk().blobs.has(`2026/images/${c.repeat(16)}.jpg`)
+  async function writeWithPhoto(w: Window, text: string, id: string, c: string) {
+    await w.dbm.db.blobs.put({ hash: photo(c).hash, blob: new Blob(['x']), mime: 'image/jpeg', size: 1, onRemote: 0, addedAt: 1 })
+    await w.dbm.db.entries.put(makeEntry(text, DAY, id, [photo(c)]))
+  }
+  /** The first window is in the middle of sending a photo. */
+  async function sendingPhoto() {
+    await twoWindows()
+    await writeWithPhoto(first, 'big photo', 'e1', 'a')
+    const held = hold('writeBlob')
+    const syncing = first.m.syncNow({ force: true })
+    await held.reached
+    return { release: held.release, syncing }
+  }
+
+  it('text does not wait for the photos of the other window; its own photo follows by itself when they are done', async () => {
+    const { release, syncing } = await sendingPhoto()
+    await writeWithPhoto(second, 'short note', 'e2', 'b')
+    await second.m.syncNow({ force: true })
+    expect(second.m.storageState().status).toBe('ok')
+    expect(disk().files.get(FILE)!.content).toContain('short note')
+    expect([stored('a'), stored('b')]).toEqual([false, false])
+    release()
+    await syncing
+    await until(() => stored('b') && second.m.storageState().status === 'ok', 'the second photo')
+    expect(stored('a')).toBe(true)
+    expect(await second.dbm.getMeta<string[]>('images:local', [])).toEqual(expect.arrayContaining(['a', 'b'].map((c) => `2026/images/${c.repeat(16)}.jpg`)))
+  })
+
+  it.each<[string, () => void, string[]]>([
+    ['the journal was started over on another device', () => {
+      disk().files.clear()
+      disk().files.set('.meta/reset.json', { content: JSON.stringify({ id: 'm1', at: 1234 }), rev: 'r' })
+    }, []],
+    ['a day file vanished', () => { disk().files.clear() }, ['big photo']],
+  ])('waits for the photos of the other window when %s', async (_what, elsewhere, left) => {
+    const { release, syncing } = await sendingPhoto()
+    elsewhere()
+    const other = second.m.syncNow({ force: true })
+    await until(() => second.m.storageState().activity === 'Waiting for another window', 'the second window waits')
+    expect((await second.dbm.db.entries.toArray()).map((e) => e.text)).toEqual(['big photo']) // nothing done yet
+    expect(disk().files.has(FILE)).toBe(false)
+    release()
+    await Promise.all([syncing, other])
+    expect(second.m.storageState().status).toBe('ok')
+    expect((await second.dbm.db.entries.toArray()).map((e) => e.text)).toEqual(left)
+    expect(disk().files.has(FILE)).toBe(left.length > 0)
+  })
+
+  it('starting over waits for the photos of the other window, so none is left behind', async () => {
+    const { release, syncing } = await sendingPhoto()
+    const starting = second.m.startOver()
+    await aMoment()
+    expect(disk().files.has(FILE)).toBe(true)
+    release()
+    await Promise.all([syncing, starting])
+    expect(disk().files.has(FILE)).toBe(false)
+    expect(stored('a')).toBe(false)
+  })
+
+  it('Stop while waiting for the other window: this one does nothing any more', async () => {
+    await twoWindows()
+    await first.dbm.db.entries.put(makeEntry('from before', DAY, 'e1'))
+    const held = hold('write')
+    const syncing = first.m.syncNow({ force: true })
+    await held.reached
+    const other = second.m.syncNow({ force: true })
+    await aMoment()
+    await second.m.disconnect()
+    held.release()
+    await Promise.all([syncing, other])
+    expect(second.m.storageState()).toMatchObject({ status: 'off', activity: null, lastSync: null })
+  })
+
+  it('a sync that fails does not keep the other window waiting', async () => {
+    await twoWindows()
+    const list = disk().list
+    disk().list = async () => { throw new Error('offline') }
+    await first.m.syncNow({ force: true })
+    expect(first.m.storageState().status).toBe('error')
+    disk().list = list
+    await second.m.syncNow({ force: true })
+    expect(second.m.storageState().status).toBe('ok')
   })
 })

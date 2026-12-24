@@ -53,6 +53,8 @@ _Reference only: not needed at the start of a session. Read [../PROGRESS.md](../
 - An unsaved new note (+ Add note) does not follow a rename made on another device: saved afterwards, it is about the old name.
 - The unsaved new entry with two windows open: each window has its own, and the last one changed is the one kept for the next
   start. A window opened meanwhile starts with a copy of it, so saving in both adds the entry twice.
+- Two windows open: choosing a storage, Start over and the photo cleanup wait until the other window has sent its photos. A folder
+  that stops answering in one window holds up the other one too, until that window is closed.
 - An entry written while a photo is being sent waits until that photo is done or given up (one sync at a time), or until the app is
   opened again: a sync starts with the text. And a photo that never finishes in one visit starts from the beginning at the next.
 - Removing an entry from a file by hand doesn't delete it (by design; see DESIGN.md). Nor does removing only its text.

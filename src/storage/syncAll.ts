@@ -16,6 +16,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
  * - An image failure never fails the run; it is reported in `images`/`pulled` instead.
  * - A text sync failure still throws, exactly as syncOnce does (and the pull pass is skipped). The photos are sent first all
  *   the same, so a day file that keeps failing does not strand them; not when the storage stopped answering.
+ * - `onTextEnd` is called after the text sync, whether it worked or not, and before any photo: from there on another window
+ *   may sync its text (turns.ts).
  * - When a day file had vanished from storage, the photos may have too: everything known about them is forgotten before
  *   the day file is written back (afterwards nothing would show that something was lost), so all are looked for again.
  * - `beforeWriteBack` is called (and awaited) before that. If it throws, nothing is sent, no photos either: the files are gone
@@ -32,6 +34,7 @@ export async function syncAll(
   onProgress?: (text: string) => void,
   onText?: (state: SyncState) => Promise<void>,
   beforeWriteBack?: () => Promise<void>,
+  onTextEnd?: () => Promise<void>,
 ): Promise<{
   state: SyncState
   report: SyncReport
@@ -71,11 +74,13 @@ export async function syncAll(
   try {
     text = await syncOnce(local, store, prev, onLostDay, (entries) => noteErased(images.erase, entries))
   } catch (e) {
+    await onTextEnd?.()
     if (blobs && !stopped && !(e instanceof RequestTimeoutError)) await push(store)
     throw e
   }
   const { state, report } = text
   await onText?.(state)
+  await onTextEnd?.()
   const imageReport = blobs ? await push(store) : null
   let erased: EraseReport = { removed: 0, errors: [] }
   try {

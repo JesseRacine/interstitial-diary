@@ -5,6 +5,7 @@ const HOME_ZONE = process.env.TZ
 afterEach(() => {
   vi.restoreAllMocks()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
   process.env.TZ = HOME_ZONE
 })
 

@@ -357,6 +357,20 @@ The photo cleanup looks in the other years too ("Delete permanently" below).
   Syncthing) can briefly deliver a stale copy of a file, and treating "missing" as "deleted" would wipe real entries
   on every device. Deletions go through the app (tombstones).
 
+### Two windows of one device (`storage/turns.ts`)
+
+Added 2026-12-24. A browser tab and the installed app share one database and one saved sync state, so two syncs at once could
+each write a day file without the other's entry, and the state then said the file was up to date: the entry stayed on this
+device only. Now the windows take turns, with two Web Locks:
+
+- **Text:** held while the entries are compared and written.
+- **Photos:** held for a whole sync, and for every job no sync may run beside (`exclusive`: Start over, choosing a storage, the
+  photo cleanup, Delete permanently). Always taken before the text lock.
+
+While one window sends photos, another one syncs only its text, and does its photos by itself when the first is done. It waits for the
+photos too when it finds more to do than text: a start-over to follow, a day file that vanished, photos of entries erased for good.
+The browser frees the locks of a window that closes. Without Web Locks everything runs as before.
+
 ### Delete permanently (`lib/purge.ts`, `purgeDeleted` in `storage/manager.ts`, Settings > Deleted entries)
 
 Delete is soft: the entry waits in Settings > **Deleted entries**, where it can be restored (`restoreEntry`: `deleted: 0`
@@ -520,7 +534,7 @@ nothing (status `waiting`, "Another device is starting over") and tries again af
 it writes back day files that vanished (`beforeWriteBack` in `syncAll.ts`): the note first, then the marker, so one of the two is always found. A marker found
 there starts the sync again, to follow it. A note counts for 10 minutes from when this device first saw it, by its own clock and
 also while the app is closed (meta `startingOver:<id>`); after that the other device probably broke off and all goes on as if there were no
-note. A note whose marker is there is ignored. The device that wrote it removes it at its next sync, unless another window of it is starting over right now (a Web Lock).
+note. A note whose marker is there is ignored. The device that wrote it removes it at its next sync, unless another window of it is starting over right now (a Web Lock; since 2026-12-24 its other windows wait for their turn anyway).
 **An old marker that comes back** (2026-12-23; files restored in Dropbox) is not a new start-over: a device ignores every id it
 has acted on, and each marker names the earlier ones in `before`, for devices that joined later. `reset:<id>` stays plain text
 because a tab still running build 29 or older reads it.

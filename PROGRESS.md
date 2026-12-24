@@ -15,6 +15,14 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
   "Write for this day"). 902 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+- **Code review, 2026-12-24** (both repos, build 32; report only, no code changed): nine findings, C1 to C9, seven reproduced (C8 and C9 only read), plus minor notes. Two to
+  fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
+- **C1 fixed, 2026-12-24, committed locally, not pushed** (909 tests). Two windows of one device take turns at syncing, so an
+  entry saved in one is no longer left out of the storage by the other (`storage/turns.ts`; DESIGN.md "Two windows of one device"). Text does not wait
+  for the other window's photos. The two-window test failed before and passes now; the safeguards were mutation-checked; `npm run simulate` had 2,000 runs, 0 failed (its devices have one window each).
+  Tried in the pane on 127.0.0.1:5173 with two tabs and "Files inside this browser", one tab's write held back: the other waited, and both entries were in the file. Not tried: the installed app next to a browser tab, real Dropbox, the Windows app started twice, Android. An
+  entry left out by an earlier build is not looked for: it goes to the storage when that day's file is next rewritten. A window still running
+  build 32 or older takes no turns, so the fix counts once every window has the new build.
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -247,11 +255,19 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   pane, with real Dropbox, on two real devices or in the native apps.
 - **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  **Queued by the user, 2026-12-24, each in a fresh session, in this order:**
-  1. **A full code review** of both repos, as on 2026-12-17 ("Code review" under Current state; that one was at build 24, its ten findings are listed
-     there, so don't report them again). Most of what is new since then is in `src/storage/`, `src/lib/db.ts`, `openEdits.ts`, `newNotes.ts`,
-     `versions.ts`. Known limits are in docs/LIMITS-AND-IDEAS.md. Only report first; the user picks what to fix. Leave the
-     user's uncommitted app id edits in the app repo alone.
+  **First: the fixes from the code review of 2026-12-24** (queued by the user; where, proof and fix idea of each:
+  [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md)). C1 is done, C2 is next. One per turn, in this order:
+  1. **C1: two windows syncing at once: done 2026-12-24** (Current state above).
+  2. **C2: Stop in one window does not stop another** (`pickUpOtherTab`, same file; uses C1's two-window test setup, "two windows of one device" in `manager.test.ts`).
+  3. **C3: a photo pasted or dropped while writing a Note is lost from the note** (`Capture.tsx`).
+  4. **C4: thumbnails of different sizes give an error at every sync** (`pushImages` in `storage/attachments.ts`).
+  5. **C5 and C6, small screen bugs:** canceling Delete closes a tracked item's page; the Journal tab goes back to an old day.
+  6. **C7 and C8, small:** the same photo twice in one batch; read and write in one transaction in `lib/db.ts`.
+  7. **C9, app repo:** delete a half-written export (`MainActivity.kt`; leave the user's uncommitted app id edits out of the commit).
+  The minor notes at the end of that doc have no fix decided: ask first.
+
+  **Then, queued by the user 2026-12-24, each in a fresh session:**
+  1. **A full code review: done 2026-12-24** (the fixes above).
   2. **A new interview** (the `interview` skill; the user starts it). **Ask which part it should be about.** The last one was Dropbox sync at build 26
      (docs/DROPBOX-SYNC-FINDINGS.md, all its problems handled since); new since then: Start over with a second device, unfinished edits, replaced versions.
   3. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
@@ -384,6 +400,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 | [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md) | The old long PROGRESS.md (builds 1 to 20, every check's full wording) |
 | [docs/CLOUD-STORAGE.md](docs/CLOUD-STORAGE.md), [docs/LIMITS-AND-IDEAS.md](docs/LIMITS-AND-IDEAS.md) | Dropbox (built) and pCloud (stopped); known limits and the ideas backlog |
 | [docs/DROPBOX-SYNC-FINDINGS.md](docs/DROPBOX-SYNC-FINDINGS.md) | The 2026-12-23 interview: each queued Dropbox sync problem with evidence, fix ideas and proof tests |
+| [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md) | The 2026-12-24 code review: C1 to C9 with evidence, how to prove each and fix ideas |
 | Plan files at the root | `images-plan`, `tracking-plan`, `person-notes-plan`, `catch-up-plan`, `restaurants-plan`, `pcloud-plan`, `android-capture-plan`, `heic-plan` |
 | The app repo's `README.md` | The native apps: how the build works, releasing, the signing key, the Windows folder |
 
@@ -493,3 +510,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: fixed: a deleted or moved entry's text could stay in another day's file. Committed locally, not pushed. Next in the queue: "Mentioned together with" (ask first).
 - 2026-12-24: Session wrapped up (the erased photo and the old copy fixed; 902 tests pass; nothing pushed, the live site is still build 31). Next: "Mentioned together with", to be decided with the user.
 - 2026-12-24: pushed as build 32 on the user's request (`e393777`, deploy green), and both apps built from it (run 51611210038) and copied to `builds\`. The user's plan: a full code review, then a new interview, each in a fresh session.
+- 2026-12-24: code review of both repos (nine findings, docs/REVIEW-2026-12-24.md); no code changed, nothing pushed. The user queued the fixes. Next: C1 (two windows syncing at once).
+- 2026-12-24: C1 fixed (two windows of one device take turns at syncing); committed locally, not pushed. Next: C2 (Stop in one window does not stop another).

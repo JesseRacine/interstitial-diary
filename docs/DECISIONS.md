@@ -106,3 +106,5 @@
   (a device can still be sending then, and it deletes).
 - 2026-12-24: A day file is not rewritten when only the times in its headings differ (S1). Chosen by the user. Why: devices in two time zones took
   turns rewriting it for ever, and the file format stays as it is. Rejected: writing the time zone into the file.
+- 2026-12-24: Two windows of one device take turns at syncing (C1), with two locks: text, and photos. Claude's choice while building it. Why:
+  with one lock an entry could wait minutes for the other window's photos. A window that finds more to do than text waits for both.

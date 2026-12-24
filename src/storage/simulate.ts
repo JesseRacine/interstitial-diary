@@ -9,6 +9,7 @@ import { fakeDropbox } from './backends/fake-dropbox'
 import { memoryStore } from './memory'
 import { NOTE_WAIT, readMarker, resetKey } from './startOver'
 import { dayFromPath } from './sync'
+import { locksOfOneDevice } from './testLocks'
 import type { RemovableBlobStore, StorageBackend } from './types'
 
 /*
@@ -60,6 +61,7 @@ interface App {
 }
 
 interface Device extends App {
+  locks: LockManager
   name: string
   now: () => number
   zone: string
@@ -210,6 +212,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
       const zone = d?.zone ?? 'UTC'
       if (process.env.TZ !== zone) process.env.TZ = zone
       connection = d && (() => connect(d))
+      vi.stubGlobal('navigator', { locks: d?.locks }) // devices don't wait for each other
     }
     enter(device)
     try {
@@ -273,7 +276,7 @@ export async function simulate(seed: number): Promise<{ seen: Seen; trace: strin
     await app.manager.disconnect()
     await writeRows(app, {})
     app.edits.clearEdits()
-    const d: Device = { ...app, name: `d${devices.length + 1}`, now: makeClock(), zone: pick(ZONES), older: {} }
+    const d: Device = { ...app, name: `d${devices.length + 1}`, now: makeClock(), zone: pick(ZONES), older: {}, locks: locksOfOneDevice() }
     await on(d, async () => {
       await d.data.setOriginalsLimit(0)
       await d.manager.connect(backend.id)
