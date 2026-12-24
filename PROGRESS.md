@@ -318,18 +318,18 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Failing tests, same ids: [docs/SYNC-FINDINGS-2026-12-24-tests.txt](docs/SYNC-FINDINGS-2026-12-24-tests.txt) (its top says how to run them; move each into the real test file with its fix). The approaches are Claude's
      recommendations: the user queued the fixes, but did not choose between the options in that doc one by one. For those marked **(say first)**, tell them in a line or two what will change before building.
      Read `.claude/rules/data-safety.md` first; after each fix run `npm test` and `npm run simulate`.
-     1. **N1: done, not pushed** (see Current state). It was: the only copy of a photo that was never sent can be deleted 30 days after another device took it out of the entry. Never delete a photo that no storage has (`onRemote: 0`) in `dropVersions`
-        (`lib/db.ts`); the question in `Lightbox.tsx` says so when the photo has not arrived. To work out: how the person gets rid of such a photo, and what happens with no storage connected (then every photo is `onRemote: 0`).
-     2. **N11: done, not pushed** (see Current state). It was: photos that did arrive show as missing. In `wantedFiles` (`storage/attachments.ts`) send each photo's thumbnail next to the photo itself, not all thumbnails last.
-     3. **N2: done, not pushed** (see Current state). It was: unsent writing in an entry erased elsewhere disappears without a word. Keep that text on the device and ask: save as a new entry, or erase. Also for an open edit box, which changes the choice of
-        2026-12-23 that it is forgotten (docs/DECISIONS.md). Start: `applySynced` (`lib/db.ts`), `UnfinishedEdits.tsx`. The erased entry itself must stay erased everywhere.
-     4. **N3** "Nothing was erased" can be untrue, and an erase that breaks off does not go on. Write the photos down first (`noteErased`), erase the text, let each sync remove the photos (`erasePhotos`). Start: `purgeDeleted`
-        (`storage/manager.ts`). Also a plain message when the storage is full (test N3c). Correct DESIGN.md "Delete permanently".
+     1. to 3. **N1, N11 and N2: done, not pushed** (see Current state). A push would be build 34: ask first, and raise `BUILD_NUMBER`.
+     4. **N3** "Nothing was erased" can be untrue, and an erase that breaks off does not go on. The user was told the plan below on 2026-12-24 and queued it. Write the photos down first (`noteErased`), erase the text, let
+        each sync remove the photos (`erasePhotos`) until they are gone. Start: `purgeDeleted` (`storage/manager.ts`), which now removes the photos first with `removeUnusedImages` and throws "nothing was erased"
+        when one fails; tests N3, N3b and N3c go to "manager: delete permanently" in `manager.test.ts`. To work out: with no storage connected no sync removes them, so the photos on this device must go right away
+        (what is in a storage used before is N5); what `DeletedEntriesCard.tsx` says when the text is gone and photos still wait. The existing test "erases nothing when the storage can't be reached or a photo can't be
+        removed" expects the old order for its photo half. Also a plain message when the storage is full (N3c). Correct DESIGN.md "Delete permanently".
      5. **N5 (say first; after N3)** Erasing after Stop leaves photos in Dropbox. Keep the list of photos for the storage used before, and say in `DeletedEntriesCard.tsx` that Dropbox and the other devices still have the entry until this
         device is connected again. Warn, not refuse: someone who left Dropbox for good must still be able to erase here.
      6. **N4 (after N3)** A photo taken out of an entry before the erase stays in Dropbox. First: old versions' photos in `noteErased` (test N4). Then **(say first)**: remember on the device which photos an entry used to have (test N4b).
         Perhaps related, found by the simulation 2026-12-24, not looked into: seed 1798137478, `.thumbs/0000000000000002.webp was deleted for good, but is still in storage`. From the
         steps it looks like two entries had the photo: one was erased, and the other lost the photo later. Not caused by N1 (build 33's code fails it too).
+        Repeat it: `SIM_SEED=1798137478 npx vitest run simulation`. `npm run simulate` starts at the current time in seconds, so new runs no longer include this seed: one that passes does not mean it is fixed.
      7. **N6** Start over forgets what was erased for good. Read the ids of `purged.json` before emptying and write them back after (`eraseStorage`, `storage/startOver.ts`); mind the devices' own rows (`eraseLocalJournal`).
      8. **N7** A wrong date deletes the older versions at once. Delete only what was already too old at an earlier start on another day, or count days on which the app was open. Start: `expireVersions` (`lib/db.ts`).
      9. **N8** The old journal comes back after Start over without a question about it (a folder chosen again; another account in between). Ask whenever this device synced there before and finds a marker it has not seen. Start:
@@ -608,3 +608,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: N1 fixed (old versions with the only copy of a photo stay; honest question before removing a photo that has not arrived). 937 tests pass, not pushed. Next: N11.
 - 2026-12-24: N11 fixed (each thumbnail goes right after its photo). 938 tests pass, not pushed. Next: N2 (say first).
 - 2026-12-24: N2 fixed (unsent writing in an entry erased elsewhere is kept, and the app asks). 945 tests pass, not pushed. Next: N3.
+- 2026-12-24: Session wrapped up (N1, N11 and N2 fixed, 945 tests pass; ten code and notes commits plus this one not pushed, build 33 is live). Next: N3, its starting point is under Next steps.
