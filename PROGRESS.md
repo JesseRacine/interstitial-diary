@@ -6,47 +6,48 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
 
 ## Current state
 
-- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 32** (pushed 2026-12-24 as `e393777`:
-  the sync and photo fixes of 2026-12-24, listed below; deploy run 51611195186 green, the live script shows 32). Build 31 (`e31bf27`, 2026-12-23:
+- **Working, live:** web app https://jesseracine.github.io/interstitial-diary/ at **build 33** (pushed 2026-12-24 as `fae197d`:
+  the fixes C1 to C8 of the code review, listed below; deploy run 51627616593 green, the live script shows 33). Build 32 (`e393777`, 2026-12-24:
+  the sync and photo fixes of 2026-12-24, listed below; deploy run 51611195186 green). Build 31 (`e31bf27`, 2026-12-23:
   notes fold under one line; deploy run 51498783280 green, the live script has it). Build 30 (`fc601ac`, 2026-12-23) had
   text before photos (O3), O4 and the start-over marker, tag rename in deleted entries, "Photo hasn't arrived", unsaved new notes;
   (`BUILD_NUMBER` in `src/build.ts`). Build 29 (`b8f6dd7`, 2026-12-23) had O1. Build 28 (`595c252`, 2026-12-23) had R4 to R7. Build 27 (`baa3daa`, 2026-12-23) had F1 to F4 and R1 to R3. Build 26 (`41beb1e`, 2026-12-17) had the Android export save. Build 25
-  (`0ffc376`) had seven review fixes. The native apps are build 32 too (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
+  (`0ffc376`) had seven review fixes. The native apps are still build 32 (see Native apps). Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 930 tests pass (with the local, unpushed C1 to C8 fixes), `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 930 tests pass, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-24** (both repos, build 32; C1 to C8 are fixed since, the rest is open): nine findings, C1 to C9, seven reproduced then (C8 later, C9 only read), plus minor notes. Two to
   fix soon, C1 and C2, both about two windows open on one device. Details: [docs/REVIEW-2026-12-24.md](docs/REVIEW-2026-12-24.md); the queue is under Next steps.
-- **C8 fixed, 2026-12-24, committed locally, not pushed** (930 tests). Deleting, restoring, changing photos or a note, renaming an event and Star / Done / Track again
+- **C8 fixed, 2026-12-24, pushed in build 33** (930 tests). Deleting, restoring, changing photos or a note, renaming an event and Star / Done / Track again
   each read and write the entry in one transaction (`lib/db.ts`), so a version that a sync brings in at that moment is no longer overwritten unseen: the sync is
   told it was not taken and merges it at the next one. Reproduced first: a test per function has `applySynced` land right after the read; all six failed before
   and pass now. `npm run simulate`: 2,000 runs, 0 failed. In the pane on 127.0.0.1:5173 each of them still did its work in a real browser database (called from the console, no
   sync at the same moment). Not tried with real Dropbox, on a phone or in the native apps.
-- **C7 fixed, 2026-12-24, committed locally, not pushed** (924 tests). The same new photo twice in one batch is attached once and the box says "… is already
+- **C7 fixed, 2026-12-24, pushed in build 33** (924 tests). The same new photo twice in one batch is attached once and the box says "… is already
   attached" instead of a raw `ConstraintError`. `attachImage` looks again when it writes: a copy that arrived meanwhile stays as it is, a different file under
   the same name is still refused, and a copy that was removed meanwhile is written again (before, the entry would have been left without its photo). Failing-then-passing
   tests; `npm run simulate`: 2,000 runs, 0 failed (it does not attach photos this way). Tried in the pane on 127.0.0.1:5173 with a made-up drop of one picture
   twice; not on a phone or in the native apps.
-- **C5 and C6 fixed, 2026-12-24, committed locally, not pushed.** Canceling Delete on a tracked item's page keeps the page open (`TrackingView.tsx`). The Journal
+- **C5 and C6 fixed, 2026-12-24, pushed in build 33.** Canceling Delete on a tracked item's page keeps the page open (`TrackingView.tsx`). The Journal
   tab opens at the newest entry again after a day was opened from the calendar, a search or a page (`App.tsx`: that day is forgotten when the journal leaves the
   screen). No automated test (the repo has no component tests): both were reproduced in the pane on 127.0.0.1:5173 before the fix and gone after it; opening
   an old entry with its highlight, "Back to results" and a real Delete still worked. Not tried on a phone or in the native apps.
-- **C4 fixed, 2026-12-24, committed locally, not pushed** (922 tests). When two devices add the same photo and make thumbnails of different sizes, the one in
+- **C4 fixed, 2026-12-24, pushed in build 33** (922 tests). When two devices add the same photo and make thumbnails of different sizes, the one in
   storage stays and there is no error any more; also when the other device's arrives between the check and the write. An empty thumbnail file still
   gives the error, and so does a different full photo under the same name. Failing-then-passing tests with made-up files, mutation-checked; `npm run simulate`:
   2,000 runs, 0 failed. Not tried on two real devices or with real Dropbox.
-- **C3 fixed, 2026-12-24, committed locally, not pushed** (918 tests). A photo pasted or dropped while writing a Note is not taken any more, and the box says
+- **C3 fixed, 2026-12-24, pushed in build 33** (918 tests). A photo pasted or dropped while writing a Note is not taken any more, and the box says
   "A note is text only, so 1 was left out." Text copied together with a picture of itself (from Word, say) pastes as text there. An unsaved
   note from build 32 or older that has a photo keeps the photo in the box when the note is saved. The rule is tested (`fitImageLimit`); the box itself was
-  tried in the pane on 127.0.0.1:5173 with made-up paste and drop events. For the user: check 60, once it is live.
-- **C2 fixed, 2026-12-24, committed locally, not pushed** (917 tests). Stop, or another storage chosen, in one window now counts for the other windows of
+  tried in the pane on 127.0.0.1:5173 with made-up paste and drop events. For the user: check 60.
+- **C2 fixed, 2026-12-24, pushed in build 33** (917 tests). Stop, or another storage chosen, in one window now counts for the other windows of
   that device: each looks before every sync and when it comes back into view (`changedElsewhere` in `storage/manager.ts`; DESIGN.md "Two windows of one
   device"). Found along the way and fixed too: a window that could not open the newly chosen storage went on writing to the old one, and Start over in a window
   that missed Stop would have emptied the stopped storage; now it refuses. The two-window tests failed before and pass now; the safeguards were
   mutation-checked. `npm run simulate`: first 1 of 2,000 failed, a flaw of the simulation (it put older app data back under a running app); corrected, the same
   2,000 seeds have 0 failures. Tried in the pane on 127.0.0.1:5173 with two tabs and "Files inside this browser". Not tried: the installed app next to a
   browser tab, real Dropbox, the native apps. A sync already running in the other window when Stop is pressed is still finished (docs/LIMITS-AND-IDEAS.md).
-- **C1 fixed, 2026-12-24, committed locally, not pushed** (909 tests). Two windows of one device take turns at syncing, so an
+- **C1 fixed, 2026-12-24, pushed in build 33** (909 tests). Two windows of one device take turns at syncing, so an
   entry saved in one is no longer left out of the storage by the other (`storage/turns.ts`; DESIGN.md "Two windows of one device"). Text does not wait
   for the other window's photos. The two-window test failed before and passes now; the safeguards were mutation-checked; `npm run simulate` had 2,000 runs, 0 failed (its devices have one window each).
   Tried in the pane on 127.0.0.1:5173 with two tabs and "Files inside this browser", one tab's write held back: the other waited, and both entries were in the file. Not tried: the installed app next to a browser tab, real Dropbox, the Windows app started twice, Android. An
@@ -295,8 +296,8 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   7. **C8: a sync landing at the same instant can be overwritten: done 2026-12-24** (Current state above).
   8. **C9, app repo:** delete a half-written export (`MainActivity.kt`; leave the user's uncommitted app id edits out of the commit). Can only be built in Actions.
 
-  **When the fixes are done (proposed, ask first): push as build 33** (docs/PUSHING.md: raise `BUILD_NUMBER`, scan for personal data), then rebuild both apps. Everything
-  since build 32 is only local: C1 to C8. A window still on build 32 takes no turns, so C1 and C2 count once every window has the new build.
+  **Pushed as build 33 on 2026-12-24** (C1 to C8). Still to do, ask first: rebuild both apps from it (docs/PUSHING.md), best after C9 so one build has everything.
+  A window still on build 32 takes no turns, so C1 and C2 count once every window has the new build.
   The minor notes at the end of that doc have no fix decided: ask first.
 
   **Then, queued by the user 2026-12-24, each in a fresh session:**
@@ -334,7 +335,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
-  - **60 A photo in a note** (C3, **not pushed yet**; for once build 33 is live): Journal > Note, paste a screenshot. The box should say "A note is text only, so 1
+  - **60 A photo in a note** (C3, build 33, live since 2026-12-24): Journal > Note, paste a screenshot. The box should say "A note is text only, so 1
     was left out.", and no photo should appear.
   - **59 Folded notes and 58 Unsaved note: passed on the website**, 2026-12-23 (the user, build 31, incognito: "I see the 3
     notes thing", "looks good"). Not tried: the unsaved note after closing and opening the app; the native apps.
@@ -413,7 +414,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 32 (`e393777`, 2026-12-24); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 33 (`fae197d`, 2026-12-24); notes commits after it are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -555,3 +556,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: Session wrapped up (C2 to C6 fixed; 922 tests pass; nothing pushed, the live site is still build 32). Next: C7, then C8; starting points under Next steps.
 - 2026-12-24: C7 fixed (the same new photo twice in one batch); committed locally, not pushed. Next: C8.
 - 2026-12-24: C8 fixed (a sync landing while an entry is changed); committed locally, not pushed. Next: C9 in the app repo, or push as build 33.
+- 2026-12-24: pushed as build 33 on the user's request (`fae197d`, C1 to C8, deploy green, live script shows 33). The apps are still build 32. Next: C9, then rebuild the apps (ask first).
