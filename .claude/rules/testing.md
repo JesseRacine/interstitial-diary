@@ -16,6 +16,9 @@ paths:
   real manager and database, and checks that nothing is lost. `npm test` does 40 runs. A failure names its seed: repeat it step by
   step with `SIM_SEED=123 npx vitest run simulation`. First find out whether the app or the simulation's own account is wrong. A new
   thing the person can do to entries or photos belongs in its `act`.
+- One more storage request in a sync, or one more random choice in the simulation, turns every seed into another run. To see whether old code fails a
+  seed too, give the old code the same extra request and compare the steps. A simulation that hangs with an idle CPU is waiting for itself: a device
+  asked to sync in the middle of its own `startOver`.
 - Tests run with `TZ=UTC`. Keep the suite lean: prefer table rows to many one-line tests; never trim the ones guarding entries and photos.
 - For anything that deletes or merges data, mutation-check the key test (see `data-safety.md`). When that is done in a copy of the repo
   under `scratch/`, delete the copy before `npm test`: vitest runs the copy's tests too, so its failures and counts get mixed in.

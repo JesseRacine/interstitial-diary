@@ -113,7 +113,7 @@ src/
                         FileStore; fake-dropbox.ts = test-only fake Dropbox API; timeout.ts = fetchWithTimeout) +
                         index.ts registry. The pCloud module was removed 2026-11-18 (last in ff75bef; pcloud-plan.md)
     resume.ts           finishes a cloud sign-in when the page loads again (oauthPending.ts keeps it in IndexedDB)
-    startOver.ts        "Start over": empty the storage + marker file; the rules other devices follow (DESIGN.md)
+    startOver.ts        "Start over": note, empty the storage, marker file; the rules other devices follow (DESIGN.md)
   components/           React UI
     Capture, JournalView, EntryItem, Results, SearchBar, CalendarView (Month | Year | Week | Events; WeekReview.tsx is the weekly
     review, its logic is lib/weekReview.ts), TagsView (+ TagPage: one person/place), SettingsView (+ DeletedEntriesCard:

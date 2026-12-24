@@ -215,25 +215,34 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   devices or in the native apps. **Every device needs this build before anyone starts over.**
 - **Not pushed yet, 2026-12-24:** everything after `74aee37` (7 commits up to `eb0df77`, the wrap-up notes and the S4 fix). Only the S3 fix (`a70f549`) and the S4 fix
   change the app; the rest is tests and notes. If the user wants it live: raise `BUILD_NUMBER` to 32 and follow docs/PUSHING.md.
-- **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask). The Dropbox findings
-  queue is done. All items are **proposed**: Claude suggested them, the user has not picked one yet, so ask first.
+- **Next steps** (one per turn: a failing test first where logic changes, checks, local commit, then ask).
 
-  Bugs from the simulation, in Claude's order (each: change its `it.fails` to `it`, fix, take the allowance out of `simulate.ts`,
-  `npm test`, `npm run simulate`, and update docs/LIMITS-AND-IDEAS.md):
-  1. **S1, endless rewriting between time zones.** The `## 09:14` heading is in local time. A design choice (the file format, or not
-     rewriting a file when only heading times differ): ask the user.
-  2. **S2, a photo left in the old year's folder.** Look in the other years' folders too, or move the file.
-
-  New features and chores:
-  1. **"Mentioned together with"** (Claude's pick of these: it only reads entries, no sync or file format change): a person's or place's
+  **Queued by the user, 2026-12-24, in this order:**
+  1. **S2, a photo left in the old year's folder.** After an entry moves across New Year, its full photo cannot be opened once no device has it.
+     Start: `loadOriginal` in `src/storage/manager.ts` and `fetchOriginal` in `src/storage/originals.ts` (it gets the years to look in), and the
+     `it.fails` test "moved to another year" in `attachments.test.ts` (`npx vitest run src/storage/attachments.test.ts`; it passes `['2026']`
+     itself, so it may have to change with the fix). Claude's idea: also look in the other years' folders, which moves and deletes nothing. Then change `it.fails` to `it`,
+     take the allowance out of `simulate.ts` (the loop over `year - 1, year + 1` in check 5), and update docs/LIMITS-AND-IDEAS.md.
+  2. **A full photo lost after its file was deleted from storage by hand.** Cause not known; find it first. Start:
+     `SIM_SEED=1798122400 npx vitest run simulation -t "devices agree"`, follow photo 7 of entry `7AV8`: removed by hand, taken out of the entry on d2, brought back from an
+     older version on d1. Do this before anything adds a request to a sync or a random choice to the simulation: then that seed is another run
+     (the commit where it fails is `9b993e9`).
+  3. **S1, endless rewriting between time zones.** The `## 09:14` heading is in local time. A design choice (the file format, or not
+     rewriting a file when only heading times differ): ask the user first. Test: `it.fails` "two devices in different time zones" in `sync.test.ts`;
+     the allowance in `simulate.ts` is the heading times in `filesNow`.
+  4. **"Mentioned together with"** (it only reads entries, no sync or file format change): a person's or place's
      page shows the people and places that appear most in the same entries; a tap opens that one's page. Start in
      `src/components/TagPage.tsx` (`hits` already holds the page's entries) with a new tested helper in `src/lib/`, run
      `npm test`. Ask the user how many to show and whether events and plain tags count.
-  2. **Month review**, like the Week review (docs/LIMITS-AND-IDEAS.md).
-  3. **Share a photo into the app** from the phone's gallery (text sharing exists: `pwa-manifest.ts`; needs a look at what
+
+  After 1 to 3 also run `npm run simulate`. The S3 and S4 fixes stay unpushed: the user said "Not now" to a push (2026-12-24).
+
+  Proposed, not picked by the user (ask first):
+  1. **Month review**, like the Week review (docs/LIMITS-AND-IDEAS.md).
+  2. **Share a photo into the app** from the phone's gallery (text sharing exists: `pwa-manifest.ts`; needs a look at what
      the service worker must do).
-  4. **Photos on notes** (docs/LIMITS-AND-IDEAS.md): touches sync, so read `.claude/rules/data-safety.md` first.
-  5. **A new backup zip**: the newest is build 26 (2026-12-17), five builds behind.
+  3. **Photos on notes** (docs/LIMITS-AND-IDEAS.md): touches sync, so read `.claude/rules/data-safety.md` first.
+  4. **A new backup zip**: the newest is build 26 (2026-12-17), five builds behind.
 
   Standing:
   - **O2 checked by the user on the website, 2026-12-23** (build 31, incognito, no Dropbox): text typed in a new entry was still
@@ -453,3 +462,4 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-24: the simulation's edit boxes now use the app's unfinished edits; its one failing seed was a false alarm. Not pushed.
 - 2026-12-24: Session wrapped up (S3 fixed, simulation corrected; 852 tests pass, 3 expected to fail; nothing pushed, the live site is still build 31). Proposed next: S4.
 - 2026-12-24: S4 fixed (Start over undone by another device's sync), committed locally, not pushed. The user chose the note.
+- 2026-12-24: Session wrapped up (S4 fixed; 865 tests pass, 2 expected to fail; nothing pushed, the live site is still build 31). Queued by the user: S2, then the photo lost after a file was deleted by hand, S1, "Mentioned together with".
