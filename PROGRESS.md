@@ -12,7 +12,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   (`0ffc376`) had seven review fixes. The native apps are still build 26 (see Native apps): not rebuilt with 27 yet. Built: journal, search, calendar (Month, Year, Week review, Events), tags,
   people, places, restaurants, events, Tracking, notes on people and places, photos, export, three storage modules (folder,
   browser files, Dropbox), installable PWA, data-safety features, the Manual, **catch-up entries** (Yesterday / date switch,
-  "Write for this day"). 702 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
+  "Write for this day"). 725 tests, `npx tsc -b` clean, lint 0 errors (4 old warnings).
 - **Code review, 2026-12-17** (both repos, the whole code; 10 findings). **Seven fixes are pushed as build 25**
   (2026-12-17, on the user's request; docs/HISTORY.md "Code review fixes"). All seven are tested in the suite; only fix 5
   was also tried in the Browser pane; none on real devices or in the native apps yet:
@@ -129,6 +129,13 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
   "Remind me to back up every 14 days"; the Manual says so. Tried in the pane on 127.0.0.1:5173 with the folder module on
   a throwaway folder in the browser's private storage (no backup yet, an old backup, a recent one, Later, the Settings
   label); the Dropbox words only in tests; not in the native apps.
+- **R4 done, 2026-12-23, `add3bbc`, local, not pushed** (725 tests). The user chose "limit + clock warning": the limit is in
+  docs/LIMITS-AND-IDEAS.md, and with Dropbox a notice says "This device's clock is about 3 hours ahead" (or behind) from 5
+  minutes on (`FileStore.clockOff`, measured in `backends/dropbox-store.ts`; `lib/clockCheck.ts`, `ClockNotice.tsx`; DESIGN.md
+  "This device's clock"). Who wins is unchanged; two sync tests pin it (a fast clock, equal stamps). "Never stamp an edit lower
+  than the version it replaces" was there already (`nextStamp`). Tried in the pane on 127.0.0.1:5173 with the fake Dropbox
+  (ahead, set right, behind, Hide, phone width light, desktop dark); not with the real Dropbox, whose `server_modified` in the
+  upload answer is from its docs and untested here, nor in the native apps.
 - **Next steps, in order. The Dropbox sync findings queue comes first**, one item per turn (read its
   section in the findings doc, a failing test first, fix, checks, local commit, then ask; "Decide" = ask the user how
   before writing code):
@@ -136,14 +143,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     (2026-12-23, "proceed with more fixes"), so don't offer it again until the user asks or the next push (app repo,
     `gh workflow run`, about 8 minutes, then copy to `builds\`; docs/PUSHING.md). Checks 44 to 51 below can be done on the
     website now; in the Android app and the `.exe` only after that rebuild.
-  - **R4 A wrong clock picks the winner: next up, not started** (and equal stamps count as a hand edit). The user starts
-    it in a new session (2026-12-23). Start: read R4 in the findings doc, then `src/storage/sync.ts` around the comment
-    "Same stamp + different text or images can only mean an outside edit" (line 106 in build 27) and the merge in
-    `lib/merge.ts`; stamps are `updatedAt` = `Date.now()` (DESIGN.md, data model). Tests go in `src/storage/sync.test.ts`
-    (`npx vitest run src/storage/sync.test.ts`). **Ask first** (a short choice, not decided): only write the limit down
-    in `docs/LIMITS-AND-IDEAS.md`, or also add a guard (proposed ideas, none agreed: never stamp an edit lower than the
-    version it replaces; treat a received stamp far in the future as suspect). The floor is the written limit.
-  - **R5 A different Dropbox account is not noticed** (`accountId` saved, never compared). Decide: ask first.
+  - **R5 A different Dropbox account is not noticed: next up, not started** (`accountId` saved, never compared). Decide: ask first.
   - **R6 A device that must sign in again undoes Start over** and revives entries whose deletion it never heard of.
   - **R7 A damaged day file is taken for a hand edit** (no damage check). Decide whether a guard is wanted.
   - **Investigate:** O1 can Dropbox show a half-written upload (read its docs); O2 Android Back twice while typing
@@ -161,6 +161,9 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
      Dropbox app for development, or whatever the user brings. (New backup zip: done 2026-12-17.)
   (Edit-twice glitch: canceled by the user, 2026-11-30.)
 - **Waiting on the user** (built and pushed; not verified until they say so; full wording of each check: the same number in the archive):
+  - **52 Wrong clock** (after the next push; with Dropbox, on one device): turn off automatic time and set the clock 1 hour
+    ahead, save a test entry and wait for "Saved". A notice should say "about 60 minutes ahead". Set the
+    time back to automatic and save another: it should go. Delete the test entries.
   - **51 Backup reminder with Dropbox** (build 27): on a device that hasn't exported for 14 days (or
     never), a notice above the journal should say "Export makes a copy that is separate from Dropbox". "Back up now" opens
     Settings; after an Export it should be gone for 14 days; "Later" hides it for 7.
@@ -219,7 +222,7 @@ build and bug story) is [docs/PROGRESS-ARCHIVE.md](docs/PROGRESS-ARCHIVE.md): lo
     filters, events, weekly review, Dropbox real checks, real-folder photos): see the archive for which parts were confirmed.
 - **Stuck on "Saving…" (Android, 2026-11-15):** cause was Dropbox photo uploads without a timeout; fixed in build 2 (45 s limits, step
   text in Settings). Not confirmed on the phone since. Story: archive.
-- **Git:** web repo `main` is pushed up to build 27 (`baa3daa`, 2026-12-23); only notes commits may be newer. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
+- **Git:** web repo `main` is pushed up to build 27 (`baa3daa`, 2026-12-23); R4 (`add3bbc`) and notes commits are local. App repo `main` is pushed up to `be3a5c5`; the user's app id edits are uncommitted there. Check `git status -sb` for anything newer; `scratch/` is gitignored and temporary. The spelling hook is on
   (`git config core.hooksPath .githooks`; a fresh clone needs that line once).
 - **Backup:** newest is `Interstitial-Diary-archive-2026-12-17.zip` in the Claude session folder (build 26, made on the
   user's request: both repos' source and full history bundles, the app repo's uncommitted app id edits as a patch, Claude's
@@ -303,3 +306,5 @@ _Append only, newest at the bottom, one or two lines each._
 - 2026-12-23: pushed as build 27 on the user's request (`baa3daa`, deploy run 51465647034 green, the live script has the
   new reminder text). The native apps are still build 26.
 - 2026-12-23: Session wrapped up (R3 done, build 27 live; the app rebuild declined for now). The user starts R4 in a new session.
+- 2026-12-23: R4 done and committed locally (`add3bbc`): the wrong-clock limit is written down, and a notice warns about it with
+  Dropbox (the user's choice). Next in the queue: R5 (a different Dropbox account; ask first).
